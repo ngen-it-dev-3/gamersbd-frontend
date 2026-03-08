@@ -6,10 +6,10 @@ import React from "react";
 const PromotionalSectionMinimal = () => {
   return (
     <section className="py-12 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
-      <div className="container mx-auto ">
+      <div className="max-w-7xl mx-auto ">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Fortnite */}
-          <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-8 border border-[#2A2A2A] dark:border-white">
+          <div className="">
             <div className="flex items-center gap-2 mb-2">
               <span className="text-3xl font-bold text-purple-600 dark:text-purple-400">
                 FORTNITE
@@ -25,7 +25,7 @@ const PromotionalSectionMinimal = () => {
                 alt=""
               />
             </div>
-            <h3 className="text-xl font-semibold pt-3 text-white dark:text-black mb-2">
+            <h3 className="text-3xl font-inter pt-3 text-white dark:text-black mb-2">
               AmongUs x Fortnite
             </h3>
             <p className="text-white dark:text-black mb-4">
@@ -37,7 +37,7 @@ const PromotionalSectionMinimal = () => {
           </div>
 
           {/* Rogue Company */}
-          <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-8 border border-[#2A2A2A] dark:border-white">
+          <div className="">
             <div className="flex items-center gap-2 mb-2">
               <span className="text-3xl font-bold text-blue-600 dark:text-blue-400">
                 ROGUE
@@ -53,7 +53,7 @@ const PromotionalSectionMinimal = () => {
                 alt=""
               />
             </div>
-            <h3 className="text-xl font-semibold pt-3 text-white dark:text-black mb-2">
+            <h3 className="text-3xl font-inter pt-3 text-white dark:text-black mb-2">
               Free Unlock
             </h3>
             <p className="text-white dark:text-black mb-4">
