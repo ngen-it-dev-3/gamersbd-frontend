@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
 import {
   Facebook,
   Youtube,
@@ -13,9 +15,12 @@ import Image from "next/image";
 import Link from "next/link";
 
 const Footer = () => {
+  const [email, setEmail] = useState("");
+  const [subscribed, setSubscribed] = useState(false);
+
   const footerLinks = {
     information: [
-      { label: "Special Offers", href: "/shop" }, // Fixed typo
+      { label: "Special Offers", href: "/shop" },
       { label: "New Products", href: "/shop" },
       { label: "Blogs", href: "/news" },
       { label: "About Us", href: "/about" },
@@ -47,25 +52,34 @@ const Footer = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    // Add newsletter subscription logic here
-    console.log("Newsletter subscribed");
+    if (!email.trim()) return;
+    setSubscribed(true);
+    setEmail("");
   };
 
   return (
     <>
       <footer className="bg-[#1f1f1f] dark:bg-white transition-colors duration-300">
-        <div className="max-w-7xl mx-auto ">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Main Footer Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12 py-16">
             {/* Column 1: Logo & Contact */}
             <div className="space-y-6">
               <Link href="/" className="inline-block">
                 <Image
-                  src="/images/GamersBD-logo.png"
+                  src="/images/logo-white.png"
                   alt="GamersBD"
                   width={160}
                   height={45}
-                  className="h-auto w-auto brightness-0 invert dark:invert-0"
+                  className="block dark:hidden h-auto w-auto object-contain"
+                  priority
+                />
+                <Image
+                  src="/images/logo-black.png"
+                  alt="GamersBD"
+                  width={160}
+                  height={45}
+                  className="hidden dark:block h-auto w-auto object-contain"
                   priority
                 />
               </Link>
@@ -97,13 +111,6 @@ const Footer = () => {
                     >
                       +88 02 91100348
                     </a>
-                    {/* <span className="text-gray-600 dark:text-gray-400">|</span> */}
-                    {/* <a
-                      href="tel:+8801971424220"
-                      className="hover:text-[#d88616] transition-colors"
-                    >
-                      +88 01971424220
-                    </a> */}
                   </div>
                 </div>
               </div>
@@ -176,10 +183,15 @@ const Footer = () => {
                 more!
               </p>
 
-              <form className="space-y-3">
+              <form onSubmit={handleSubmit} className="space-y-3">
                 <div className="relative">
                   <input
                     type="email"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (subscribed) setSubscribed(false);
+                    }}
                     placeholder="Your email address"
                     className="w-full px-4 py-3 bg-gray-800 dark:bg-gray-200 text-white dark:text-black rounded-lg border border-gray-700 dark:border-gray-300 focus:border-[#d88616] focus:outline-none focus:ring-1 focus:ring-[#d88616] transition-colors text-sm placeholder:text-gray-500 dark:placeholder:text-gray-500"
                     required
@@ -188,16 +200,22 @@ const Footer = () => {
 
                 <button
                   type="submit"
-                  className="w-full px-4 py-3 bg-gradient-to-r from-[#d88616] to-pink-600 hover:from-[#d88616] hover:to-pink-700 text-white font-medium rounded-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 text-sm group"
+                  className="w-full px-4 py-3 bg-gradient-to-r from-[#d88616] to-pink-600 hover:from-[#d88616] hover:to-pink-700 text-white font-medium rounded-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 text-sm group cursor-pointer"
                 >
                   Subscribe
                   <Send className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               </form>
 
-              <p className="text-xs text-gray-500 dark:text-gray-500">
-                *No spam, unsubscribe anytime.
-              </p>
+              {subscribed ? (
+                <p className="text-xs text-emerald-400 dark:text-emerald-600 font-medium">
+                  Thanks for subscribing to GamersBD updates!
+                </p>
+              ) : (
+                <p className="text-xs text-gray-500 dark:text-gray-500">
+                  *No spam, unsubscribe anytime.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -205,7 +223,7 @@ const Footer = () => {
 
       {/* Bottom Bar */}
       <div className="bg-[#1a1a1a] dark:bg-white border-t border-gray-800 dark:border-gray-200 transition-colors duration-300">
-        <div className="max-w-7xl mx-auto ">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="py-6 flex flex-col md:flex-row justify-between items-center gap-4">
             <p className="text-sm text-gray-400 dark:text-gray-600 order-2 md:order-1">
               Copyright © {new Date().getFullYear()}{" "}
