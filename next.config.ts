@@ -20,7 +20,7 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "gamersbd-server.onrender.com",
+        hostname: "gamersbd-server.ngengroup.org",
         port: "",
         pathname: "/**",
       },

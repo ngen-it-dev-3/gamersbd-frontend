@@ -39,7 +39,7 @@ const page = () => {
     const [images, setImages] = useState<File[]>([]);
     const [imagePreviews, setImagePreviews] = useState<string[]>([]);
 
-    const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
 
     useEffect(() => {
         if (!user && !loading) {

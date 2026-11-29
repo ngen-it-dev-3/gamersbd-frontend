@@ -13,7 +13,7 @@ const CatalougeSection = () => {
             <div className="absolute -inset-1  rounded-2xl opacity-75 group-hover:opacity-100 blur transition duration-500" />
             <div className="relative overflow-hidden rounded-2xl">
               <img
-                src="https://gamersbd.com/wp-content/uploads/2022/06/egs-featured-titles-blade-16x9-1920x1080-aaf6937d52da.jpg"
+                src="/images/call-to-action.jpg"
                 alt="Gaming Collection"
                 className="w-full h-[450px] object-cover rounded-2xl transform group-hover:scale-105 transition-transform duration-500"
               />

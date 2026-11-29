@@ -6,17 +6,21 @@ import Footer from "../components/shared/footer/Footer";
 import { UserAuthProvider } from "./contexts/UserAuthContext";
 import { CartProvider } from "./contexts/CartContext";
 import { Toaster } from "react-hot-toast";
-import { CartDebug } from "../components/CartDebug";
 import { WishlistProvider } from "./contexts/WishlistContext";
 import { OrderProvider } from "./contexts/OrderContext";
 import { CurrencyProvider } from "./contact/CurrencyContext";
 import PromotionModalManager from "../components/PromotionModal/PromotionModalManager";
 import { BackToTopButton } from "../components/Extension/BackToTopButton";
 import { ProductNotificationToast } from "../components/Extension/ProductNotificationToast";
-// One line to import and export metadata
+
 export { metadata, viewport } from "../components/metaData/metadata";
 
-// Configure Lato (with multiple weights)
+const geist = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist",
+  display: "swap",
+});
+
 const lato = Lato({
   weight: ["100", "300", "400", "700", "900"],
   subsets: ["latin"],
@@ -24,7 +28,6 @@ const lato = Lato({
   display: "swap",
 });
 
-// Configure Inter
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
@@ -40,7 +43,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body
         suppressHydrationWarning
-        className={`${lato.variable} ${inter.variable} antialiased`}
+        className={`${geist.variable} ${lato.variable} ${inter.variable} antialiased`}
       >
         <ThemeProvider>
           <UserAuthProvider>
@@ -52,7 +55,7 @@ export default function RootLayout({
                     {children}
                     <BackToTopButton />
                     <Footer />
-                     <ProductNotificationToast />
+                    <ProductNotificationToast />
                     <PromotionModalManager />
                     <Toaster
                       position="bottom-right"
