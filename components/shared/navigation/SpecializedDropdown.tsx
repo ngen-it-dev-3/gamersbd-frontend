@@ -133,7 +133,7 @@ const SpecializedDropdown = ({
           console.log("Fetching categories for specialized dropdown...");
 
           // Try to get tree endpoint first (faster)
-          let response = await fetch("https://gamersbd-server.onrender.com/api/categories/tree", {
+          let response = await fetch("https://gamersbd-server.ngengroup.org/api/categories/tree", {
             headers: { Accept: "application/json" },
           });
 
@@ -148,7 +148,7 @@ const SpecializedDropdown = ({
 
           // Fallback to flat list and build tree
           console.log("Falling back to flat categories...");
-          response = await fetch("https://gamersbd-server.onrender.com/api/categories", {
+          response = await fetch("https://gamersbd-server.ngengroup.org/api/categories", {
             headers: { Accept: "application/json" },
           });
 
@@ -266,7 +266,7 @@ const SpecializedDropdown = ({
     setError(null);
 
     try {
-      const response = await fetch("https://gamersbd-server.onrender.com/api/categories/tree");
+      const response = await fetch("https://gamersbd-server.ngengroup.org/api/categories/tree");
       const result = await response.json();
 
       if (result.success && Array.isArray(result.data)) {

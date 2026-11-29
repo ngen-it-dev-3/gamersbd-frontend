@@ -117,7 +117,7 @@ const ProductDetails = () => {
 
   const productId = params?.id as string;
   const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
 
   // Memoized values
   const finalPrice = useMemo(

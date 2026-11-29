@@ -1,22 +1,31 @@
-// components/PromotionModalManager.tsx (No delay version)
 "use client";
 
 import { useState, useEffect } from "react";
 import PromotionModal from "./PromotionModal";
 
-export default function PromotionModalManager() {
-  const [isOpen, setIsOpen] = useState(false);
+export default function Home() {
+  const [showPromo, setShowPromo] = useState(false);
 
   useEffect(() => {
-    // Open modal immediately when page loads
-    setIsOpen(true);
+    const lastShown = localStorage.getItem("promotionModalLastShown");
+    const now = Date.now();
+    const twentyFourHours = 24 * 60 * 60 * 1000;
+
+    // যদি আগে কখনো না দেখানো হয় অথবা ২৪ ঘণ্টা পার হয়ে যায়
+    if (!lastShown || now - parseInt(lastShown, 10) >= twentyFourHours) {
+      setShowPromo(true);
+      // মোডাল দেখানোর সাথে সাথেই বর্তমান সময় সেভ করে রাখুন
+      localStorage.setItem("promotionModalLastShown", now.toString());
+    }
   }, []);
 
-  const handleClose = () => {
-    setIsOpen(false);
-  };
+  return (
+    <main>
+      {/* আপনার পেজের অন্যান্য কন্টেন্ট */}
 
-  if (!isOpen) return null;
-
-  return <PromotionModal onClose={handleClose} />;
+      {showPromo && (
+        <PromotionModal onClose={() => setShowPromo(false)} />
+      )}
+    </main>
+  );
 }

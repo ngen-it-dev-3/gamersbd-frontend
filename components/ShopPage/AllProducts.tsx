@@ -759,7 +759,7 @@ const AllProducts = () => {
   const [openAccordion, setOpenAccordion] = useState<string>("categories");
 
   const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
 
   useEffect(() => {
     const fetchCategoryTree = async () => {
