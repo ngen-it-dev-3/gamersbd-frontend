@@ -1,9 +1,10 @@
 // components/Header.tsx
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { Menu, ChevronDown } from "lucide-react";
 import { categoryService } from "../../services/categoryService";
 import TopBar from "./TopBar";
 import DesktopNav from "./navigation/DesktopNav";
@@ -13,110 +14,229 @@ import SpecializedDropdown from "./navigation/SpecializedDropdown";
 import OffersDropdown from "./navigation/OffersDropdown";
 import MobileMenu from "./navigation/MobileMenu";
 
+interface CategoryItem {
+  _id?: string;
+  id?: string | number;
+  name: string;
+  slug?: string;
+  description?: string;
+  image?: string;
+  icon?: string | null;
+  level?: number;
+  order?: number;
+  parent?: CategoryItem | string | null;
+  subcategories?: CategoryItem[];
+  children?: CategoryItem[];
+  [key: string]: unknown;
+}
+
+const SPECIALIZED_ITEMS = [
+  {
+    name: "Gaming PCs",
+    href: "/specialized/gaming-pcs",
+    icon: "🎮",
+    description: "Custom built gaming rigs",
+  },
+  {
+    name: "Laptops",
+    href: "/specialized/laptops",
+    icon: "💻",
+    description: "Gaming & productivity laptops",
+  },
+  {
+    name: "Smartphones",
+    href: "/specialized/smartphones",
+    icon: "📱",
+    description: "Latest mobile tech",
+  },
+  {
+    name: "Cameras",
+    href: "/specialized/cameras",
+    icon: "📷",
+    description: "DSLR & mirrorless cameras",
+  },
+  {
+    name: "Audio",
+    href: "/specialized/audio",
+    icon: "🎧",
+    description: "Headphones & speakers",
+  },
+  {
+    name: "Wearables",
+    href: "/specialized/wearables",
+    icon: "⌚",
+    description: "Smart watches & fitness trackers",
+  },
+  {
+    name: "Drones",
+    href: "/specialized/drones",
+    icon: "🚁",
+    description: "Aerial photography drones",
+  },
+  {
+    name: "Accessories",
+    href: "/specialized/accessories",
+    icon: "🔌",
+    description: "Gaming peripherals",
+  },
+];
+
+const OFFER_ITEMS = [
+  {
+    name: "Today's Deals",
+    href: "/offers/todays-deals",
+    badge: "🔥 Hot",
+    description: "24-hour exclusive deals",
+    discount: "Up to 70% off",
+  },
+  {
+    name: "Clearance",
+    href: "/offers/clearance",
+    badge: "50% Off",
+    description: "End of line products",
+    discount: "Min 50% off",
+  },
+  {
+    name: "Flash Sales",
+    href: "/offers/flash-sales",
+    badge: "Limited",
+    description: "Limited time offers",
+    discount: "Extra 20% off",
+  },
+  {
+    name: "Bundle Offers",
+    href: "/offers/bundles",
+    badge: "Save More",
+    description: "Combo deals",
+    discount: "Save up to 30%",
+  },
+  {
+    name: "Student Discount",
+    href: "/offers/students",
+    badge: "10% Off",
+    description: "For verified students",
+    discount: "Extra 10% off",
+  },
+  {
+    name: "First Order",
+    href: "/offers/first-order",
+    badge: "15% Off",
+    description: "New customer special",
+    discount: "15% off",
+  },
+  {
+    name: "Gift Cards",
+    href: "/offers/gift-cards",
+    badge: "Bonus",
+    description: "Digital gift cards",
+    discount: "Free $5 bonus",
+  },
+  {
+    name: "Seasonal Sale",
+    href: "/offers/seasonal",
+    badge: "Up to 70%",
+    description: "Season specials",
+    discount: "Up to 70% off",
+  },
+];
+
 export default function Header() {
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeCategoryTab, setActiveCategoryTab] = useState<string>("");
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [isSticky, setIsSticky] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false); // Add state for dark mode
-  const dropdownTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+
+  const dropdownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
-  const mainHeaderRef = useRef<HTMLDivElement>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
 
-  // Check and watch for theme changes
+  const clearDropdownTimer = useCallback(() => {
+    if (dropdownTimerRef.current) {
+      clearTimeout(dropdownTimerRef.current);
+      dropdownTimerRef.current = null;
+    }
+  }, []);
+
+  // Watch for theme changes (data-theme or .dark class)
   useEffect(() => {
     const checkTheme = () => {
-      // Check for data-theme attribute (daisyui) or dark class (Tailwind)
       const isDark =
         document.documentElement.getAttribute("data-theme") === "dark" ||
         document.documentElement.classList.contains("dark");
       setIsDarkMode(isDark);
     };
 
-    // Initial check
     checkTheme();
 
-    // Listen for theme changes
     const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
+      for (const mutation of mutations) {
         if (
           mutation.attributeName === "data-theme" ||
           mutation.attributeName === "class"
         ) {
           checkTheme();
+          break;
         }
-      });
+      }
     });
 
-    observer.observe(document.documentElement, {
-      attributes: true,
-    });
-
+    observer.observe(document.documentElement, { attributes: true });
     return () => observer.disconnect();
   }, []);
 
-  // Fetch categories on component mount
+  // Fetch category tree on mount
   useEffect(() => {
-    // In Header.tsx - Update the fetchCategories function
+    let active = true;
+
     const fetchCategories = async () => {
       setLoading(true);
-      setError(null);
-
       try {
-        // Use getCategoryTree instead of getAllCategories + buildCategoryTree
         const treeData = await categoryService.getCategoryTree();
+        if (!active) return;
 
-        console.log("Tree data loaded:", treeData);
-        console.log("Root categories count:", treeData.length);
+        if (Array.isArray(treeData) && treeData.length > 0) {
+          setCategories(treeData);
+          setActiveCategoryTab((prev) => prev || treeData[0].name);
+          return;
+        }
 
-        if (treeData && treeData.length > 0) {
-          setCategories(treeData); // Tree already has subcategories
+        const flatData = await categoryService.getAllCategories();
+        if (!active) return;
 
-          if (treeData.length > 0) {
-            setActiveCategoryTab(treeData[0].name);
-          }
-        } else {
-          // Fallback to flat list if tree fails
-          console.log("Tree returned empty, trying flat list...");
-          const flatData = await categoryService.getAllCategories();
-          const tree = categoryService.buildCategoryTree(flatData);
-          setCategories(tree);
-
-          if (tree.length > 0) {
-            setActiveCategoryTab(tree[0].name);
-          }
+        const builtTree = categoryService.buildCategoryTree(flatData || []);
+        setCategories(builtTree);
+        if (builtTree.length > 0) {
+          setActiveCategoryTab((prev) => prev || builtTree[0].name);
         }
       } catch (err) {
-        console.error("Error in fetchCategories:", err);
-        setError("Failed to load categories");
-        setCategories([]);
+        if (active) {
+          console.error("Error loading header categories:", err);
+          setCategories([]);
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
     fetchCategories();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Handle scroll for sticky header
+  // Sticky header scroll listener
   useEffect(() => {
     const handleScroll = () => {
-      if (mainHeaderRef.current && topBarRef.current) {
-        const topBarHeight = topBarRef.current.clientHeight;
-        const scrollPosition = window.scrollY;
-
-        // Make header sticky when scrolled past the top bar
-        setIsSticky(scrollPosition > topBarHeight);
-      }
+      const topBarHeight = topBarRef.current?.clientHeight ?? 0;
+      setIsSticky(window.scrollY > topBarHeight);
     };
 
-    window.addEventListener("scroll", handleScroll);
-
-    // Initial check
+    window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
 
     return () => {
@@ -124,279 +244,151 @@ export default function Header() {
     };
   }, []);
 
-  const specialized = [
-    {
-      name: "Gaming PCs",
-      href: "/specialized/gaming-pcs",
-      icon: "🎮",
-      description: "Custom built gaming rigs",
-    },
-    {
-      name: "Laptops",
-      href: "/specialized/laptops",
-      icon: "💻",
-      description: "Gaming & productivity laptops",
-    },
-    {
-      name: "Smartphones",
-      href: "/specialized/smartphones",
-      icon: "📱",
-      description: "Latest mobile tech",
-    },
-    {
-      name: "Cameras",
-      href: "/specialized/cameras",
-      icon: "📷",
-      description: "DSLR & mirrorless cameras",
-    },
-    {
-      name: "Audio",
-      href: "/specialized/audio",
-      icon: "🎧",
-      description: "Headphones & speakers",
-    },
-    {
-      name: "Wearables",
-      href: "/specialized/wearables",
-      icon: "⌚",
-      description: "Smart watches & fitness trackers",
-    },
-    {
-      name: "Drones",
-      href: "/specialized/drones",
-      icon: "🚁",
-      description: "Aerial photography drones",
-    },
-    {
-      name: "Accessories",
-      href: "/specialized/accessories",
-      icon: "🔌",
-      description: "Gaming peripherals",
-    },
-  ];
-
-  const offers = [
-    {
-      name: "Today's Deals",
-      href: "/offers/todays-deals",
-      badge: "🔥 Hot",
-      description: "24-hour exclusive deals",
-      discount: "Up to 70% off",
-    },
-    {
-      name: "Clearance",
-      href: "/offers/clearance",
-      badge: "50% Off",
-      description: "End of line products",
-      discount: "Min 50% off",
-    },
-    {
-      name: "Flash Sales",
-      href: "/offers/flash-sales",
-      badge: "Limited",
-      description: "Limited time offers",
-      discount: "Extra 20% off",
-    },
-    {
-      name: "Bundle Offers",
-      href: "/offers/bundles",
-      badge: "Save More",
-      description: "Combo deals",
-      discount: "Save up to 30%",
-    },
-    {
-      name: "Student Discount",
-      href: "/offers/students",
-      badge: "10% Off",
-      description: "For verified students",
-      discount: "Extra 10% off",
-    },
-    {
-      name: "First Order",
-      href: "/offers/first-order",
-      badge: "15% Off",
-      description: "New customer special",
-      discount: "15% off",
-    },
-    {
-      name: "Gift Cards",
-      href: "/offers/gift-cards",
-      badge: "Bonus",
-      description: "Digital gift cards",
-      discount: "Free $5 bonus",
-    },
-    {
-      name: "Seasonal Sale",
-      href: "/offers/seasonal",
-      badge: "Up to 70%",
-      description: "Season specials",
-      discount: "Up to 70% off",
-    },
-  ];
-
-  // Close dropdowns when clicking outside
+  // Close menus on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
         headerRef.current &&
         !headerRef.current.contains(event.target as Node)
       ) {
+        clearDropdownTimer();
         setActiveDropdown(null);
         setIsMobileMenuOpen(false);
       }
     };
 
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      clearDropdownTimer();
+    };
+  }, [clearDropdownTimer]);
 
-  // Function to close all dropdowns
-  const closeAllDropdowns = () => {
+  const closeAllDropdowns = useCallback(() => {
+    clearDropdownTimer();
     setActiveDropdown(null);
-  };
+  }, [clearDropdownTimer]);
 
-  const handleMouseEnter = (dropdown: string) => {
-    console.log("Mouse entered:", dropdown);
-    if (dropdownTimerRef.current) {
-      clearTimeout(dropdownTimerRef.current);
-    }
-    setActiveDropdown(dropdown);
-    if (
-      dropdown === "categories" &&
-      categories.length > 0 &&
-      !activeCategoryTab
-    ) {
-      setActiveCategoryTab(categories[0].name);
-    }
-  };
+  const handleMouseEnter = useCallback(
+    (dropdown: string) => {
+      clearDropdownTimer();
+      setActiveDropdown(dropdown);
+      if (dropdown === "categories" && categories.length > 0) {
+        setActiveCategoryTab((prev) => prev || categories[0].name);
+      }
+    },
+    [clearDropdownTimer, categories]
+  );
 
-  const handleMouseLeave = () => {
-    console.log("Mouse left");
+  const handleMouseLeave = useCallback(() => {
+    clearDropdownTimer();
     dropdownTimerRef.current = setTimeout(() => {
       setActiveDropdown(null);
     }, 150);
-  };
+  }, [clearDropdownTimer]);
+
+  const handleToggleDropdown = useCallback(
+    (dropdown: string) => {
+      clearDropdownTimer();
+      setActiveDropdown((prev) => {
+        const next = prev === dropdown ? null : dropdown;
+        if (next === "categories" && categories.length > 0) {
+          setActiveCategoryTab((tab) => tab || categories[0].name);
+        }
+        return next;
+      });
+    },
+    [clearDropdownTimer, categories]
+  );
+
+  const isCategoriesOpen = activeDropdown === "categories";
+  const isSpecializedOpen = activeDropdown === "specialized";
+  const isOffersOpen = activeDropdown === "offers";
+  const hasOpenDropdown = isCategoriesOpen || isSpecializedOpen || isOffersOpen;
 
   return (
     <header ref={headerRef} className="relative">
-      {/* TopBar with ref */}
+      {/* Top Bar */}
       <div ref={topBarRef}>
         <TopBar />
       </div>
 
-      {/* Main Header - Sticky */}
+      {/* Main Header */}
       <div
-        ref={mainHeaderRef}
-        className={`bg-[#191919] dark:bg-white shadow-sm transition-all duration-300 border-b border-gray-800 dark:border-gray-200 ${
-          isSticky
-            ? "fixed top-0 left-0 right-0 z-[60] animate-slideDown"
-            : "relative"
-        }`}
-        style={{
-          zIndex: isSticky ? 60 : 50,
-          transform: isSticky ? "translateY(0)" : "none",
-        }}
+        className={`bg-[#191919] dark:bg-white border-b border-gray-800 dark:border-gray-200 transition-colors duration-200 ${isSticky
+            ? "fixed top-0 left-0 right-0 z-[60] shadow-lg"
+            : "relative z-[50]"
+          }`}
       >
-        <div className="max-w-7xl mx-auto">
-          <div className="navbar py-3 px-0 min-h-[73px]">
-            {/* Left side - Logo and Categories dropdown */}
-            <div className="navbar-start flex items-center gap-2">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="flex items-center justify-between py-3 min-h-[73px]">
+            {/* Left: Mobile Trigger, Logo & Categories */}
+            <div className="flex items-center gap-3">
               <button
-                className="btn btn-ghost lg:hidden text-white dark:text-gray-900"
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                aria-label="Toggle menu"
+                type="button"
+                className="lg:hidden p-2 rounded-lg text-white dark:text-gray-900 hover:bg-white/10 dark:hover:bg-gray-100 transition-colors"
+                onClick={() => {
+                  closeAllDropdowns();
+                  setIsMobileMenuOpen((prev) => !prev);
+                }}
+                aria-label="Toggle mobile menu"
+                aria-expanded={isMobileMenuOpen}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-5 w-5"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M4 6h16M4 12h8m-8 6h16"
-                  />
-                </svg>
+                <Menu className="w-5 h-5" />
               </button>
 
-              {/* Dynamic Logo based on theme */}
-              <Link href="/" className="p-0 pt-2 flex items-center">
+              <Link
+                href="/"
+                onClick={closeAllDropdowns}
+                className="flex items-center shrink-0"
+              >
                 <Image
                   src={
                     isDarkMode
                       ? "/images/logo-black.png"
                       : "/images/logo-white.png"
                   }
-                  alt="Gamersbd"
-                  width={isSticky ? 160 : 180}
-                  height={isSticky ? 45 : 50}
-                  className="transition-all duration-300 -mt-2"
+                  alt="GamersBD"
+                  width={isSticky ? 156 : 176}
+                  height={isSticky ? 42 : 48}
+                  className="h-auto w-auto transition-all duration-200"
                   priority
                 />
               </Link>
 
-              {/* Categories Dropdown Trigger - Only visible on desktop */}
+              {/* Categories Dropdown Button (Desktop) */}
               <div
-                className="hidden lg:block"
+                className="hidden lg:block relative"
                 onMouseEnter={() => handleMouseEnter("categories")}
                 onMouseLeave={handleMouseLeave}
               >
                 <button
-                  className={`btn btn-ghost flex items-center gap-2 text-white dark:text-gray-900 ${
-                    activeDropdown === "categories"
-                      ? "bg-orange-600 dark:bg-gray-800"
-                      : ""
-                  }`}
-                >
-                  <svg
-                    className="w-5 h-5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M4 6h16M4 12h16M4 18h16"
-                    />
-                  </svg>
-                  <span className="font-medium font-lato">CATEGORIES</span>
-                  <svg
-                    className={`w-4 h-4 transition-transform duration-200 ${
-                      activeDropdown === "categories" ? "rotate-180" : ""
+                  type="button"
+                  aria-expanded={isCategoriesOpen}
+                  onClick={() => handleToggleDropdown("categories")}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium font-lato transition-colors cursor-pointer ${isCategoriesOpen
+                      ? "bg-orange-600 text-white"
+                      : "text-white dark:text-gray-900 hover:bg-white/10 dark:hover:bg-gray-100"
                     }`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M19 9l-7 7-7-7"
-                    />
-                  </svg>
+                >
+                  <Menu className="w-4 h-4" />
+                  <span>CATEGORIES</span>
+                  <ChevronDown
+                    className={`w-4 h-4 transition-transform duration-200 ${isCategoriesOpen ? "rotate-180" : ""
+                      }`}
+                  />
                 </button>
               </div>
             </div>
 
-            {/* Center - Empty (or can be used for something else) */}
-            <div className="navbar-center hidden lg:flex">
-              {/* This space is intentionally left empty */}
-            </div>
-
-            {/* Right side - Navigation and Search */}
-            <div className="navbar-end flex items-center gap-2">
-              {/* Desktop Navigation (Specialized, Offers, Contact) */}
+            {/* Right: Desktop Nav & Expandable Search */}
+            <div className="flex items-center gap-2 lg:gap-4">
               <div className="hidden lg:block">
                 <DesktopNav
                   activeDropdown={activeDropdown}
                   onMouseEnter={handleMouseEnter}
                   onMouseLeave={handleMouseLeave}
+                  onToggleDropdown={handleToggleDropdown}
                 />
               </div>
 
@@ -406,25 +398,18 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Spacer to prevent content jump when header becomes sticky - Only visible when sticky */}
+      {/* Spacer when sticky so page content doesn't jump */}
       {isSticky && (
         <div className="h-[73px] w-full bg-[#191919] dark:bg-white" />
       )}
 
-      {/* Dropdown Container - Fixed positioning when sticky */}
-      {/* Dropdown Container */}
-      {(activeDropdown === "categories" ||
-        activeDropdown === "specialized" ||
-        activeDropdown === "offers") && (
+      {/* Mega / Nav Dropdowns */}
+      {hasOpenDropdown && (
         <div
-          className={`left-0 right-0 transition-all duration-300 ${
-            isSticky ? "fixed z-[61]" : "absolute z-[100]"
-          }`}
-          style={{
-            top: isSticky ? "73px" : "100%",
-          }}
+          className={`left-0 right-0 ${isSticky ? "fixed z-[61] top-[73px]" : "absolute z-[100] top-full"
+            }`}
         >
-          {activeDropdown === "categories" && !loading && (
+          {isCategoriesOpen && !loading && (
             <CategoriesDropdown
               categories={categories}
               activeCategoryTab={activeCategoryTab}
@@ -436,7 +421,7 @@ export default function Header() {
             />
           )}
 
-          {activeDropdown === "specialized" && (
+          {isSpecializedOpen && (
             <SpecializedDropdown
               onMouseEnter={() => handleMouseEnter("specialized")}
               onMouseLeave={handleMouseLeave}
@@ -445,7 +430,7 @@ export default function Header() {
             />
           )}
 
-          {activeDropdown === "offers" && (
+          {isOffersOpen && (
             <OffersDropdown
               onMouseEnter={() => handleMouseEnter("offers")}
               onMouseLeave={handleMouseLeave}
@@ -456,30 +441,14 @@ export default function Header() {
         </div>
       )}
 
+      {/* Mobile Navigation Drawer */}
       <MobileMenu
         isOpen={isMobileMenuOpen}
         categories={categories}
-        specialized={specialized}
-        offers={offers}
+        specialized={SPECIALIZED_ITEMS}
+        offers={OFFER_ITEMS}
         onClose={() => setIsMobileMenuOpen(false)}
       />
-
-      {/* Add custom animation styles */}
-      <style jsx>{`
-        @keyframes slideDown {
-          from {
-            transform: translateY(-100%);
-            opacity: 0;
-          }
-          to {
-            transform: translateY(0);
-            opacity: 1;
-          }
-        }
-        .animate-slideDown {
-          animation: slideDown 0.3s ease-out;
-        }
-      `}</style>
     </header>
   );
 }

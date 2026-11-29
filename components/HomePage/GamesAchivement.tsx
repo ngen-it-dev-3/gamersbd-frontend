@@ -1,5 +1,8 @@
 // components/GamesAchivement.tsx
 "use client";
+
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -10,325 +13,373 @@ import {
   TrophyIcon,
   RefreshCw,
 } from "lucide-react";
-import React, { useState, useEffect } from "react";
-import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useCart } from "../../app/contexts/CartContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 
-// Product type based on your API response
-interface Product {
-  _id: string;
-  id: string;
-  name: string;
-  description: string;
-  shortDescription: string;
-  price: number;
-  discountPrice: number;
-  currency: string;
-  category: {
-    _id: string;
-    name: string;
-  };
-  brand: string;
-  mainImage: string;
-  images: string[];
-  stock: number;
-  availability: string;
-  type: string;
-  offerType: "featured" | "sale" | "new" | "none";
-  isFeatured: boolean;
-  offerBadge: string;
-  offerBadgeColor: string;
-  isOnSale: boolean;
-  discountPercentage: number;
-  rating: string;
-  isActive: boolean;
-  soldCount: number;
-  finalPrice: number;
-  offerDisplay: {
-    type: string;
-    badge: string;
-    color: string;
-    priority: number;
-  };
+interface CategoryRef {
+  _id?: string;
+  name?: string;
 }
 
-const GamesAchivement = () => {
+interface Product {
+  _id: string;
+  id?: string;
+  name: string;
+  description?: string;
+  shortDescription?: string;
+  price: number;
+  discountPrice?: number;
+  finalPrice?: number;
+  currency?: string;
+  category?: CategoryRef | string | null;
+  brand?: string;
+  mainImage?: unknown;
+  images?: unknown[];
+  stock?: number;
+  availability?: string;
+  type?: string;
+  offerType?: "featured" | "sale" | "new" | "none" | string;
+  isFeatured?: boolean;
+  offerBadge?: string;
+  offerBadgeColor?: string;
+  isOnSale?: boolean;
+  discountPercentage?: number;
+  rating?: string | number;
+  isActive?: boolean;
+  soldCount?: number;
+}
+
+const AUTO_PLAY_INTERVAL_MS = 4000;
+
+const FALLBACK_IMAGE =
+  "data:image/svg+xml;base64," +
+  btoa(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+      <rect width="400" height="400" fill="#1f2937"/>
+      <text x="50%" y="47%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="22" font-weight="700">GAMERS BD</text>
+      <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="13">No Image</text>
+    </svg>`
+  );
+
+const detectBase64Mime = (cleanBase64: string): string => {
+  if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
+  if (cleanBase64.startsWith("iVBORw0KGgo")) return "image/png";
+  if (cleanBase64.startsWith("R0lGOD")) return "image/gif";
+  if (cleanBase64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+};
+
+const normalizeImageSrc = (input: unknown, apiUrl: string): string | null => {
+  if (!input) return null;
+
+  if (typeof input === "object" && !Array.isArray(input)) {
+    const obj = input as Record<string, unknown>;
+    return normalizeImageSrc(
+      obj.dataUrl ??
+      obj.base64 ??
+      obj.url ??
+      obj.secure_url ??
+      obj.src ??
+      obj.path,
+      apiUrl
+    );
+  }
+
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      const found = normalizeImageSrc(item, apiUrl);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  if (typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (!trimmed || trimmed.includes("via.placeholder.com")) return null;
+
+  if (
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://")
+  ) {
+    return trimmed;
+  }
+
+  const compact = trimmed.replace(/\s+/g, "");
+  if (compact.length >= 64 && /^[A-Za-z0-9+/=]+$/.test(compact)) {
+    return `data:${detectBase64Mime(compact)};base64,${compact}`;
+  }
+
+  return `${apiUrl.replace(/\/+$/, "")}/${trimmed.replace(/^\/+/, "")}`;
+};
+
+const getEffectivePrice = (product: Product): number => {
+  const base = Number(product.price ?? 0);
+  if (
+    typeof product.finalPrice === "number" &&
+    product.finalPrice > 0 &&
+    product.finalPrice <= base
+  ) {
+    return product.finalPrice;
+  }
+  if (
+    typeof product.discountPrice === "number" &&
+    product.discountPrice > 0 &&
+    product.discountPrice < base
+  ) {
+    return product.discountPrice;
+  }
+  return base;
+};
+
+const getDiscountPercent = (product: Product, effectivePrice: number): number => {
+  const original = Number(product.price ?? 0);
+  if (original > 0 && effectivePrice < original) {
+    return Math.round(((original - effectivePrice) / original) * 100);
+  }
+  const explicit = Number(product.discountPercentage ?? 0);
+  return explicit > 0 ? Math.round(explicit) : 0;
+};
+
+const getCurrencySymbol = (currency?: string): string => {
+  switch (currency?.toUpperCase()) {
+    case "BDT":
+      return "৳";
+    case "EUR":
+      return "€";
+    case "GBP":
+      return "£";
+    case "USD":
+    default:
+      return "$";
+  }
+};
+
+const getProductUniqueId = (product: Product): string =>
+  product._id || product.id || product.name;
+
+export default function GamesAchivement() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [itemsToShow, setItemsToShow] = useState(4);
-  const [imagesLoaded, setImagesLoaded] = useState<{ [key: string]: boolean }>(
-    {},
-  );
-  const [imageErrors, setImageErrors] = useState<{ [key: string]: boolean }>(
-    {},
-  );
-  const [loadingTimeout, setLoadingTimeout] = useState<{
-    [key: string]: boolean;
-  }>({});
-  const [addingToCart, setAddingToCart] = useState<string | null>(null);
+  const [isHovered, setIsHovered] = useState(false);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [addingToCartId, setAddingToCartId] = useState<string | null>(null);
+  const [wishlistBusyId, setWishlistBusyId] = useState<string | null>(null);
 
-  // Get cart and wishlist contexts
   const { addToCart } = useCart();
   const { wishlist, addToWishlist, removeFromWishlist, checkInWishlist } =
     useWishlist();
   const { user } = useUserAuth();
 
-  const API_URL =
+  const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
 
-  // Helper function to get currency symbol
-  const getCurrencySymbol = (currency: string | undefined) => {
-    switch (currency) {
-      case "BDT":
-        return "৳";
-      case "USD":
-        return "$";
-      case "EUR":
-        return "€";
-      case "GBP":
-        return "£";
-      default:
-        return "$";
-    }
-  };
-
-  // Fetch products from API
-  useEffect(() => {
-    const fetchProducts = async () => {
+  const fetchAchievementGames = useCallback(
+    async (signal?: AbortSignal) => {
       try {
         setLoading(true);
         setError(null);
 
-        console.log("Fetching products from:", `${API_URL}/api/products`);
-
-        const response = await fetch(`${API_URL}/api/products`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        });
-
+        const response = await fetch(`${apiUrl}/api/products`, { signal });
         if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+          throw new Error(`Failed to fetch products (${response.status})`);
         }
 
         const data = await response.json();
+        const allItems: Product[] = Array.isArray(data?.data) ? data.data : [];
+        const activeItems = allItems.filter((p) => p.isActive !== false);
 
-        if (!data.success || !data.data) {
-          throw new Error("Invalid response format");
-        }
+        const matchedGames = activeItems.filter((product) => {
+          const catName =
+            typeof product.category === "object" && product.category !== null
+              ? product.category.name?.toLowerCase() || ""
+              : String(product.category || "").toLowerCase();
 
-        // Filter products that are games or have high ratings/achievements
-        const gamesProducts = data.data.filter((product: Product) => {
-          // Filter for games (by type or category)
-          const isGame =
+          const isGameCategory =
             product.type === "card-game" ||
-            product.category?.name?.toLowerCase().includes("game") ||
             product.type === "game" ||
-            product.category?.name?.toLowerCase().includes("action") ||
-            product.category?.name?.toLowerCase().includes("rpg");
+            catName.includes("game") ||
+            catName.includes("action") ||
+            catName.includes("rpg");
 
-          // Or get products with rating >= 4.0
-          const hasHighRating = Number(product.rating) >= 4.0;
-
-          // Or get featured products
+          const ratingNum = Number(product.rating);
+          const hasHighRating = !Number.isNaN(ratingNum) && ratingNum >= 4.0;
           const isFeatured =
-            product.isFeatured === true || product.offerType === "featured";
+            Boolean(product.isFeatured) || product.offerType === "featured";
 
-          return isGame || hasHighRating || isFeatured;
+          return isGameCategory || hasHighRating || isFeatured;
         });
 
-        setProducts(gamesProducts.slice(0, 10)); // Limit to 10 products
-        setLoading(false);
-      } catch (err: any) {
-        console.error("Error fetching products:", err);
-        setError(
-          err.message ||
-            "Failed to load products. Please check your connection.",
+        setProducts(
+          (matchedGames.length > 0 ? matchedGames : activeItems).slice(0, 10)
         );
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        console.error("Error fetching achievement games:", err);
+        setError(
+          err instanceof Error ? err.message : "Failed to load achievement games"
+        );
+      } finally {
         setLoading(false);
       }
-    };
-
-    fetchProducts();
-  }, [API_URL]);
+    },
+    [apiUrl]
+  );
 
   useEffect(() => {
-    const handleResize = () => {
+    const controller = new AbortController();
+    fetchAchievementGames(controller.signal);
+    return () => controller.abort();
+  }, [fetchAchievementGames]);
+
+  // Responsive items per view
+  useEffect(() => {
+    const updateItemsPerView = () => {
       if (window.innerWidth >= 1024) setItemsToShow(4);
-      else if (window.innerWidth >= 768) setItemsToShow(2);
+      else if (window.innerWidth >= 640) setItemsToShow(2);
       else setItemsToShow(1);
     };
 
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    updateItemsPerView();
+    window.addEventListener("resize", updateItemsPerView, { passive: true });
+    return () => window.removeEventListener("resize", updateItemsPerView);
   }, []);
 
   const maxIndex = Math.max(0, products.length - itemsToShow);
 
   useEffect(() => {
-    if (currentIndex > maxIndex) {
-      setCurrentIndex(maxIndex);
-    }
+    setCurrentIndex((prev) => Math.min(prev, maxIndex));
+  }, [maxIndex]);
+
+  // Auto-play slider (pauses on hover or hidden tab)
+  useEffect(() => {
+    if (loading || error || maxIndex <= 0 || isHovered) return;
+
+    const intervalId = window.setInterval(() => {
+      if (document.hidden) return;
+      setCurrentIndex((prev) => (prev >= maxIndex ? 0 : prev + 1));
+    }, AUTO_PLAY_INTERVAL_MS);
+
+    return () => window.clearInterval(intervalId);
+  }, [loading, error, maxIndex, isHovered]);
+
+  const progressPercent = useMemo(() => {
+    if (maxIndex <= 0) return 0;
+    return Math.round((currentIndex / maxIndex) * 100);
   }, [currentIndex, maxIndex]);
 
-  // Set timeout for each image to prevent infinite loading
-  useEffect(() => {
-    const timers: NodeJS.Timeout[] = [];
+  const resolveProductImage = useCallback(
+    (product: Product, key: string): string => {
+      if (failedImages[key]) return FALLBACK_IMAGE;
+      return (
+        normalizeImageSrc(product.mainImage, apiUrl) ||
+        normalizeImageSrc(product.images, apiUrl) ||
+        FALLBACK_IMAGE
+      );
+    },
+    [apiUrl, failedImages]
+  );
 
-    products.forEach((product) => {
-      const timer = setTimeout(() => {
-        if (!imagesLoaded[product.id] && !imageErrors[product.id]) {
-          setLoadingTimeout((prev) => ({ ...prev, [product.id]: true }));
-          setImagesLoaded((prev) => ({ ...prev, [product.id]: true }));
+  const handlePrev = useCallback(() => {
+    setCurrentIndex((prev) => (prev <= 0 ? maxIndex : prev - 1));
+  }, [maxIndex]);
+
+  const handleNext = useCallback(() => {
+    setCurrentIndex((prev) => (prev >= maxIndex ? 0 : prev + 1));
+  }, [maxIndex]);
+
+  const handleAddToCart = useCallback(
+    async (product: Product, productKey: string) => {
+      const stockCount = Number(product.stock ?? 0);
+      if (stockCount <= 0) {
+        toast.error("Out of stock");
+        return;
+      }
+
+      setAddingToCartId(productKey);
+      try {
+        const finalPrice = getEffectivePrice(product);
+        const imageSrc = resolveProductImage(product, productKey);
+
+        await addToCart(
+          {
+            _id: product._id,
+            id: product._id,
+            name: product.name,
+            price: finalPrice,
+            discountPrice: finalPrice,
+            inStock: stockCount > 0,
+            image: imageSrc,
+            images: [imageSrc],
+            quantity: 1,
+          },
+          1
+        );
+      } catch (err) {
+        console.error("Failed to add to cart:", err);
+        toast.error("Failed to add to cart");
+      } finally {
+        setAddingToCartId(null);
+      }
+    },
+    [addToCart, resolveProductImage]
+  );
+
+  const handleToggleWishlist = useCallback(
+    async (product: Product, productKey: string) => {
+      if (!user) {
+        toast.error("Please login to manage your wishlist");
+        return;
+      }
+
+      setWishlistBusyId(productKey);
+      try {
+        const alreadySaved = checkInWishlist(product._id);
+        if (alreadySaved) {
+          const targetItem = wishlist?.items?.find(
+            (item: any) =>
+              (item?.product?._id || item?.productId || item?._id) ===
+              product._id
+          );
+          if (targetItem?._id) {
+            await removeFromWishlist(targetItem._id);
+            toast.success("Removed from wishlist");
+          }
+        } else {
+          await addToWishlist(product._id);
+          toast.success("Added to wishlist");
         }
-      }, 5000);
-
-      timers.push(timer);
-    });
-
-    return () => timers.forEach((timer) => clearTimeout(timer));
-  }, [products, imagesLoaded, imageErrors]);
-
-  // Preload images
-  useEffect(() => {
-    products.forEach((product) => {
-      const imageUrl = product.mainImage || product.images?.[0];
-      if (imageUrl && imageUrl !== "/placeholder.jpg") {
-        const img = new Image();
-        img.src = imageUrl;
-        img.onload = () => handleImageLoad(product.id);
-        img.onerror = () => handleImageError(product.id);
+      } catch (err) {
+        console.error("Wishlist toggle error:", err);
+        toast.error("Could not update wishlist");
+      } finally {
+        setWishlistBusyId(null);
       }
-    });
-  }, [products]);
-
-  const nextSlide = () => {
-    setCurrentIndex((prev) => Math.min(prev + 1, maxIndex));
-  };
-
-  const prevSlide = () => {
-    setCurrentIndex((prev) => Math.max(prev - 1, 0));
-  };
-
-  const handleImageLoad = (productId: string) => {
-    setImagesLoaded((prev) => ({ ...prev, [productId]: true }));
-  };
-
-  const handleImageError = (productId: string) => {
-    setImageErrors((prev) => ({ ...prev, [productId]: true }));
-    setImagesLoaded((prev) => ({ ...prev, [productId]: true }));
-  };
-
-  const handleAddToCart = async (product: Product, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const availableStock = product.stock ?? 0;
-    if (availableStock <= 0) {
-      toast.error("Out of stock");
-      return;
-    }
-
-    setAddingToCart(product.id);
-
-    const cartProduct = {
-      _id: product._id,
-      name: product.name,
-      price: product.finalPrice || product.price,
-      inStock: availableStock > 0,
-      image: product.mainImage || product.images?.[0] || "",
-      quantity: 1,
-    };
-
-    const success = await addToCart(cartProduct, 1);
-
-    if (success) {
-      toast.success("Added to cart!");
-    } else {
-      toast.error("Failed to add to cart");
-    }
-
-    setAddingToCart(null);
-  };
-
-  const handleToggleWishlist = async (
-    product: Product,
-    e: React.MouseEvent,
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    if (!user) {
-      toast.error("Please login to add to wishlist");
-      return;
-    }
-
-    const isInWishlist = checkInWishlist(product._id);
-
-    if (isInWishlist) {
-      const wishlistItem = wishlist?.items.find(
-        (item) => item.product._id === product._id,
-      );
-      if (wishlistItem) {
-        await removeFromWishlist(wishlistItem._id);
-        toast.success("Removed from wishlist");
-      }
-    } else {
-      await addToWishlist(product._id);
-      toast.success("Added to wishlist");
-    }
-  };
-
-  const calculateDiscount = (product: Product) => {
-    if (product.discountPercentage > 0) {
-      return product.discountPercentage;
-    }
-    if (product.isOnSale && product.finalPrice < product.price) {
-      return Math.round(
-        ((product.price - product.finalPrice) / product.price) * 100,
-      );
-    }
-    return 0;
-  };
-
-  const getProductImage = (product: Product) => {
-    return product.mainImage || product.images?.[0] || "/placeholder.jpg";
-  };
-
-  const getRating = (product: Product) => {
-    const rating = Number(product.rating);
-    return isNaN(rating) ? 4.5 : rating;
-  };
-
-  const handleRetry = () => {
-    window.location.reload();
-  };
+    },
+    [user, checkInWishlist, wishlist, removeFromWishlist, addToWishlist]
+  );
 
   if (loading) {
     return (
-      <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-4">
-            <div>
-              <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                Games with Achievements
-              </h2>
-              <p className="text-gray-400 dark:text-gray-600 mt-2">
-                Curated just for you by our team
-              </p>
-            </div>
+          <div className="mb-10">
+            <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato">
+              Games with Achievements
+            </h2>
+            <p className="text-gray-400 dark:text-gray-600 mt-1.5 text-sm sm:text-base">
+              Curated titles with standout ratings and unlocks
+            </p>
           </div>
-          <div className="flex justify-center items-center h-96">
+          <div className="flex justify-center items-center py-24">
             <div className="text-center">
-              <Loader2 className="w-12 h-12 text-orange-500 animate-spin mx-auto mb-4" />
-              <p className="text-gray-400 dark:text-gray-600">
+              <Loader2 className="w-10 h-10 text-orange-500 animate-spin mx-auto mb-3" />
+              <p className="text-gray-400 dark:text-gray-600 text-sm">
                 Loading games...
               </p>
             </div>
@@ -340,30 +391,22 @@ const GamesAchivement = () => {
 
   if (error) {
     return (
-      <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-4">
-            <div>
-              <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                Games with Achievements
-              </h2>
-              <p className="text-gray-400 dark:text-gray-600 mt-2">
-                Curated just for you by our team
-              </p>
-            </div>
-          </div>
-          <div className="text-center py-12 bg-gray-800/50 dark:bg-gray-100/50 rounded-xl">
-            <div className="text-red-500 text-6xl mb-4">⚠️</div>
-            <p className="text-red-500 mb-4">Failed to load products</p>
-            <p className="text-gray-400 dark:text-gray-600 text-sm mb-6 max-w-md mx-auto">
+          <div className="text-center py-12 rounded-2xl bg-[#242429] dark:bg-gray-50 border border-white/10 dark:border-gray-200">
+            <p className="text-red-400 font-medium text-sm mb-2">
+              Failed to load products
+            </p>
+            <p className="text-gray-400 dark:text-gray-600 text-xs max-w-md mx-auto mb-5">
               {error}
             </p>
             <button
-              onClick={handleRetry}
-              className="px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition-colors flex items-center gap-2 mx-auto"
+              type="button"
+              onClick={() => fetchAchievementGames()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
-              Try Again
+              <span>Try Again</span>
             </button>
           </div>
         </div>
@@ -373,286 +416,233 @@ const GamesAchivement = () => {
 
   if (products.length === 0) {
     return (
-      <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-4">
-            <div>
-              <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                Games with Achievements
-              </h2>
-              <p className="text-gray-400 dark:text-gray-600 mt-2">
-                Curated just for you by our team
-              </p>
-            </div>
-          </div>
-          <div className="text-center py-12">
-            <TrophyIcon className="w-16 h-16 text-gray-600 dark:text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-400 dark:text-gray-600">
-              No games available at the moment.
-            </p>
-            <p className="text-gray-500 dark:text-gray-500 text-sm mt-2">
-              Check back soon for new releases!
-            </p>
-          </div>
+      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
+        <div className="max-w-7xl mx-auto px-4 text-center py-14">
+          <TrophyIcon className="w-12 h-12 text-gray-500 mx-auto mb-3" />
+          <h2 className="text-2xl font-bold text-white dark:text-gray-900 font-lato">
+            Games with Achievements
+          </h2>
+          <p className="text-gray-400 dark:text-gray-600 text-sm mt-1">
+            No games available at the moment. Check back soon for new releases.
+          </p>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+    <section
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200"
+    >
       <div className="max-w-7xl mx-auto px-4">
-        {/* Header */}
+        {/* Header & Navigation */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-4">
           <div>
-            <h2 className="text-3xl md:text-4xl text-white dark:text-black">
+            <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato">
               Games with Achievements
             </h2>
-            <p className="text-gray-400 dark:text-gray-600 mt-2">
-              Curated just for you by our team
+            <p className="text-gray-400 dark:text-gray-600 mt-1.5 text-sm sm:text-base">
+              Curated titles with standout ratings and unlocks
             </p>
           </div>
 
-          {/* Navigation Buttons */}
-          <div className="flex gap-2 self-end sm:self-auto">
+          <div className="flex items-center gap-2 self-end sm:self-auto">
             <button
-              onClick={prevSlide}
-              disabled={currentIndex === 0}
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                currentIndex === 0
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
-              }`}
+              type="button"
+              onClick={handlePrev}
+              disabled={maxIndex <= 0}
               aria-label="Previous slide"
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${maxIndex <= 0
+                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                  : "bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 hover:bg-orange-600 hover:text-white cursor-pointer"
+                }`}
             >
               <ChevronLeftIcon className="w-5 h-5" />
             </button>
             <button
-              onClick={nextSlide}
-              disabled={currentIndex >= maxIndex}
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                currentIndex >= maxIndex
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
-              }`}
+              type="button"
+              onClick={handleNext}
+              disabled={maxIndex <= 0}
               aria-label="Next slide"
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${maxIndex <= 0
+                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                  : "bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 hover:bg-orange-600 hover:text-white cursor-pointer"
+                }`}
             >
               <ChevronRightIcon className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Slider */}
-        <div className="relative group">
-          <div className="overflow-hidden">
-            <div
-              className="flex transition-transform duration-500 ease-out gap-6 py-5"
-              style={{
-                transform: `translateX(-${currentIndex * (100 / itemsToShow)}%)`,
-              }}
-            >
-              {products.map((product) => {
-                const discount = calculateDiscount(product);
-                const productImage = getProductImage(product);
-                const isImageLoaded = imagesLoaded[product.id];
-                const hasImageError = imageErrors[product.id];
-                const hasTimeout = loadingTimeout[product.id];
-                const stock = product.stock ?? 0;
-                const finalPrice = product.finalPrice || product.price;
-                const originalPrice = product.price;
-                const rating = getRating(product);
-                const isInWishlist = checkInWishlist(product._id);
+        {/* Slider Track */}
+        <div className="overflow-hidden">
+          <div
+            className="flex transition-transform duration-300 ease-out gap-6 py-2 will-change-transform"
+            style={{
+              transform: `translateX(-${currentIndex * (100 / itemsToShow)}%)`,
+            }}
+          >
+            {products.map((product) => {
+              const productKey = getProductUniqueId(product);
+              const originalPrice = Number(product.price ?? 0);
+              const finalPrice = getEffectivePrice(product);
+              const discount = getDiscountPercent(product, finalPrice);
+              const stockCount = Number(product.stock ?? 0);
+              const isOutOfStock = stockCount <= 0;
+              const isAdding = addingToCartId === productKey;
+              const isWishlistBusy = wishlistBusyId === productKey;
+              const isInWishlist = Boolean(checkInWishlist?.(product._id));
+              const currencySymbol = getCurrencySymbol(product.currency);
+              const parsedRating = Number(product.rating);
+              const ratingValue = Number.isNaN(parsedRating) ? 4.5 : parsedRating;
+              const categoryLabel =
+                typeof product.category === "object" && product.category !== null
+                  ? product.category.name || "Game"
+                  : product.category || "Game";
 
-                return (
-                  <div
-                    key={product._id}
-                    className="flex-shrink-0 w-full"
-                    style={{
-                      flexBasis: `calc(${100 / itemsToShow}% - ${
-                        itemsToShow > 1
-                          ? (24 * (itemsToShow - 1)) / itemsToShow
-                          : 0
+              return (
+                <article
+                  key={productKey}
+                  className="shrink-0 w-full flex flex-col justify-between rounded-2xl bg-[#242429] dark:bg-gray-50 border border-white/10 dark:border-gray-200 hover:border-orange-500/40 overflow-hidden transition-colors duration-200 group"
+                  style={{
+                    flexBasis: `calc(${100 / itemsToShow}% - ${itemsToShow > 1
+                        ? (24 * (itemsToShow - 1)) / itemsToShow
+                        : 0
                       }px)`,
-                    }}
-                  >
-                    <Link href={`/product/${product.id}`}>
-                      <div className="relative group/card overflow-hidden rounded-2xl transition-all duration-300 cursor-pointer">
-                        {/* Product Image */}
-                        <div className="relative w-full aspect-square overflow-hidden rounded-2xl bg-gray-800 dark:bg-gray-200">
-                          {/* Loading Spinner */}
-                          {!isImageLoaded && !hasImageError && !hasTimeout && (
-                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
-                              <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
-                            </div>
-                          )}
+                  }}
+                >
+                  <div>
+                    {/* Media Box */}
+                    <div className="relative w-full aspect-square overflow-hidden bg-gray-900">
+                      <Link
+                        href={`/product/${product._id}`}
+                        className="block w-full h-full"
+                      >
+                        <img
+                          src={resolveProductImage(product, productKey)}
+                          alt={product.name}
+                          loading="lazy"
+                          decoding="async"
+                          onError={() =>
+                            setFailedImages((prev) => ({
+                              ...prev,
+                              [productKey]: true,
+                            }))
+                          }
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 will-change-transform"
+                        />
+                      </Link>
 
-                          {/* Error Fallback */}
-                          {hasImageError && (
-                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
-                              <div className="text-center">
-                                <div className="text-gray-400 text-xs">
-                                  Failed to load
-                                </div>
-                              </div>
-                            </div>
-                          )}
+                      {/* Achievement Badge */}
+                      <span className="absolute top-3 left-3 z-10 bg-amber-500 text-gray-950 text-[11px] font-bold px-2.5 py-1 rounded-full shadow inline-flex items-center gap-1 pointer-events-none">
+                        <TrophyIcon className="w-3 h-3" />
+                        <span>Platinum</span>
+                      </span>
 
-                          {/* Timeout Fallback */}
-                          {hasTimeout && !isImageLoaded && !hasImageError && (
-                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
-                              <div className="text-center">
-                                <div className="text-gray-400 text-xs">
-                                  Taking too long
-                                </div>
-                              </div>
-                            </div>
-                          )}
+                      {/* Rating Badge */}
+                      <span className="absolute top-3 right-3 z-10 bg-black/75 text-white px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 pointer-events-none">
+                        <StarIcon className="w-3 h-3 fill-amber-400 text-amber-400" />
+                        <span>{ratingValue.toFixed(1)}</span>
+                      </span>
 
-                          <img
-                            src={productImage}
-                            alt={product.name}
-                            className={`absolute inset-0 w-full h-full object-cover transform group-hover/card:scale-110 transition-transform duration-500 ${
-                              isImageLoaded && !hasImageError
-                                ? "opacity-100"
-                                : "opacity-0"
-                            }`}
-                            onLoad={() => handleImageLoad(product.id)}
-                            onError={() => handleImageError(product.id)}
-                            loading="lazy"
+                      {/* Discount Pill */}
+                      {discount > 0 && (
+                        <span className="absolute bottom-3 left-3 z-10 bg-rose-600 text-white text-xs font-bold px-2 py-0.5 rounded-full pointer-events-none">
+                          -{discount}%
+                        </span>
+                      )}
+
+                      {/* Low Stock Pill */}
+                      {stockCount > 0 && stockCount < 10 && (
+                        <span className="absolute bottom-3 right-3 z-10 bg-amber-500/95 text-gray-950 text-[11px] font-bold px-2 py-0.5 rounded-full pointer-events-none">
+                          Only {stockCount} left
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Product Details */}
+                    <div className="p-4 pb-2">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-xs font-medium text-orange-400 dark:text-orange-600 truncate">
+                          {categoryLabel}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleWishlist(product, productKey)}
+                          disabled={isWishlistBusy}
+                          aria-label={`Toggle ${product.name} in wishlist`}
+                          className="p-1.5 rounded-full bg-white/5 dark:bg-gray-200 hover:bg-white/15 dark:hover:bg-gray-300 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <HeartIcon
+                            className={`w-4 h-4 ${isInWishlist
+                                ? "fill-rose-500 text-rose-500"
+                                : "text-white dark:text-gray-800"
+                              }`}
                           />
-
-                          {/* Discount Badge */}
-                          {discount > 0 &&
-                            (isImageLoaded || hasTimeout) &&
-                            !hasImageError && (
-                              <div className="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full z-20">
-                                -{discount}%
-                              </div>
-                            )}
-
-                          {/* Achievement/Trophy Badge */}
-                          {(isImageLoaded || hasTimeout) && !hasImageError && (
-                            <div className="absolute top-3 left-3 bg-amber-500/90 text-white text-xs font-bold px-2 py-1 rounded-full z-20 flex items-center gap-1">
-                              <TrophyIcon className="w-3 h-3" />
-                              <span>Platinum</span>
-                            </div>
-                          )}
-
-                          {/* Rating Badge */}
-                          {(isImageLoaded || hasTimeout) && !hasImageError && (
-                            <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 z-20">
-                              <StarIcon className="w-3 h-3 fill-yellow-500 text-yellow-500" />
-                              <span>{rating.toFixed(1)}</span>
-                            </div>
-                          )}
-
-                          {/* Stock Badge */}
-                          {stock > 0 &&
-                            stock < 10 &&
-                            (isImageLoaded || hasTimeout) && (
-                              <div className="absolute bottom-3 right-3 bg-red-500/90 text-white text-xs px-2 py-1 rounded-full z-20">
-                                Only {stock} left
-                              </div>
-                            )}
-                        </div>
-
-                        {/* Product Info */}
-                        <div className="p-4">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm text-gray-400 dark:text-gray-600">
-                              {product.category?.name || "Game"}
-                            </p>
-                            <button
-                              onClick={(e) => handleToggleWishlist(product, e)}
-                              className="p-1.5 rounded-full hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors"
-                              aria-label={`Add ${product.name} to wishlist`}
-                            >
-                              <HeartIcon
-                                className={`w-4 h-4 ${
-                                  isInWishlist
-                                    ? "fill-red-500 text-red-500"
-                                    : "text-white dark:text-black"
-                                }`}
-                              />
-                            </button>
-                          </div>
-
-                          <h3 className="text-lg font-normal text-white dark:text-black mb-2 line-clamp-1">
-                            {product.name}
-                          </h3>
-
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-white dark:text-black font-semibold text-lg">
-                              {getCurrencySymbol(product.currency)}
-                              {finalPrice.toFixed(2)}
-                            </span>
-                            {discount > 0 && (
-                              <span className="text-sm text-gray-400 dark:text-gray-600 line-through">
-                                {getCurrencySymbol(product.currency)}
-                                {originalPrice.toFixed(2)}
-                              </span>
-                            )}
-                          </div>
-
-                          {/* Add to Cart Button */}
-                          <button
-                            onClick={(e) => handleAddToCart(product, e)}
-                            disabled={stock <= 0 || addingToCart === product.id}
-                            className="w-full mt-4 px-4 py-2 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-lg font-medium opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 hover:bg-gray-800 dark:hover:bg-gray-100 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            {addingToCart === product.id ? (
-                              <>
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                                Adding...
-                              </>
-                            ) : (
-                              <>
-                                <ShoppingCartIcon className="w-4 h-4" />
-                                {stock <= 0 ? "Out of Stock" : "Add to Cart"}
-                              </>
-                            )}
-                          </button>
-                        </div>
+                        </button>
                       </div>
-                    </Link>
+
+                      <Link
+                        href={`/product/${product._id}`}
+                        className="block text-base font-bold text-white dark:text-gray-900 hover:text-orange-400 transition-colors line-clamp-1 mb-2"
+                      >
+                        {product.name}
+                      </Link>
+
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <span className="text-white dark:text-gray-900 font-extrabold text-lg">
+                          {currencySymbol}
+                          {finalPrice.toFixed(2)}
+                        </span>
+                        {discount > 0 && originalPrice > finalPrice && (
+                          <span className="text-xs text-gray-400 line-through">
+                            {currencySymbol}
+                            {originalPrice.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                );
-              })}
-            </div>
+
+                  {/* Add to Cart CTA */}
+                  <div className="p-4 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => handleAddToCart(product, productKey)}
+                      disabled={isOutOfStock || isAdding}
+                      className="w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {isAdding ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Adding...</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCartIcon className="w-4 h-4" />
+                          <span>
+                            {isOutOfStock ? "Out of Stock" : "Add to Cart"}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
-
-          {/* Navigation Arrows */}
-          {products.length > itemsToShow && currentIndex > 0 && (
-            <button
-              onClick={prevSlide}
-              className="absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-gray-800 rounded-full shadow-lg flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all opacity-0 group-hover:opacity-100"
-              aria-label="Previous slide"
-            >
-              <ChevronLeftIcon className="w-5 h-5" />
-            </button>
-          )}
-
-          {products.length > itemsToShow && currentIndex < maxIndex && (
-            <button
-              onClick={nextSlide}
-              className="absolute -right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-gray-800 rounded-full shadow-lg flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all opacity-0 group-hover:opacity-100"
-              aria-label="Next slide"
-            >
-              <ChevronRightIcon className="w-5 h-5" />
-            </button>
-          )}
         </div>
 
-        {/* Progress Bar */}
+        {/* Progress Indicator */}
         {products.length > itemsToShow && (
           <div className="mt-8 flex justify-center">
-            <div className="w-48 h-1 bg-gray-800 dark:bg-gray-200 rounded-full overflow-hidden">
+            <div className="w-48 h-1.5 bg-gray-800 dark:bg-gray-200 rounded-full overflow-hidden">
               <div
-                className="h-full bg-orange-600 dark:bg-blue-500 rounded-full transition-all duration-300"
-                style={{
-                  width:
-                    maxIndex > 0 ? `${(currentIndex / maxIndex) * 100}%` : "0%",
-                }}
+                className="h-full bg-orange-600 rounded-full transition-all duration-200"
+                style={{ width: `${progressPercent}%` }}
               />
             </div>
           </div>
@@ -660,6 +650,4 @@ const GamesAchivement = () => {
       </div>
     </section>
   );
-};
-
-export default GamesAchivement;
+}
