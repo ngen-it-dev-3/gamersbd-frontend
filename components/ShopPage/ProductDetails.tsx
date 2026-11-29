@@ -1,4 +1,3 @@
-// app/product/[id]/page.tsx
 "use client";
 
 import React, { useEffect, useState, useCallback, useMemo } from "react";
@@ -20,7 +19,6 @@ import {
   ChevronRight,
   AlertCircle,
 } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import axios from "axios";
 import { toast, Toaster } from "react-hot-toast";
@@ -34,7 +32,9 @@ interface Product {
   description: string;
   price: number;
   discountPrice?: number;
-  images: string[];
+  mainImage?: string;
+  image?: string;
+  images?: unknown[];
   category: string | { _id: string; name: string; slug?: string };
   stock: number;
   inStock: boolean;
@@ -43,7 +43,7 @@ interface Product {
   platform?: string[];
   tags?: string[];
   slug?: string;
-  brand?: string;
+  brand?: string | { _id?: string; name?: string };
   sku?: string;
 }
 
@@ -57,7 +57,7 @@ interface Review {
   rating: number;
   title?: string;
   comment: string;
-  images?: string[];
+  images?: unknown[];
   isVerifiedPurchase?: boolean;
   helpful?: {
     count: number;
@@ -68,6 +68,95 @@ interface Review {
   updatedAt?: string;
 }
 
+const FALLBACK_IMAGE =
+  "data:image/svg+xml;base64," +
+  btoa(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+      <rect width="400" height="400" fill="#18181b"/>
+      <text x="50%" y="47%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="22" font-weight="700">GAMERS BD</text>
+      <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="13">No Image</text>
+    </svg>`
+  );
+
+const detectBase64Mime = (cleanBase64: string): string => {
+  if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
+  if (cleanBase64.startsWith("iVBORw0KGgo")) return "image/png";
+  if (cleanBase64.startsWith("R0lGOD")) return "image/gif";
+  if (cleanBase64.startsWith("UklGR")) return "image/webp";
+  if (cleanBase64.startsWith("PHN2Zy") || cleanBase64.startsWith("PD94bWw")) {
+    return "image/svg+xml";
+  }
+  return "image/png";
+};
+
+const convertToImageSrc = (input: unknown, apiUrl: string): string | null => {
+  if (!input) return null;
+
+  if (typeof input === "object" && !Array.isArray(input)) {
+    const obj = input as Record<string, unknown>;
+    return convertToImageSrc(
+      obj.dataUrl ??
+      obj.base64 ??
+      obj.url ??
+      obj.secure_url ??
+      obj.src ??
+      obj.path ??
+      obj.image,
+      apiUrl
+    );
+  }
+
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      const converted = convertToImageSrc(item, apiUrl);
+      if (converted) return converted;
+    }
+    return null;
+  }
+
+  if (typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (!trimmed || trimmed.includes("via.placeholder.com")) return null;
+
+  if (trimmed.startsWith("data:image/")) {
+    return trimmed;
+  }
+
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    return trimmed;
+  }
+
+  const compact = trimmed.replace(/\s+/g, "");
+  if (compact.length >= 64 && /^[A-Za-z0-9+/=]+$/.test(compact)) {
+    return `data:${detectBase64Mime(compact)};base64,${compact}`;
+  }
+
+  const cleanBase = apiUrl.replace(/\/+$/, "");
+  const cleanPath = trimmed.replace(/^\/+/, "");
+  return `${cleanBase}/${cleanPath}`;
+};
+
+const getProductGallery = (product: Product | null, apiUrl: string): string[] => {
+  if (!product) return [FALLBACK_IMAGE];
+
+  const list: string[] = [];
+  const pushUnique = (src: string | null) => {
+    if (src && !list.includes(src)) {
+      list.push(src);
+    }
+  };
+
+  pushUnique(convertToImageSrc(product.mainImage, apiUrl));
+
+  if (Array.isArray(product.images)) {
+    product.images.forEach((item) => pushUnique(convertToImageSrc(item, apiUrl)));
+  }
+
+  pushUnique(convertToImageSrc(product.image, apiUrl));
+
+  return list.length > 0 ? list : [FALLBACK_IMAGE];
+};
+
 const ProductDetails = () => {
   const params = useParams();
   const router = useRouter();
@@ -76,7 +165,6 @@ const ProductDetails = () => {
     wishlist,
     addToWishlist,
     removeFromWishlist,
-    checkInWishlist,
     refreshWishlist,
     isLoading: wishlistLoading,
   } = useWishlist();
@@ -90,11 +178,15 @@ const ProductDetails = () => {
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [isLoadingReviews, setIsLoadingReviews] = useState(false);
+  const [helpfulLoadingId, setHelpfulLoadingId] = useState<string | null>(null);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [isAddingToWishlist, setIsAddingToWishlist] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
   const [wishlistItemId, setWishlistItemId] = useState<string | null>(null);
+
+  const productId = params?.id as string;
+  const API_URL =
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -106,33 +198,35 @@ const ProductDetails = () => {
 
     if (diffMins < 60) {
       return `${diffMins} ${diffMins === 1 ? "minute" : "minutes"} ago`;
-    } else if (diffHours < 24) {
-      return `${diffHours} ${diffHours === 1 ? "hour" : "hours"} ago`;
-    } else if (diffDays < 7) {
-      return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
-    } else {
-      return date.toLocaleDateString();
     }
+    if (diffHours < 24) {
+      return `${diffHours} ${diffHours === 1 ? "hour" : "hours"} ago`;
+    }
+    if (diffDays < 7) {
+      return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
+    }
+    return date.toLocaleDateString();
   };
 
-  const productId = params?.id as string;
-  const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
+  const gallery = useMemo(() => getProductGallery(product, API_URL), [product, API_URL]);
+  const mainImgSrc = gallery[selectedImage] || gallery[0] || FALLBACK_IMAGE;
 
-  // Memoized values
-  const finalPrice = useMemo(
-    () => product?.discountPrice || product?.price || 0,
-    [product],
+  const originalPrice = useMemo(() => Number(product?.price ?? 0), [product]);
+  const hasDiscount = useMemo(
+    () =>
+      typeof product?.discountPrice === "number" &&
+      product.discountPrice > 0 &&
+      product.discountPrice < originalPrice,
+    [product, originalPrice]
   );
-  const originalPrice = useMemo(() => product?.price || 0, [product]);
+  const finalPrice = useMemo(
+    () => (hasDiscount ? product!.discountPrice! : originalPrice),
+    [hasDiscount, product, originalPrice]
+  );
   const discount = useMemo(() => {
-    if (product?.discountPrice && product.price > product.discountPrice) {
-      return Math.round(
-        ((product.price - product.discountPrice) / product.price) * 100,
-      );
-    }
-    return 0;
-  }, [product]);
+    if (!hasDiscount || originalPrice <= 0) return 0;
+    return Math.round(((originalPrice - finalPrice) / originalPrice) * 100);
+  }, [hasDiscount, originalPrice, finalPrice]);
 
   const categoryName = useMemo(() => {
     if (!product?.category) return "Product";
@@ -150,155 +244,192 @@ const ProductDetails = () => {
     return "";
   }, [product]);
 
+  const brandName = useMemo(() => {
+    if (!product?.brand) return "";
+    if (typeof product.brand === "object") {
+      return product.brand.name || "";
+    }
+    return product.brand;
+  }, [product]);
+
   // Fetch product details
   useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
     const fetchProduct = async () => {
       if (!productId) return;
 
       try {
         setLoading(true);
-        setImageLoaded(false);
+        const response = await axios.get(`${API_URL}/api/products/${productId}`, {
+          signal: controller.signal,
+        });
 
-        const response = await axios.get(
-          `${API_URL}/api/products/${productId}`,
-        );
+        if (!active) return;
 
-        if (response.data.success && response.data.data) {
+        if (response.data?.success && response.data?.data) {
           const productData = response.data.data;
+          const stockCount = Number(productData.stock ?? 0);
           setProduct({
             ...productData,
-            inStock: (productData.stock || 0) > 0,
+            inStock:
+              typeof productData.inStock === "boolean"
+                ? productData.inStock
+                : stockCount > 0,
           });
           setSelectedImage(0);
           setQuantity(1);
-
           document.title = `${productData.name} | GamersBD`;
         } else {
           toast.error("Product not found");
           router.push("/shop");
         }
       } catch (error: any) {
+        if (
+          error?.name === "CanceledError" ||
+          error?.name === "AbortError" ||
+          !active
+        ) {
+          return;
+        }
         console.error("Failed to fetch product:", error);
         toast.error(error.response?.data?.message || "Failed to load product");
         router.push("/shop");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     fetchProduct();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [productId, API_URL, router]);
 
   // Fetch related products
   useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+
     const fetchRelatedProducts = async () => {
-      if (!product || !product._id) return;
+      if (!product?._id) return;
 
       try {
         let categoryId = "";
         if (product.category && typeof product.category === "object") {
           categoryId = product.category._id;
-        } else if (product.category && typeof product.category === "string") {
+        } else if (typeof product.category === "string") {
           categoryId = product.category;
         }
 
         if (categoryId) {
           const response = await axios.get(`${API_URL}/api/products`, {
-            params: {
-              category: categoryId,
-              limit: 5,
-              exclude: product._id,
-            },
+            params: { category: categoryId, limit: 6 },
+            signal: controller.signal,
           });
 
-          if (response.data.success && response.data.data) {
+          if (!active) return;
+
+          if (response.data?.success && Array.isArray(response.data?.data)) {
             const related = response.data.data.filter(
-              (p: Product) => p._id !== product._id,
+              (p: Product) => p._id !== product._id
             );
-            setRelatedProducts(related.slice(0, 4));
-            return;
+            if (related.length > 0) {
+              setRelatedProducts(related.slice(0, 4));
+              return;
+            }
           }
         }
 
         const fallbackResponse = await axios.get(`${API_URL}/api/products`, {
-          params: { limit: 4, exclude: product._id },
+          params: { limit: 5 },
+          signal: controller.signal,
         });
 
-        if (fallbackResponse.data.success && fallbackResponse.data.data) {
-          setRelatedProducts(fallbackResponse.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch related products:", error);
-        setRelatedProducts([]);
-      }
-    };
+        if (!active) return;
 
-    if (product && product._id) {
-      fetchRelatedProducts();
-    }
-  }, [product, API_URL]);
-
-  // Fetch reviews - FIXED: Handle duplicate keys
-  useEffect(() => {
-    const fetchReviews = async () => {
-      if (!product || !product._id) return;
-
-      setIsLoadingReviews(true);
-      try {
-        const response = await axios.get(
-          `${API_URL}/api/reviews/product/${product._id}`,
-          {
-            timeout: 10000,
-            headers: { "Content-Type": "application/json" },
-          },
-        );
-
-        if (response.data.success) {
-          const reviewsData = response.data.data || [];
-          // Ensure unique IDs and filter out any with missing _id
-          const uniqueReviews = reviewsData.filter(
-            (review: Review, index: number, self: Review[]) =>
-              review._id && 
-              self.findIndex((r: Review) => r._id === review._id) === index
+        if (
+          fallbackResponse.data?.success &&
+          Array.isArray(fallbackResponse.data?.data)
+        ) {
+          setRelatedProducts(
+            fallbackResponse.data.data
+              .filter((p: Product) => p._id !== product._id)
+              .slice(0, 4)
           );
-          setReviews(uniqueReviews);
-        } else {
-          setReviews([]);
         }
       } catch (error: any) {
-        console.error("Failed to fetch reviews:", error);
-        if (error.response?.status !== 404) {
-          toast.error("Failed to load reviews. Please try again later.");
+        if (
+          error?.name !== "CanceledError" &&
+          error?.name !== "AbortError" &&
+          active
+        ) {
+          console.error("Failed to fetch related products:", error);
+          setRelatedProducts([]);
         }
-        setReviews([]);
-      } finally {
-        setIsLoadingReviews(false);
       }
     };
 
-    if (product && product._id && activeTab === "reviews") {
+    fetchRelatedProducts();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [product, API_URL]);
+
+  // Fetch reviews when reviews tab is active
+  const fetchReviews = useCallback(async () => {
+    if (!product?._id) return;
+
+    setIsLoadingReviews(true);
+    try {
+      const response = await axios.get(
+        `${API_URL}/api/reviews/product/${product._id}`,
+        { timeout: 10000 }
+      );
+
+      if (response.data?.success) {
+        const reviewsData: Review[] = Array.isArray(response.data.data)
+          ? response.data.data
+          : [];
+        const uniqueReviews = reviewsData.filter(
+          (review, index, self) =>
+            review._id && self.findIndex((r) => r._id === review._id) === index
+        );
+        setReviews(uniqueReviews);
+      } else {
+        setReviews([]);
+      }
+    } catch (error: any) {
+      console.error("Failed to fetch reviews:", error);
+      if (error.response?.status !== 404) {
+        toast.error("Failed to load reviews. Please try again later.");
+      }
+      setReviews([]);
+    } finally {
+      setIsLoadingReviews(false);
+    }
+  }, [product?._id, API_URL]);
+
+  useEffect(() => {
+    if (product?._id && activeTab === "reviews") {
       fetchReviews();
     }
-  }, [product, API_URL, activeTab]);
+  }, [product?._id, activeTab, fetchReviews]);
 
-  // Check if product is in wishlist
+  // Sync wishlist status
   useEffect(() => {
-    const checkWishlistStatus = async () => {
-      if (!user || !product?._id) return;
-
-      try {
-        await refreshWishlist();
-      } catch (error) {
-        console.error("Failed to refresh wishlist:", error);
-      }
-    };
-
-    if (product && product._id && user) {
-      checkWishlistStatus();
+    if (product?._id && user) {
+      refreshWishlist().catch((err) =>
+        console.error("Failed to refresh wishlist:", err)
+      );
     }
-  }, [product, user, refreshWishlist]);
+  }, [product?._id, user, refreshWishlist]);
 
-  // Update wishlist status when wishlist changes
   useEffect(() => {
     if (!product?._id || !wishlist) {
       setIsWishlisted(false);
@@ -307,17 +438,18 @@ const ProductDetails = () => {
     }
 
     const item = wishlist.items?.find(
-      (item: any) => item.product?._id === product._id,
+      (wItem: any) => wItem.product?._id === product._id
     );
     setIsWishlisted(!!item);
     setWishlistItemId(item?._id || null);
   }, [wishlist, product]);
 
   const increaseQuantity = useCallback(() => {
-    if (product && quantity < product.stock) {
+    if (!product) return;
+    if (quantity < product.stock) {
       setQuantity((prev) => prev + 1);
     } else {
-      toast.error(`Only ${product?.stock} items available`);
+      toast.error(`Only ${product.stock} items available`);
     }
   }, [product, quantity]);
 
@@ -328,7 +460,7 @@ const ProductDetails = () => {
   }, [quantity]);
 
   const handleAddToWishlist = async () => {
-    if (!product || !product._id) {
+    if (!product?._id) {
       toast.error("Product not available");
       return;
     }
@@ -340,7 +472,6 @@ const ProductDetails = () => {
     }
 
     setIsAddingToWishlist(true);
-
     try {
       if (isWishlisted && wishlistItemId) {
         const success = await removeFromWishlist(wishlistItemId);
@@ -352,8 +483,8 @@ const ProductDetails = () => {
         const success = await addToWishlist(product._id);
         if (success) {
           setIsWishlisted(true);
-          const newItem = wishlist?.items.find(
-            (item) => item.product._id === product._id,
+          const newItem = wishlist?.items?.find(
+            (item: any) => item.product?._id === product._id
           );
           if (newItem) {
             setWishlistItemId(newItem._id);
@@ -373,13 +504,12 @@ const ProductDetails = () => {
 
     const url = window.location.href;
     setIsSharing(true);
-
     try {
       if (navigator.share) {
         await navigator.share({
           title: product.name,
           text: `Check out ${product.name} on GamersBD!`,
-          url: url,
+          url,
         });
       } else {
         await navigator.clipboard.writeText(url);
@@ -393,14 +523,14 @@ const ProductDetails = () => {
   };
 
   const handleBuyNow = async () => {
-    if (!product || !product._id) return;
+    if (!product?._id) return;
 
     const cartProduct = {
       _id: product._id,
       name: product.name,
       price: finalPrice,
       inStock: product.inStock,
-      image: product.images?.[0],
+      image: mainImgSrc,
     };
 
     const success = await addToCart(cartProduct, quantity);
@@ -409,22 +539,49 @@ const ProductDetails = () => {
     }
   };
 
-  const renderStars = (rating: number = 0) => {
-    return (
-      <div className="flex items-center gap-1">
-        {[1, 2, 3, 4, 5].map((star) => (
-          <Star
-            key={star}
-            className={`w-4 h-4 ${
-              star <= rating
-                ? "fill-yellow-500 text-yellow-500"
-                : "text-gray-600"
-            }`}
-          />
-        ))}
-      </div>
-    );
+  const handleMarkHelpful = async (reviewId: string) => {
+    if (helpfulLoadingId === reviewId) return;
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      toast.error("Please login to mark as helpful");
+      return;
+    }
+
+    setHelpfulLoadingId(reviewId);
+    try {
+      await axios.post(
+        `${API_URL}/api/reviews/${reviewId}/helpful`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success("Thanks for your feedback!");
+      await fetchReviews();
+    } catch (error: any) {
+      console.error("Failed to mark helpful:", error);
+      if (error.response?.status === 401) {
+        toast.error("Please login to mark as helpful");
+      } else {
+        toast.error("Failed to mark as helpful");
+      }
+    } finally {
+      setHelpfulLoadingId(null);
+    }
   };
+
+  const renderStars = (rating: number = 0) => (
+    <div className="flex items-center gap-1">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <Star
+          key={star}
+          className={`w-4 h-4 ${star <= rating
+              ? "fill-yellow-500 text-yellow-500"
+              : "text-gray-600"
+            }`}
+        />
+      ))}
+    </div>
+  );
 
   if (loading) {
     return (
@@ -446,7 +603,7 @@ const ProductDetails = () => {
             Product Not Found
           </h2>
           <p className="text-gray-400 mb-6">
-            The product you're looking for doesn't exist or has been removed.
+            The product you&apos;re looking for doesn&apos;t exist or has been removed.
           </p>
           <Link
             href="/shop"
@@ -502,45 +659,47 @@ const ProductDetails = () => {
           {/* Images Section */}
           <div className="space-y-4">
             <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#2A2A2A] border border-gray-800">
-              {!imageLoaded && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <Loader2 className="w-8 h-8 text-purple-500 animate-spin" />
-                </div>
-              )}
               <img
-                src={product.images?.[selectedImage] || "/placeholder.png"}
+                src={mainImgSrc}
                 alt={product.name}
-                className={`w-full h-full object-cover transition-opacity duration-300 ${
-                  imageLoaded ? "opacity-100" : "opacity-0"
-                }`}
-                onLoad={() => setImageLoaded(true)}
+                decoding="async"
+                onError={(e) => {
+                  if (e.currentTarget.src !== FALLBACK_IMAGE) {
+                    e.currentTarget.src = FALLBACK_IMAGE;
+                  }
+                }}
+                className="w-full h-full object-cover transition-transform duration-300"
               />
               {discount > 0 && (
-                <div className="absolute top-4 left-4 px-2 py-1 bg-red-500 text-white text-xs font-bold rounded-full">
+                <div className="absolute top-4 left-4 px-2.5 py-1 bg-red-500 text-white text-xs font-bold rounded-full shadow">
                   -{discount}%
                 </div>
               )}
             </div>
 
             {/* Thumbnails */}
-            {product.images && product.images.length > 1 && (
+            {gallery.length > 1 && (
               <div className="flex gap-3 overflow-x-auto pb-2">
-                {product.images.map((img, index) => (
+                {gallery.map((img, index) => (
                   <button
-                    key={`thumbnail-${index}-${img.slice(0, 20)}`} // FIXED: Unique key for thumbnails
-                    onClick={() => {
-                      setSelectedImage(index);
-                      setImageLoaded(false);
-                    }}
-                    className={`relative w-20 h-20 rounded-lg overflow-hidden border-2 transition-all flex-shrink-0 ${
-                      selectedImage === index
+                    type="button"
+                    key={`thumbnail-${index}`}
+                    onClick={() => setSelectedImage(index)}
+                    className={`relative w-20 h-20 rounded-lg overflow-hidden border-2 transition-all flex-shrink-0 ${selectedImage === index
                         ? "border-purple-500"
                         : "border-gray-700 hover:border-gray-500"
-                    }`}
+                      }`}
                   >
                     <img
                       src={img}
                       alt={`${product.name} ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        if (e.currentTarget.src !== FALLBACK_IMAGE) {
+                          e.currentTarget.src = FALLBACK_IMAGE;
+                        }
+                      }}
                       className="w-full h-full object-cover"
                     />
                   </button>
@@ -551,7 +710,6 @@ const ProductDetails = () => {
 
           {/* Info Section */}
           <div className="space-y-6">
-            {/* Category */}
             <Link
               href={`/category/${categorySlug || categoryName.toLowerCase()}`}
               className="text-sm text-purple-400 font-medium hover:underline inline-block"
@@ -559,12 +717,10 @@ const ProductDetails = () => {
               {categoryName}
             </Link>
 
-            {/* Title */}
             <h1 className="text-3xl md:text-4xl font-bold text-white">
               {product.name}
             </h1>
 
-            {/* Rating & Reviews */}
             <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-2">
                 {renderStars(Math.round(averageRating))}
@@ -573,13 +729,10 @@ const ProductDetails = () => {
                 </span>
               </div>
               {product.sku && (
-                <span className="text-sm text-gray-500">
-                  SKU: {product.sku}
-                </span>
+                <span className="text-sm text-gray-500">SKU: {product.sku}</span>
               )}
             </div>
 
-            {/* Price */}
             <div className="flex items-baseline gap-3">
               <span className="text-3xl font-bold text-purple-400">
                 ${finalPrice.toFixed(2)}
@@ -596,7 +749,6 @@ const ProductDetails = () => {
               )}
             </div>
 
-            {/* Stock Status */}
             <div className="flex items-center gap-2">
               {product.inStock ? (
                 <>
@@ -613,12 +765,12 @@ const ProductDetails = () => {
               )}
             </div>
 
-            {/* Quantity Selector */}
             {product.inStock && (
               <div className="flex items-center gap-4">
                 <span className="text-gray-400 font-medium">Quantity:</span>
                 <div className="flex items-center gap-3 bg-[#2A2A2A] rounded-lg border border-gray-700">
                   <button
+                    type="button"
                     onClick={decreaseQuantity}
                     disabled={quantity <= 1}
                     className="p-2 hover:bg-gray-800 rounded-l-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
@@ -630,6 +782,7 @@ const ProductDetails = () => {
                     {quantity}
                   </span>
                   <button
+                    type="button"
                     onClick={increaseQuantity}
                     disabled={quantity >= product.stock}
                     className="p-2 hover:bg-gray-800 rounded-r-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
@@ -644,18 +797,20 @@ const ProductDetails = () => {
               </div>
             )}
 
-            {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
               <button
+                type="button"
                 onClick={() => {
-                  const cartProduct = {
-                    _id: product._id,
-                    name: product.name,
-                    price: finalPrice,
-                    inStock: product.inStock,
-                    image: product.images?.[0],
-                  };
-                  addToCart(cartProduct, quantity);
+                  addToCart(
+                    {
+                      _id: product._id,
+                      name: product.name,
+                      price: finalPrice,
+                      inStock: product.inStock,
+                      image: mainImgSrc,
+                    },
+                    quantity
+                  );
                 }}
                 disabled={!product.inStock || isAddingProduct(product._id)}
                 className="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -674,6 +829,7 @@ const ProductDetails = () => {
               </button>
 
               <button
+                type="button"
                 onClick={handleBuyNow}
                 disabled={!product.inStock}
                 className="flex-1 px-6 py-3 bg-white hover:bg-gray-100 text-gray-900 font-semibold rounded-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -682,9 +838,9 @@ const ProductDetails = () => {
               </button>
             </div>
 
-            {/* Secondary Action Buttons */}
             <div className="flex gap-3">
               <button
+                type="button"
                 onClick={handleAddToWishlist}
                 disabled={isAddingToWishlist || wishlistLoading}
                 className="flex-1 px-4 py-2 bg-[#2A2A2A] hover:bg-[#333] text-gray-400 hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
@@ -693,13 +849,15 @@ const ProductDetails = () => {
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Heart
-                    className={`w-4 h-4 ${isWishlisted ? "fill-red-500 text-red-500" : ""}`}
+                    className={`w-4 h-4 ${isWishlisted ? "fill-red-500 text-red-500" : ""
+                      }`}
                   />
                 )}
                 {isWishlisted ? "Wishlisted" : "Add to Wishlist"}
               </button>
 
               <button
+                type="button"
                 onClick={handleShare}
                 disabled={isSharing}
                 className="px-4 py-2 bg-[#2A2A2A] hover:bg-[#333] text-gray-400 hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
@@ -713,7 +871,6 @@ const ProductDetails = () => {
               </button>
             </div>
 
-            {/* Delivery Info */}
             <div className="pt-6 border-t border-gray-800">
               <div className="grid grid-cols-2 gap-4">
                 <div className="flex items-center gap-3 text-gray-400">
@@ -727,9 +884,7 @@ const ProductDetails = () => {
                   <Shield className="w-5 h-5 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium">2 Year Warranty</p>
-                    <p className="text-xs text-gray-500">
-                      Manufacturer warranty
-                    </p>
+                    <p className="text-xs text-gray-500">Manufacturer warranty</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-gray-400">
@@ -756,13 +911,13 @@ const ProductDetails = () => {
           <div className="flex gap-6 border-b border-gray-800 mb-6 overflow-x-auto">
             {["description", "specifications", "reviews"].map((tab) => (
               <button
+                type="button"
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`pb-3 text-lg font-medium capitalize transition-colors whitespace-nowrap ${
-                  activeTab === tab
+                className={`pb-3 text-lg font-medium capitalize transition-colors whitespace-nowrap ${activeTab === tab
                     ? "text-purple-400 border-b-2 border-purple-400"
                     : "text-gray-400 hover:text-white"
-                }`}
+                  }`}
               >
                 {tab}{" "}
                 {tab === "reviews" &&
@@ -825,12 +980,12 @@ const ProductDetails = () => {
                       : "Out of Stock"}
                   </span>
                 </div>
-                {product.brand && (
+                {brandName && (
                   <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
                     <span className="sm:w-32 text-gray-400 font-medium">
                       Brand:
                     </span>
-                    <span className="text-white">{product.brand}</span>
+                    <span className="text-white">{brandName}</span>
                   </div>
                 )}
                 {product.sku && (
@@ -882,126 +1037,96 @@ const ProductDetails = () => {
                     </div>
 
                     <div className="space-y-4">
-                      {reviews.map((review, index) => (
-                        <div
-                          key={review._id ? review._id : `review-${index}-${review.createdAt}`} // FIXED: Ensures unique key
-                          className="p-4 bg-[#2A2A2A] rounded-xl"
-                        >
-                          <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                            <div className="flex items-center gap-3">
-                              <div className="w-10 h-10 rounded-full bg-purple-600 flex items-center justify-center">
-                                <span className="text-white font-bold">
-                                  {review.user?.name
-                                    ?.charAt(0)
-                                    ?.toUpperCase() || "U"}
-                                </span>
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <p className="text-white font-medium">
-                                    {review.user?.name || "Anonymous User"}
-                                  </p>
-                                  {review.isVerifiedPurchase && (
-                                    <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full">
-                                      Verified Purchase
-                                    </span>
-                                  )}
+                      {reviews.map((review, index) => {
+                        const validReviewImgs = Array.isArray(review.images)
+                          ? review.images
+                            .map((img) => convertToImageSrc(img, API_URL))
+                            .filter((src): src is string => Boolean(src))
+                          : [];
+
+                        return (
+                          <div
+                            key={
+                              review._id
+                                ? review._id
+                                : `review-${index}-${review.createdAt}`
+                            }
+                            className="p-4 bg-[#2A2A2A] rounded-xl"
+                          >
+                            <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-purple-600 flex items-center justify-center">
+                                  <span className="text-white font-bold">
+                                    {review.user?.name
+                                      ?.charAt(0)
+                                      ?.toUpperCase() || "U"}
+                                  </span>
                                 </div>
-                                {renderStars(review.rating)}
+                                <div>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <p className="text-white font-medium">
+                                      {review.user?.name || "Anonymous User"}
+                                    </p>
+                                    {review.isVerifiedPurchase && (
+                                      <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full">
+                                        Verified Purchase
+                                      </span>
+                                    )}
+                                  </div>
+                                  {renderStars(review.rating)}
+                                </div>
                               </div>
+                              <span className="text-sm text-gray-500">
+                                {formatDate(review.createdAt)}
+                              </span>
                             </div>
-                            <span className="text-sm text-gray-500">
-                              {formatDate(review.createdAt)}
-                            </span>
-                          </div>
 
-                          {review.title && (
-                            <h4 className="text-white font-semibold mt-2">
-                              {review.title}
-                            </h4>
-                          )}
+                            {review.title && (
+                              <h4 className="text-white font-semibold mt-2">
+                                {review.title}
+                              </h4>
+                            )}
 
-                          <p className="text-gray-300 mt-2">{review.comment}</p>
+                            <p className="text-gray-300 mt-2">{review.comment}</p>
 
-                          {/* Display images */}
-                          {review.images &&
-                            Array.isArray(review.images) &&
-                            review.images.length > 0 && (
+                            {validReviewImgs.length > 0 && (
                               <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
-                                {review.images.map((img, idx) =>
-                                  img &&
-                                  typeof img === "string" &&
-                                  (img.startsWith("data:image") || img.startsWith("http")) ? (
-                                    <img
-                                      key={`review-img-${review._id}-${idx}`} // FIXED: Unique key for review images
-                                      src={img}
-                                      alt={`Review image ${idx + 1}`}
-                                      className="w-20 h-20 rounded-lg object-cover cursor-pointer hover:opacity-80 transition border border-gray-600"
-                                      onClick={() => window.open(img, "_blank")}
-                                    />
-                                  ) : null,
-                                )}
+                                {validReviewImgs.map((imgSrc, idx) => (
+                                  <img
+                                    key={`review-img-${review._id}-${idx}`}
+                                    src={imgSrc}
+                                    alt={`Review image ${idx + 1}`}
+                                    loading="lazy"
+                                    decoding="async"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = "none";
+                                    }}
+                                    className="w-20 h-20 rounded-lg object-cover cursor-pointer hover:opacity-80 transition border border-gray-600"
+                                    onClick={() => window.open(imgSrc, "_blank")}
+                                  />
+                                ))}
                               </div>
                             )}
 
-                          {/* Helpful Button */}
-                          <div className="flex items-center gap-2 mt-3">
-                            <button
-                              onClick={async () => {
-                                try {
-                                  const token = localStorage.getItem("token");
-                                  if (!token) {
-                                    toast.error(
-                                      "Please login to mark as helpful",
-                                    );
-                                    return;
-                                  }
-
-                                  await axios.post(
-                                    `${API_URL}/api/reviews/${review._id}/helpful`,
-                                    {},
-                                    {
-                                      headers: {
-                                        Authorization: `Bearer ${token}`,
-                                      },
-                                    },
-                                  );
-                                  toast.success("Thanks for your feedback!");
-
-                                  // Refresh reviews
-                                  const response = await axios.get(
-                                    `${API_URL}/api/reviews/product/${product._id}`,
-                                  );
-                                  if (response.data.success) {
-                                    setReviews(response.data.data);
-                                  }
-                                } catch (error: any) {
-                                  console.error(
-                                    "Failed to mark helpful:",
-                                    error,
-                                  );
-                                  if (error.response?.status === 401) {
-                                    toast.error(
-                                      "Please login to mark as helpful",
-                                    );
-                                  } else {
-                                    toast.error("Failed to mark as helpful");
-                                  }
-                                }
-                              }}
-                              className="text-xs text-gray-500 hover:text-purple-400 transition"
-                            >
-                              Helpful ({review.helpful?.count || 0})
-                            </button>
-                          </div>
-
-                          {review.status === "pending" && (
-                            <div className="mt-2 text-xs text-yellow-500">
-                              Review pending moderation
+                            <div className="flex items-center gap-2 mt-3">
+                              <button
+                                type="button"
+                                disabled={helpfulLoadingId === review._id}
+                                onClick={() => handleMarkHelpful(review._id)}
+                                className="text-xs text-gray-400 hover:text-purple-400 transition disabled:opacity-50"
+                              >
+                                Helpful ({review.helpful?.count || 0})
+                              </button>
                             </div>
-                          )}
-                        </div>
-                      ))}
+
+                            {review.status === "pending" && (
+                              <div className="mt-2 text-xs text-yellow-500">
+                                Review pending moderation
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </>
                 )}
@@ -1027,31 +1152,42 @@ const ProductDetails = () => {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
               {relatedProducts.map((related) => {
-                const relatedFinalPrice =
-                  related.discountPrice || related.price;
-                const relatedDiscount = related.discountPrice
-                  ? Math.round(
-                      ((related.price - related.discountPrice) /
-                        related.price) *
-                        100,
-                    )
+                const relOriginal = Number(related.price ?? 0);
+                const relHasDiscount =
+                  typeof related.discountPrice === "number" &&
+                  related.discountPrice > 0 &&
+                  related.discountPrice < relOriginal;
+                const relFinal = relHasDiscount
+                  ? related.discountPrice!
+                  : relOriginal;
+                const relDiscount = relHasDiscount
+                  ? Math.round(((relOriginal - relFinal) / relOriginal) * 100)
                   : 0;
+                const relImg =
+                  getProductGallery(related, API_URL)[0] || FALLBACK_IMAGE;
 
                 return (
                   <Link
                     key={related._id}
                     href={`/product/${related._id}`}
-                    className="group bg-[#2A2A2A] rounded-xl overflow-hidden border border-gray-800 hover:border-purple-500/50 transition-all duration-300"
+                    className="group bg-[#2A2A2A] rounded-xl overflow-hidden border border-gray-800 hover:border-purple-500/50 transition-colors duration-200"
                   >
                     <div className="relative aspect-square overflow-hidden bg-[#1f1f1f]">
                       <img
-                        src={related.images?.[0] || "/placeholder.png"}
+                        src={relImg}
                         alt={related.name}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          if (e.currentTarget.src !== FALLBACK_IMAGE) {
+                            e.currentTarget.src = FALLBACK_IMAGE;
+                          }
+                        }}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
-                      {relatedDiscount > 0 && (
+                      {relDiscount > 0 && (
                         <div className="absolute top-2 left-2 px-1.5 py-0.5 bg-red-500 text-white text-xs font-bold rounded">
-                          -{relatedDiscount}%
+                          -{relDiscount}%
                         </div>
                       )}
                     </div>
@@ -1061,11 +1197,11 @@ const ProductDetails = () => {
                       </h3>
                       <div className="flex items-baseline gap-2 mt-1">
                         <span className="text-purple-400 font-semibold text-sm md:text-base">
-                          ${relatedFinalPrice.toFixed(2)}
+                          ${relFinal.toFixed(2)}
                         </span>
-                        {relatedDiscount > 0 && (
+                        {relDiscount > 0 && (
                           <span className="text-gray-500 text-xs line-through">
-                            ${related.price.toFixed(2)}
+                            ${relOriginal.toFixed(2)}
                           </span>
                         )}
                       </div>
