@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -60,6 +60,9 @@ interface Product {
   };
 }
 
+const BATCH_SIZE = 10;
+const MAX_PRICE_LIMIT = 100000;
+
 const FALLBACK_BASE64_IMAGE =
   "data:image/svg+xml;base64," +
   btoa(
@@ -109,24 +112,20 @@ const convertToImageSrc = (input: unknown, apiUrl: string): string | null => {
   const trimmed = input.trim();
   if (!trimmed || trimmed.includes("via.placeholder.com")) return null;
 
-  // Already valid data URI (e.g. "data:image/png;base64,iVBORw0KGgo...")
   if (trimmed.startsWith("data:image/")) {
     return trimmed;
   }
 
-  // Already HTTP/HTTPS URL
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     return trimmed;
   }
 
-  // Raw Base64 string without data:image/... prefix
   const compactBase64 = trimmed.replace(/\s+/g, "");
   if (compactBase64.length >= 64 && /^[A-Za-z0-9+/=]+$/.test(compactBase64)) {
     const mime = detectBase64Mime(compactBase64);
     return `data:${mime};base64,${compactBase64}`;
   }
 
-  // Relative server path
   const cleanBase = apiUrl.replace(/\/+$/, "");
   const cleanPath = trimmed.replace(/^\/+/, "");
   return `${cleanBase}/${cleanPath}`;
@@ -141,6 +140,36 @@ const resolveProductImage = (product: Product, apiUrl: string): string => {
   }
 
   return FALLBACK_BASE64_IMAGE;
+};
+
+const collectCategoryNames = (
+  categories: Category[],
+  targetName: string
+): Set<string> => {
+  const matched = new Set<string>();
+
+  const collectDescendants = (cat: Category) => {
+    matched.add(cat.name.toLowerCase());
+    if (Array.isArray(cat.subcategories)) {
+      cat.subcategories.forEach(collectDescendants);
+    }
+  };
+
+  const search = (list: Category[]) => {
+    for (const cat of list) {
+      if (cat.name.toLowerCase() === targetName.toLowerCase()) {
+        collectDescendants(cat);
+      } else if (Array.isArray(cat.subcategories)) {
+        search(cat.subcategories);
+      }
+    }
+  };
+
+  search(categories);
+  if (matched.size === 0) {
+    matched.add(targetName.toLowerCase());
+  }
+  return matched;
 };
 
 const ModernAccordion = ({
@@ -196,7 +225,7 @@ const PriceRangeSlider = ({
   onPriceChange: (min: number, max: number) => void;
 }) => {
   const absoluteMin = 0;
-  const absoluteMax = 10000;
+  const absoluteMax = MAX_PRICE_LIMIT;
 
   const handleMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = Math.min(Number(e.target.value), maxPrice - 1);
@@ -242,12 +271,12 @@ const PriceRangeSlider = ({
       <div className="flex justify-between items-center gap-3">
         <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
           <span className="text-xs text-gray-400">Min</span>
-          <p className="text-white font-semibold">${minPrice}</p>
+          <p className="text-white font-semibold text-sm">${minPrice}</p>
         </div>
         <span className="text-gray-500">—</span>
         <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
           <span className="text-xs text-gray-400">Max</span>
-          <p className="text-white font-semibold">${maxPrice}</p>
+          <p className="text-white font-semibold text-sm">${maxPrice}</p>
         </div>
       </div>
     </div>
@@ -264,7 +293,7 @@ const QuickPriceChips = ({
     { label: "$50–$100", min: 50, max: 100 },
     { label: "$100–$200", min: 100, max: 200 },
     { label: "$200–$500", min: 200, max: 500 },
-    { label: "$500+", min: 500, max: 10000 },
+    { label: "All Prices", min: 0, max: MAX_PRICE_LIMIT },
   ];
 
   return (
@@ -368,12 +397,12 @@ const AgeRangeSlider = ({
       <div className="flex justify-between items-center gap-3">
         <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
           <span className="text-xs text-gray-400">Min Age</span>
-          <p className="text-white font-semibold">{minAge} yrs</p>
+          <p className="text-white font-semibold text-sm">{minAge} yrs</p>
         </div>
         <span className="text-gray-500">—</span>
         <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
           <span className="text-xs text-gray-400">Max Age</span>
-          <p className="text-white font-semibold">{maxAge} yrs</p>
+          <p className="text-white font-semibold text-sm">{maxAge} yrs</p>
         </div>
       </div>
     </div>
@@ -412,8 +441,8 @@ const CategoryTree = ({
       <div key={category._id} className="mb-1">
         <div
           className={`flex items-center gap-2 rounded-lg transition-colors ${isSelected
-              ? "bg-purple-600/20 border border-purple-500/30"
-              : "hover:bg-gray-800/60"
+            ? "bg-purple-600/20 border border-purple-500/30"
+            : "hover:bg-gray-800/60"
             }`}
           style={{ paddingLeft: `${level * 16}px` }}
         >
@@ -446,8 +475,8 @@ const CategoryTree = ({
           <label
             htmlFor={`cat-${category._id}`}
             className={`flex-1 py-2 text-sm cursor-pointer truncate ${isSelected
-                ? "text-purple-300 font-medium"
-                : "text-gray-300 hover:text-white"
+              ? "text-purple-300 font-medium"
+              : "text-gray-300 hover:text-white"
               }`}
           >
             {category.name}
@@ -473,8 +502,8 @@ const CategoryTree = ({
     <div className="space-y-1">
       <div
         className={`flex items-center gap-2 rounded-lg ${selectedCategory === "All"
-            ? "bg-purple-600/20 border border-purple-500/30"
-            : "hover:bg-gray-800/60"
+          ? "bg-purple-600/20 border border-purple-500/30"
+          : "hover:bg-gray-800/60"
           }`}
       >
         <span className="w-6 shrink-0" />
@@ -489,8 +518,8 @@ const CategoryTree = ({
         <label
           htmlFor="cat-all"
           className={`flex-1 py-2 text-sm cursor-pointer ${selectedCategory === "All"
-              ? "text-purple-300 font-medium"
-              : "text-gray-300 hover:text-white"
+            ? "text-purple-300 font-medium"
+            : "text-gray-300 hover:text-white"
             }`}
         >
           All Products
@@ -525,7 +554,6 @@ const ProductCard = React.memo(
       setImgSrc(resolveProductImage(product, apiUrl));
     }, [product, apiUrl]);
 
-    // Safe price calculation (avoids $0.00 and -100% when discountPrice is 0/null)
     const basePrice = Number(product.price ?? 0);
     const hasValidDiscount =
       typeof product.discountPrice === "number" &&
@@ -700,13 +728,18 @@ const AllProducts = () => {
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [priceRange, setPriceRange] = useState({ min: 0, max: 10000 });
+  const [priceRange, setPriceRange] = useState({ min: 0, max: MAX_PRICE_LIMIT });
   const [ageRange, setAgeRange] = useState({ min: 0, max: 100 });
   const [showInStockOnly, setShowInStockOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState("featured");
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<string>("categories");
+
+  // Load 10 items initially and 10 more on scroll
+  const [visibleCount, setVisibleCount] = useState<number>(BATCH_SIZE);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
@@ -793,14 +826,20 @@ const AllProducts = () => {
 
   const filteredProducts = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
+    const allowedCategories =
+      selectedCategory !== "All"
+        ? collectCategoryNames(categories, selectedCategory)
+        : null;
 
     const filtered = products.filter((product) => {
-      if (selectedCategory !== "All") {
+      if (allowedCategories) {
         const prodCat =
           typeof product.category === "object" && product.category !== null
             ? product.category.name
             : product.category;
-        if (prodCat !== selectedCategory) return false;
+        if (!prodCat || !allowedCategories.has(prodCat.toLowerCase())) {
+          return false;
+        }
       }
 
       const activePrice = getEffectivePrice(product);
@@ -847,6 +886,7 @@ const AllProducts = () => {
     }
   }, [
     products,
+    categories,
     selectedCategory,
     priceRange,
     ageRange,
@@ -855,27 +895,76 @@ const AllProducts = () => {
     sortBy,
   ]);
 
+  // Reset visible count to 10 whenever filters/search/sort change
+  useEffect(() => {
+    setVisibleCount(BATCH_SIZE);
+    setIsLoadingMore(false);
+  }, [
+    selectedCategory,
+    priceRange,
+    ageRange,
+    showInStockOnly,
+    searchQuery,
+    sortBy,
+  ]);
+
+  const hasMore = visibleCount < filteredProducts.length;
+
+  const loadNextBatch = useCallback(() => {
+    if (!hasMore || isLoadingMore) return;
+    setIsLoadingMore(true);
+    setTimeout(() => {
+      setVisibleCount((prev) => Math.min(prev + BATCH_SIZE, filteredProducts.length));
+      setIsLoadingMore(false);
+    }, 180);
+  }, [hasMore, isLoadingMore, filteredProducts.length]);
+
+  // IntersectionObserver for on-scroll 10-by-10 loading
+  useEffect(() => {
+    const target = loadMoreRef.current;
+    if (!target || !hasMore || loading) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          loadNextBatch();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadNextBatch]);
+
+  const displayedProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount]
+  );
+
   const getProductCountByCategory = useCallback(
     (categoryName: string): number => {
       if (categoryName === "All") return products.length;
+      const allowed = collectCategoryNames(categories, categoryName);
       return products.filter((p) => {
         const prodCat =
           typeof p.category === "object" && p.category !== null
             ? p.category.name
             : p.category;
-        return prodCat === categoryName;
+        return prodCat ? allowed.has(prodCat.toLowerCase()) : false;
       }).length;
     },
-    [products]
+    [products, categories]
   );
 
   const clearFilters = () => {
     setSelectedCategory("All");
-    setPriceRange({ min: 0, max: 10000 });
+    setPriceRange({ min: 0, max: MAX_PRICE_LIMIT });
     setAgeRange({ min: 0, max: 100 });
     setShowInStockOnly(false);
     setSearchQuery("");
     setSortBy("featured");
+    setVisibleCount(BATCH_SIZE);
   };
 
   return (
@@ -890,7 +979,7 @@ const AllProducts = () => {
           >
             <span className="flex items-center gap-2">
               <Filter className="w-5 h-5" />
-              Filters & Sorting
+              Filters &amp; Sorting
             </span>
             <ChevronDown
               className={`w-5 h-5 transition-transform ${mobileFilterOpen ? "rotate-180" : ""
@@ -922,7 +1011,6 @@ const AllProducts = () => {
               </div>
 
               <div className="p-6 space-y-4">
-                {/* Search */}
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                   <input
@@ -934,7 +1022,6 @@ const AllProducts = () => {
                   />
                 </div>
 
-                {/* Categories */}
                 <ModernAccordion
                   title="Categories"
                   isOpen={openAccordion === "categories"}
@@ -950,7 +1037,6 @@ const AllProducts = () => {
                   />
                 </ModernAccordion>
 
-                {/* Price Range */}
                 <ModernAccordion
                   title="Price Range"
                   isOpen={openAccordion === "price"}
@@ -967,7 +1053,6 @@ const AllProducts = () => {
                   />
                 </ModernAccordion>
 
-                {/* Age Range */}
                 <ModernAccordion
                   title="Age Range"
                   isOpen={openAccordion === "age"}
@@ -984,7 +1069,6 @@ const AllProducts = () => {
                   />
                 </ModernAccordion>
 
-                {/* Availability */}
                 <ModernAccordion
                   title="Availability"
                   isOpen={openAccordion === "availability"}
@@ -1016,11 +1100,11 @@ const AllProducts = () => {
               <p className="text-sm text-gray-400">
                 Showing{" "}
                 <span className="text-white font-semibold">
-                  {filteredProducts.length}
+                  {displayedProducts.length}
                 </span>{" "}
                 of{" "}
                 <span className="text-white font-semibold">
-                  {products.length}
+                  {filteredProducts.length}
                 </span>{" "}
                 products
               </p>
@@ -1049,16 +1133,46 @@ const AllProducts = () => {
                   <SkeletonCard key={i} />
                 ))}
               </div>
-            ) : filteredProducts.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProducts.map((product) => (
-                  <ProductCard
-                    key={product._id || product.id}
-                    product={product}
-                    apiUrl={apiUrl}
-                  />
-                ))}
-              </div>
+            ) : displayedProducts.length > 0 ? (
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {displayedProducts.map((product) => (
+                    <ProductCard
+                      key={product._id || product.id}
+                      product={product}
+                      apiUrl={apiUrl}
+                    />
+                  ))}
+                </div>
+
+                {/* On-Scroll Sentinel & Load More Fallback */}
+                <div ref={loadMoreRef} className="mt-8 text-center py-4">
+                  {hasMore ? (
+                    <div className="flex flex-col items-center gap-3">
+                      {isLoadingMore && (
+                        <div className="inline-flex items-center gap-2 text-sm text-purple-300">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Loading more products...</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={loadNextBatch}
+                        disabled={isLoadingMore}
+                        className="px-5 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-medium rounded-xl border border-gray-700 transition-colors disabled:opacity-50"
+                      >
+                        Load More ({filteredProducts.length - visibleCount} remaining)
+                      </button>
+                    </div>
+                  ) : (
+                    filteredProducts.length > BATCH_SIZE && (
+                      <p className="text-xs text-gray-500">
+                        All {filteredProducts.length} products loaded
+                      </p>
+                    )
+                  )}
+                </div>
+              </>
             ) : (
               <div className="text-center py-16 bg-gray-800/60 rounded-2xl border border-gray-700 px-4">
                 <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-700 flex items-center justify-center">

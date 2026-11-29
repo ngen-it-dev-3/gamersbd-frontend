@@ -161,7 +161,7 @@ const RecentUploads = () => {
         console.error("Error fetching products:", err);
         setError(
           err.message ||
-            "Failed to load products. Please check your connection.",
+          "Failed to load products. Please check your connection.",
         );
         setLoading(false);
       }
@@ -323,7 +323,7 @@ const RecentUploads = () => {
 
   if (loading) {
     return (
-      <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between mb-10">
             <div>
@@ -352,7 +352,7 @@ const RecentUploads = () => {
 
   if (error) {
     return (
-      <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between mb-10">
             <div>
@@ -386,7 +386,7 @@ const RecentUploads = () => {
 
   if (products.length === 0) {
     return (
-      <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between mb-10">
             <div>
@@ -415,10 +415,10 @@ const RecentUploads = () => {
   }
 
   return (
-    <section className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+    <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-3 mb-2">
               <h2 className="text-3xl md:text-4xl text-white dark:text-black">
@@ -435,11 +435,10 @@ const RecentUploads = () => {
             <button
               onClick={prevSlide}
               disabled={currentIndex === 0}
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                currentIndex === 0
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${currentIndex === 0
                   ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
                   : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
-              }`}
+                }`}
               aria-label="Previous slide"
             >
               <ChevronLeftIcon className="w-5 h-5" />
@@ -447,11 +446,10 @@ const RecentUploads = () => {
             <button
               onClick={nextSlide}
               disabled={currentIndex >= maxIndex}
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                currentIndex >= maxIndex
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${currentIndex >= maxIndex
                   ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
                   : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
-              }`}
+                }`}
               aria-label="Next slide"
             >
               <ChevronRightIcon className="w-5 h-5" />
@@ -486,11 +484,10 @@ const RecentUploads = () => {
                     key={product._id}
                     className="flex-shrink-0 w-full"
                     style={{
-                      flexBasis: `calc(${100 / itemsToShow}% - ${
-                        itemsToShow > 1
+                      flexBasis: `calc(${100 / itemsToShow}% - ${itemsToShow > 1
                           ? (24 * (itemsToShow - 1)) / itemsToShow
                           : 0
-                      }px)`,
+                        }px)`,
                     }}
                   >
                     <Link href={`/product/${product.id}`}>
@@ -529,11 +526,10 @@ const RecentUploads = () => {
                           <img
                             src={productImage}
                             alt={product.name}
-                            className={`absolute inset-0 w-full h-full object-cover transform group-hover/card:scale-110 transition-transform duration-500 ${
-                              isImageLoaded && !hasImageError
+                            className={`absolute inset-0 w-full h-full object-cover transform group-hover/card:scale-110 transition-transform duration-500 ${isImageLoaded && !hasImageError
                                 ? "opacity-100"
                                 : "opacity-0"
-                            }`}
+                              }`}
                             onLoad={() => handleImageLoad(product.id)}
                             onError={() => handleImageError(product.id)}
                             loading="lazy"
@@ -585,11 +581,10 @@ const RecentUploads = () => {
                               aria-label={`Add ${product.name} to wishlist`}
                             >
                               <HeartIcon
-                                className={`w-4 h-4 ${
-                                  isInWishlist
+                                className={`w-4 h-4 ${isInWishlist
                                     ? "fill-red-500 text-red-500"
                                     : "text-white dark:text-black"
-                                }`}
+                                  }`}
                               />
                             </button>
                           </div>
@@ -662,7 +657,7 @@ const RecentUploads = () => {
 
         {/* Progress Bar */}
         {products.length > itemsToShow && (
-          <div className="mt-8 flex justify-center">
+          <div className="flex justify-center">
             <div className="w-48 h-1 bg-gray-800 dark:bg-gray-200 rounded-full overflow-hidden">
               <div
                 className="h-full bg-[#d88616] dark:bg-[#d88616] rounded-full transition-all duration-300"

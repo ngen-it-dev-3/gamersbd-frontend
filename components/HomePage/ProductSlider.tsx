@@ -1,260 +1,342 @@
 // components/ProductSlider.tsx
 "use client";
+
+import React, { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import Link from "next/link";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   ShoppingCartIcon,
   Loader2,
+  RefreshCw,
 } from "lucide-react";
-import React, { useState, useRef, useEffect } from "react";
-import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { useCart } from "../../app/contexts/CartContext";
 
-// Product type based on your API response
-interface Product {
-  _id: string;
-  id: string;
-  name: string;
-  description: string;
-  shortDescription: string;
-  price: number;
-  discountPrice: number;
-  currency: string;
-  category: {
-    _id: string;
-    name: string;
-  };
-  brand: string;
-  mainImage: string;
-  images: string[];
-  stock: number;
-  availability: string;
-  type: string;
-  offerType: "featured" | "sale" | "new" | "none";
-  isFeatured: boolean;
-  offerBadge: string;
-  offerBadgeColor: string;
-  isOnSale: boolean;
-  discountPercentage: number;
-  rating: string;
-  isActive: boolean;
-  soldCount: number;
-  finalPrice: number;
-  offerDisplay: {
-    type: string;
-    badge: string;
-    color: string;
-    priority: number;
-  };
+interface CategoryRef {
+  _id?: string;
+  name?: string;
 }
 
-const ProductSlider = () => {
+interface Product {
+  _id: string;
+  id?: string;
+  name: string;
+  description?: string;
+  shortDescription?: string;
+  price: number;
+  discountPrice?: number;
+  finalPrice?: number;
+  currency?: string;
+  category?: CategoryRef | string | null;
+  brand?: string;
+  mainImage?: unknown;
+  images?: unknown[];
+  stock?: number;
+  availability?: string;
+  type?: string;
+  offerType?: "featured" | "sale" | "new" | "none" | string;
+  isFeatured?: boolean;
+  offerBadge?: string;
+  offerBadgeColor?: string;
+  isOnSale?: boolean;
+  discountPercentage?: number;
+  rating?: string | number;
+  isActive?: boolean;
+  soldCount?: number;
+}
+
+const FALLBACK_IMAGE =
+  "data:image/svg+xml;base64," +
+  btoa(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+      <rect width="400" height="400" fill="#1f2937"/>
+      <text x="50%" y="47%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="22" font-weight="700">GAMERS BD</text>
+      <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="13">No Image</text>
+    </svg>`
+  );
+
+const detectBase64Mime = (cleanBase64: string): string => {
+  if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
+  if (cleanBase64.startsWith("iVBORw0KGgo")) return "image/png";
+  if (cleanBase64.startsWith("R0lGOD")) return "image/gif";
+  if (cleanBase64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+};
+
+const normalizeImageSrc = (input: unknown, apiUrl: string): string | null => {
+  if (!input) return null;
+
+  if (typeof input === "object" && !Array.isArray(input)) {
+    const obj = input as Record<string, unknown>;
+    return normalizeImageSrc(
+      obj.dataUrl ??
+      obj.base64 ??
+      obj.url ??
+      obj.secure_url ??
+      obj.src ??
+      obj.path,
+      apiUrl
+    );
+  }
+
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      const found = normalizeImageSrc(item, apiUrl);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  if (typeof input !== "string") return null;
+  const trimmed = input.trim();
+  if (!trimmed || trimmed.includes("via.placeholder.com")) return null;
+
+  if (
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://")
+  ) {
+    return trimmed;
+  }
+
+  const compact = trimmed.replace(/\s+/g, "");
+  if (compact.length >= 64 && /^[A-Za-z0-9+/=]+$/.test(compact)) {
+    return `data:${detectBase64Mime(compact)};base64,${compact}`;
+  }
+
+  return `${apiUrl.replace(/\/+$/, "")}/${trimmed.replace(/^\/+/, "")}`;
+};
+
+const getEffectivePrice = (product: Product): number => {
+  const base = Number(product.price ?? 0);
+  if (
+    typeof product.finalPrice === "number" &&
+    product.finalPrice > 0 &&
+    product.finalPrice <= base
+  ) {
+    return product.finalPrice;
+  }
+  if (
+    typeof product.discountPrice === "number" &&
+    product.discountPrice > 0 &&
+    product.discountPrice < base
+  ) {
+    return product.discountPrice;
+  }
+  return base;
+};
+
+const getDiscountPercent = (product: Product, effectivePrice: number): number => {
+  const original = Number(product.price ?? 0);
+  if (original > 0 && effectivePrice < original) {
+    return Math.round(((original - effectivePrice) / original) * 100);
+  }
+  const explicit = Number(product.discountPercentage ?? 0);
+  return explicit > 0 ? Math.round(explicit) : 0;
+};
+
+const formatCurrencySymbol = (currency?: string): string => {
+  switch (currency?.toUpperCase()) {
+    case "BDT":
+      return "৳";
+    case "EUR":
+      return "€";
+    case "GBP":
+      return "£";
+    case "USD":
+    default:
+      return "$";
+  }
+};
+
+const getProductUniqueId = (product: Product): string =>
+  product._id || product.id || product.name;
+
+export default function ProductSlider() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [touchStart, setTouchStart] = useState(0);
-  const [touchEnd, setTouchEnd] = useState(0);
   const [itemsToShow, setItemsToShow] = useState(4);
-  const [imagesLoaded, setImagesLoaded] = useState<{ [key: string]: boolean }>(
-    {},
-  );
-  const [imageErrors, setImageErrors] = useState<{ [key: string]: boolean }>(
-    {},
-  );
-  const [loadingTimeout, setLoadingTimeout] = useState<{
-    [key: string]: boolean;
-  }>({});
-  const [addingToCart, setAddingToCart] = useState<string | null>(null);
-  const sliderRef = useRef<HTMLDivElement>(null);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [addingToCartId, setAddingToCartId] = useState<string | null>(null);
 
-  // Get cart context
+  const touchStartXRef = useRef<number | null>(null);
   const { addToCart } = useCart();
 
-  const API_URL =
+  const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
 
-  // Fetch products from API
-  useEffect(() => {
-    const fetchProducts = async () => {
+  const fetchSaleProducts = useCallback(
+    async (signal?: AbortSignal) => {
       try {
         setLoading(true);
-        const response = await fetch(`${API_URL}/api/products`);
+        setError(null);
+
+        const response = await fetch(`${apiUrl}/api/products`, { signal });
         if (!response.ok) {
-          throw new Error(`Failed to fetch: ${response.status}`);
+          throw new Error(`Failed to fetch products (${response.status})`);
         }
+
         const data = await response.json();
+        const allItems: Product[] = Array.isArray(data?.data) ? data.data : [];
+        const activeItems = allItems.filter((p) => p.isActive !== false);
 
-        // Filter products that are on sale (isOnSale === true)
-        const saleProducts = data.data.filter(
-          (product: Product) => product.isOnSale === true,
+        const saleItems = activeItems.filter((product) => {
+          const effective = getEffectivePrice(product);
+          const original = Number(product.price ?? 0);
+          const discountPct = Number(product.discountPercentage ?? 0);
+
+          return (
+            Boolean(product.isOnSale) ||
+            product.offerType === "sale" ||
+            discountPct > 0 ||
+            (original > 0 && effective < original)
+          );
+        });
+
+        const saleIds = new Set(saleItems.map((item) => getProductUniqueId(item)));
+        const fillers = activeItems.filter(
+          (item) => !saleIds.has(getProductUniqueId(item))
         );
 
-        setProducts(saleProducts);
-        setLoading(false);
-      } catch (err) {
-        console.error("Error fetching products:", err);
+        // Show sale items first, and fill remaining slots so the slider looks full
+        const mergedList =
+          saleItems.length >= 4
+            ? saleItems
+            : [...saleItems, ...fillers].slice(0, 8);
+
+        setProducts(mergedList);
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") return;
+        console.error("Error fetching MEGA Sale products:", err);
         setError(
-          err instanceof Error ? err.message : "Failed to load products",
+          err instanceof Error ? err.message : "Failed to load sale products"
         );
+      } finally {
         setLoading(false);
       }
-    };
-
-    fetchProducts();
-  }, [API_URL]);
-
-  const getItemsPerView = () => {
-    if (typeof window !== "undefined") {
-      if (window.innerWidth >= 1024) return 4;
-      if (window.innerWidth >= 768) return 2;
-    }
-    return 1;
-  };
+    },
+    [apiUrl]
+  );
 
   useEffect(() => {
-    const handleResize = () => {
-      setItemsToShow(getItemsPerView());
+    const controller = new AbortController();
+    fetchSaleProducts(controller.signal);
+    return () => controller.abort();
+  }, [fetchSaleProducts]);
+
+  // Responsive items per view
+  useEffect(() => {
+    const updateItemsPerView = () => {
+      if (window.innerWidth >= 1024) setItemsToShow(4);
+      else if (window.innerWidth >= 640) setItemsToShow(2);
+      else setItemsToShow(1);
     };
 
-    handleResize();
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    updateItemsPerView();
+    window.addEventListener("resize", updateItemsPerView, { passive: true });
+    return () => window.removeEventListener("resize", updateItemsPerView);
   }, []);
 
   const maxIndex = Math.max(0, products.length - itemsToShow);
 
-  // Reset currentIndex if it exceeds maxIndex
   useEffect(() => {
-    if (currentIndex > maxIndex) {
-      setCurrentIndex(maxIndex);
-    }
+    setCurrentIndex((prev) => Math.min(prev, maxIndex));
+  }, [maxIndex]);
+
+  const progressPercent = useMemo(() => {
+    if (maxIndex <= 0) return 0;
+    return Math.round((currentIndex / maxIndex) * 100);
   }, [currentIndex, maxIndex]);
 
-  // Set timeout for each image to prevent infinite loading
-  useEffect(() => {
-    products.forEach((product) => {
-      const timer = setTimeout(() => {
-        if (!imagesLoaded[product._id] && !imageErrors[product._id]) {
-          setLoadingTimeout((prev) => ({ ...prev, [product._id]: true }));
-          setImagesLoaded((prev) => ({ ...prev, [product._id]: true }));
-        }
-      }, 5000);
-
-      return () => clearTimeout(timer);
-    });
-  }, [products, imagesLoaded, imageErrors]);
-
-  const nextSlide = () => {
-    setCurrentIndex((prev) => Math.min(prev + 1, maxIndex));
-  };
-
-  const prevSlide = () => {
-    setCurrentIndex((prev) => Math.max(prev - 1, 0));
-  };
-
-  // Touch handlers for mobile swipe
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setTouchStart(e.targetTouches[0].clientX);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    setTouchEnd(e.targetTouches[0].clientX);
-  };
-
-  const handleTouchEnd = () => {
-    if (touchStart - touchEnd > 75) {
-      nextSlide();
-    }
-    if (touchStart - touchEnd < -75) {
-      prevSlide();
-    }
-  };
-
-  const handleImageLoad = (productId: string) => {
-    setImagesLoaded((prev) => ({ ...prev, [productId]: true }));
-  };
-
-  const handleImageError = (productId: string) => {
-    setImageErrors((prev) => ({ ...prev, [productId]: true }));
-    setImagesLoaded((prev) => ({ ...prev, [productId]: true }));
-  };
-
-  const handleAddToCart = async (product: Product, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const availableStock = product.stock ?? 0;
-    if (availableStock <= 0) {
-      toast.error("Out of stock");
-      return;
-    }
-
-    setAddingToCart(product.id);
-
-    const cartProduct = {
-      _id: product._id,
-      name: product.name,
-      price: product.finalPrice || product.price,
-      inStock: availableStock > 0,
-      image: product.mainImage || product.images?.[0] || "",
-      quantity: 1,
-    };
-
-    const success = await addToCart(cartProduct, 1);
-
-    if (success) {
-      toast.success("Added to cart!");
-    } else {
-      toast.error("Failed to add to cart");
-    }
-
-    setAddingToCart(null);
-  };
-
-  const calculateDiscount = (product: Product) => {
-    if (product.discountPercentage > 0) {
-      return product.discountPercentage;
-    }
-    if (product.isOnSale && product.finalPrice < product.price) {
-      return Math.round(
-        ((product.price - product.finalPrice) / product.price) * 100,
+  const resolveProductImage = useCallback(
+    (product: Product, key: string): string => {
+      if (failedImages[key]) return FALLBACK_IMAGE;
+      return (
+        normalizeImageSrc(product.mainImage, apiUrl) ||
+        normalizeImageSrc(product.images, apiUrl) ||
+        FALLBACK_IMAGE
       );
-    }
-    return 0;
+    },
+    [apiUrl, failedImages]
+  );
+
+  const handlePrev = useCallback(() => {
+    setCurrentIndex((prev) => Math.max(prev - 1, 0));
+  }, []);
+
+  const handleNext = useCallback(() => {
+    setCurrentIndex((prev) => Math.min(prev + 1, maxIndex));
+  }, [maxIndex]);
+
+  // Mobile swipe handlers using ref
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
   };
 
-  const getProductImage = (product: Product) => {
-    return product.mainImage || product.images?.[0] || "/placeholder.jpg";
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
+    const deltaX = touchStartXRef.current - endX;
+    touchStartXRef.current = null;
+
+    if (deltaX > 70) handleNext();
+    else if (deltaX < -70) handlePrev();
   };
 
-  // Preload images
-  useEffect(() => {
-    products.forEach((product) => {
-      const img = new Image();
-      img.src = getProductImage(product);
-      img.onload = () => handleImageLoad(product.id);
-      img.onerror = () => handleImageError(product.id);
-    });
-  }, [products]);
+  const handleAddToCart = useCallback(
+    async (product: Product, productKey: string) => {
+      const stockCount = Number(product.stock ?? 0);
+      if (stockCount <= 0) {
+        toast.error("Out of stock");
+        return;
+      }
+
+      setAddingToCartId(productKey);
+      try {
+        const finalPrice = getEffectivePrice(product);
+        const imageSrc = resolveProductImage(product, productKey);
+
+        await addToCart(
+          {
+            _id: product._id,
+            id: product._id,
+            name: product.name,
+            price: finalPrice,
+            discountPrice: finalPrice,
+            inStock: stockCount > 0,
+            image: imageSrc,
+            images: [imageSrc],
+            quantity: 1,
+          },
+          1
+        );
+      } catch (err) {
+        console.error("Failed to add item to cart:", err);
+        toast.error("Failed to add to cart");
+      } finally {
+        setAddingToCartId(null);
+      }
+    },
+    [addToCart, resolveProductImage]
+  );
 
   if (loading) {
     return (
-      <section className="py-12 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-12 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
-            <div>
-              <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                MEGA Sale Spotlight
-              </h2>
-            </div>
+          <div className="mb-8">
+            <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato">
+              MEGA Sale Spotlight
+            </h2>
           </div>
-          <div className="flex justify-center items-center h-96">
+          <div className="flex justify-center items-center py-24">
             <div className="text-center">
-              <Loader2 className="w-12 h-12 text-orange-500 animate-spin mx-auto mb-4" />
-              <p className="text-gray-400 dark:text-gray-600">
-                Loading products...
+              <Loader2 className="w-10 h-10 text-orange-500 animate-spin mx-auto mb-3" />
+              <p className="text-gray-400 dark:text-gray-600 text-sm">
+                Loading sale deals...
               </p>
             </div>
           </div>
@@ -265,24 +347,17 @@ const ProductSlider = () => {
 
   if (error) {
     return (
-      <section className="py-12 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
-            <div>
-              <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                MEGA Sale Spotlight
-              </h2>
-            </div>
-          </div>
-          <div className="text-center py-12">
-            <p className="text-red-500">Error loading products: {error}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="mt-4 px-4 py-2 bg-orange-500 text-white rounded-lg"
-            >
-              Retry
-            </button>
-          </div>
+      <section className="py-12 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
+        <div className="max-w-7xl mx-auto px-4 text-center py-12">
+          <p className="text-red-400 text-sm font-medium">{error}</p>
+          <button
+            type="button"
+            onClick={() => fetchSaleProducts()}
+            className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Retry</span>
+          </button>
         </div>
       </section>
     );
@@ -290,258 +365,220 @@ const ProductSlider = () => {
 
   if (products.length === 0) {
     return (
-      <section className="py-12 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
-            <div>
-              <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                MEGA Sale Spotlight
-              </h2>
-            </div>
-          </div>
-          <div className="text-center py-12">
-            <p className="text-gray-400 dark:text-gray-600">
-              No sale products available at the moment.
-            </p>
-          </div>
+      <section className="py-12 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
+        <div className="max-w-7xl mx-auto px-4 text-center py-12">
+          <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato mb-2">
+            MEGA Sale Spotlight
+          </h2>
+          <p className="text-gray-400 dark:text-gray-600 text-sm">
+            No sale products available at the moment.
+          </p>
         </div>
       </section>
     );
   }
 
   return (
-    <section className="py-12 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+    <section className="py-12 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4">
-        {/* Header */}
+        {/* Header & Navigation Controls */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-8 gap-4">
           <div>
-            <h2 className="text-3xl md:text-4xl text-white dark:text-black">
+            <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato">
               MEGA Sale Spotlight
             </h2>
-            <p className="text-gray-400 dark:text-gray-600 mt-1">
-              Don't miss out on these amazing deals!
+            <p className="text-gray-400 dark:text-gray-600 mt-1 text-sm sm:text-base">
+              Don&apos;t miss out on these limited-time deals
             </p>
           </div>
 
-          {/* Navigation Buttons */}
-          <div className="flex gap-2 self-end sm:self-auto">
+          <div className="flex items-center gap-2 self-end sm:self-auto">
             <button
-              onClick={prevSlide}
+              type="button"
+              onClick={handlePrev}
               disabled={currentIndex === 0}
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                currentIndex === 0
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
-              }`}
               aria-label="Previous slide"
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${currentIndex === 0
+                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                  : "bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 hover:bg-orange-600 hover:text-white cursor-pointer"
+                }`}
             >
               <ChevronLeftIcon className="w-5 h-5" />
             </button>
             <button
-              onClick={nextSlide}
+              type="button"
+              onClick={handleNext}
               disabled={currentIndex >= maxIndex}
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                currentIndex >= maxIndex
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
-              }`}
               aria-label="Next slide"
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${currentIndex >= maxIndex
+                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
+                  : "bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 hover:bg-orange-600 hover:text-white cursor-pointer"
+                }`}
             >
               <ChevronRightIcon className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Slider */}
+        {/* Slider Track */}
         <div
-          ref={sliderRef}
           className="overflow-hidden"
           onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
         >
           <div
-            className="flex transition-transform duration-500 ease-out gap-6 py-5"
+            className="flex transition-transform duration-300 ease-out gap-6 py-2 will-change-transform"
             style={{
               transform: `translateX(-${currentIndex * (100 / itemsToShow)}%)`,
             }}
           >
-            {products.map((product, index) => {
-              const discount = calculateDiscount(product);
-              const productImage = getProductImage(product);
-              const isImageLoaded = imagesLoaded[product.id];
-              const hasImageError = imageErrors[product.id];
-              const hasTimeout = loadingTimeout[product.id];
-              const stock = product.stock ?? 0;
-              const finalPrice = product.finalPrice || product.price;
-              const originalPrice = product.price;
+            {products.map((product) => {
+              const productKey = getProductUniqueId(product);
+              const originalPrice = Number(product.price ?? 0);
+              const finalPrice = getEffectivePrice(product);
+              const discount = getDiscountPercent(product, finalPrice);
+              const stockCount = Number(product.stock ?? 0);
+              const isOutOfStock = stockCount <= 0;
+              const isAdding = addingToCartId === productKey;
+              const currencySymbol = formatCurrencySymbol(product.currency);
+              const categoryLabel =
+                typeof product.category === "object" && product.category !== null
+                  ? product.category.name || "Gaming"
+                  : product.category || "Gaming";
 
               return (
-                <div
-                  key={product._id}
-                  className="flex-shrink-0 w-full"
+                <article
+                  key={productKey}
+                  className="shrink-0 w-full flex flex-col justify-between rounded-2xl bg-[#242429] dark:bg-gray-50 border border-white/10 dark:border-gray-200 hover:border-orange-500/40 overflow-hidden transition-colors duration-200 group"
                   style={{
-                    flexBasis: `calc(${100 / itemsToShow}% - ${
-                      itemsToShow > 1
+                    flexBasis: `calc(${100 / itemsToShow}% - ${itemsToShow > 1
                         ? (24 * (itemsToShow - 1)) / itemsToShow
                         : 0
-                    }px)`,
+                      }px)`,
                   }}
                 >
-                  <Link href={`/product/${product._id}`}>
-                    <div className="relative group overflow-hidden rounded-2xl transition-all duration-300 cursor-pointer">
-                      {/* Product Image with Loading State */}
-                      <div className="relative w-full aspect-square overflow-hidden rounded-2xl bg-gray-800 dark:bg-gray-200">
-                        {/* Loading Spinner */}
-                        {!isImageLoaded && !hasImageError && !hasTimeout && (
-                          <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
-                            <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
-                          </div>
-                        )}
+                  <div>
+                    {/* Product Image */}
+                    <Link
+                      href={`/product/${product._id}`}
+                      className="block relative w-full aspect-square overflow-hidden bg-gray-900"
+                    >
+                      <img
+                        src={resolveProductImage(product, productKey)}
+                        alt={product.name}
+                        loading="lazy"
+                        decoding="async"
+                        onError={() =>
+                          setFailedImages((prev) => ({
+                            ...prev,
+                            [productKey]: true,
+                          }))
+                        }
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 will-change-transform"
+                      />
 
-                        {/* Error Fallback */}
-                        {hasImageError && (
-                          <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
-                            <div className="text-center">
-                              <div className="text-gray-400 text-xs">
-                                Failed to load
-                              </div>
-                            </div>
-                          </div>
-                        )}
+                      {discount > 0 && (
+                        <span className="absolute top-3 left-3 bg-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow pointer-events-none">
+                          -{discount}%
+                        </span>
+                      )}
 
-                        {/* Timeout Fallback */}
-                        {hasTimeout && !isImageLoaded && !hasImageError && (
-                          <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
-                            <div className="text-center">
-                              <div className="text-gray-400 text-xs">
-                                Taking too long
-                              </div>
-                            </div>
-                          </div>
-                        )}
+                      {(product.isOnSale || discount > 0) && (
+                        <span className="absolute top-3 right-3 bg-orange-600 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow pointer-events-none">
+                          SALE
+                        </span>
+                      )}
 
-                        <img
-                          src={productImage}
-                          alt={product.name}
-                          className={`absolute inset-0 w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500 ${
-                            isImageLoaded && !hasImageError
-                              ? "opacity-100"
-                              : "opacity-0"
-                          }`}
-                          onLoad={() => handleImageLoad(product._id)}
-                          onError={() => handleImageError(product._id)}
-                          loading="lazy"
-                        />
+                      {stockCount > 0 && stockCount < 10 && (
+                        <span className="absolute bottom-3 right-3 bg-amber-500/95 text-gray-950 text-[11px] font-bold px-2 py-0.5 rounded-full pointer-events-none">
+                          Only {stockCount} left
+                        </span>
+                      )}
+                    </Link>
 
-                        {/* Discount Badge */}
-                        {discount > 0 && (isImageLoaded || hasTimeout) && (
-                          <div className="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full z-20">
-                            -{discount}%
-                          </div>
-                        )}
+                    {/* Details */}
+                    <div className="p-4 pb-2">
+                      <p className="text-xs text-orange-400 dark:text-orange-600 font-medium mb-1 truncate">
+                        {categoryLabel}
+                      </p>
 
-                        {/* Sale Badge */}
-                        {product.isOnSale && (isImageLoaded || hasTimeout) && (
-                          <div className="absolute top-3 right-3 bg-orange-500 text-white text-xs font-bold px-2 py-1 rounded-full z-20">
-                            SALE
-                          </div>
-                        )}
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          href={`/product/${product._id}`}
+                          className="text-base font-bold text-white dark:text-gray-900 hover:text-orange-400 transition-colors line-clamp-1 flex-1"
+                        >
+                          {product.name}
+                        </Link>
 
-                        {/* Stock Badge */}
-                        {stock > 0 &&
-                          stock < 10 &&
-                          (isImageLoaded || hasTimeout) && (
-                            <div className="absolute bottom-3 right-3 bg-red-500/90 text-white text-xs px-2 py-1 rounded-full z-20">
-                              Only {stock} left
-                            </div>
+                        <button
+                          type="button"
+                          onClick={() => handleAddToCart(product, productKey)}
+                          disabled={isOutOfStock || isAdding}
+                          aria-label={`Add ${product.name} to cart`}
+                          className="p-2 rounded-full bg-white/5 dark:bg-gray-200 hover:bg-orange-600 hover:text-white text-white dark:text-gray-900 transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0 cursor-pointer"
+                        >
+                          {isAdding ? (
+                            <Loader2 className="w-4 h-4 text-orange-400 animate-spin" />
+                          ) : (
+                            <ShoppingCartIcon className="w-4 h-4" />
                           )}
+                        </button>
                       </div>
 
-                      {/* Product Info */}
-                      <div className="p-4">
-                        <p className="text-sm text-gray-400 dark:text-gray-600 mb-1">
-                          {product.category?.name || "Uncategorized"}
-                        </p>
-
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-lg font-semibold text-white dark:text-black line-clamp-1">
-                            {product.name}
-                          </h3>
-                          <button
-                            onClick={(e) => handleAddToCart(product, e)}
-                            disabled={stock <= 0 || addingToCart === product._id}
-                            className="p-1.5 rounded-full hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                            aria-label={`Add ${product.name} to cart`}
-                          >
-                            {addingToCart === product._id ? (
-                              <Loader2 className="w-4 h-4 text-orange-500 animate-spin" />
-                            ) : (
-                              <ShoppingCartIcon className="w-4 h-4 text-white dark:text-black" />
-                            )}
-                          </button>
-                        </div>
-
-                        <div className="flex items-center gap-2 mt-2 flex-wrap">
-                          <span className="text-white dark:text-black font-normal text-lg">
-                            {product.currency || "$"}
-                            {finalPrice.toFixed(2)}
-                          </span>
-                          {product.isOnSale && finalPrice < originalPrice && (
-                            <>
-                              <span className="text-sm text-gray-400 dark:text-gray-600 line-through">
-                                {product.currency || "$"}
-                                {originalPrice.toFixed(2)}
-                              </span>
-                              <span className="text-xs text-[#d88616] dark:text-green-600 font-medium">
-                                Save {(originalPrice - finalPrice).toFixed(2)}
-                              </span>
-                            </>
-                          )}
-                        </div>
+                      <div className="flex items-baseline gap-2 mt-2 flex-wrap">
+                        <span className="text-white dark:text-gray-900 font-extrabold text-lg">
+                          {currencySymbol}
+                          {finalPrice.toFixed(2)}
+                        </span>
+                        {discount > 0 && originalPrice > finalPrice && (
+                          <>
+                            <span className="text-xs text-gray-400 line-through">
+                              {currencySymbol}
+                              {originalPrice.toFixed(2)}
+                            </span>
+                            <span className="text-xs text-amber-400 dark:text-emerald-600 font-semibold">
+                              Save {currencySymbol}
+                              {(originalPrice - finalPrice).toFixed(2)}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
-                  </Link>
-                </div>
+                  </div>
+                </article>
               );
             })}
           </div>
         </div>
 
-        {/* Progress Bar and Pagination */}
+        {/* Progress Bar & Pagination */}
         {products.length > itemsToShow && (
-          <div className="mt-8 flex flex-col items-center gap-4">
-            {/* Progress Bar */}
-            <div className="w-48 h-1 bg-gray-800 dark:bg-gray-200 rounded-full overflow-hidden">
+          <div className="mt-8 flex flex-col items-center gap-3">
+            <div className="w-48 h-1.5 bg-gray-800 dark:bg-gray-200 rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#d88616] dark:bg-green-600 rounded-full transition-all duration-300"
-                style={{
-                  width:
-                    maxIndex > 0 ? `${(currentIndex / maxIndex) * 100}%` : "0%",
-                }}
+                className="h-full bg-orange-500 dark:bg-emerald-600 rounded-full transition-all duration-200"
+                style={{ width: `${progressPercent}%` }}
               />
             </div>
 
-            {/* Pagination Dots for Mobile */}
             <div className="flex justify-center gap-2 md:hidden">
               {Array.from({ length: Math.min(maxIndex + 1, 10) }).map(
                 (_, idx) => (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => setCurrentIndex(idx)}
-                    className={`w-2 h-2 rounded-full transition-all ${
-                      currentIndex === idx
-                        ? "w-4 bg-orange-600 dark:bg-blue-500"
-                        : "bg-gray-600 dark:bg-gray-400"
-                    }`}
                     aria-label={`Go to slide ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${currentIndex === idx
+                        ? "w-5 bg-orange-600"
+                        : "w-2 bg-gray-600 dark:bg-gray-400"
+                      }`}
                   />
-                ),
+                )
               )}
             </div>
 
-            {/* Slide Counter for Desktop */}
-            <div className="hidden md:block text-sm text-gray-400 dark:text-gray-600">
+            <div className="hidden md:block text-xs font-medium text-gray-400 dark:text-gray-600">
               {currentIndex + 1} / {maxIndex + 1}
             </div>
           </div>
@@ -549,6 +586,4 @@ const ProductSlider = () => {
       </div>
     </section>
   );
-};
-
-export default ProductSlider;
+}
