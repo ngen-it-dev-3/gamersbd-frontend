@@ -79,7 +79,7 @@ const RecentUploads = () => {
   const { user } = useUserAuth();
 
   const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
 
   // Helper function to get currency symbol
   const getCurrencySymbol = (currency: string | undefined) => {
