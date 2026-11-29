@@ -1,7 +1,9 @@
 import { AIChatBot } from "../components/Extension/AIChatBot";
 import CatalougeSection from "../components/HomePage/CatalougeSection";
 import EditorsPicks from "../components/HomePage/EditorsPicks";
+import FeaturedGamesSection from "../components/HomePage/FeaturedGamesSection";
 import GamesAchivement from "../components/HomePage/GamesAchivement";
+import GamingCtaBanner from "../components/HomePage/GamingCtaBanner";
 import HeroSection from "../components/HomePage/HeroSection";
 import ProductGridSections from "../components/HomePage/ProductGridSections";
 import ProductSlider from "../components/HomePage/ProductSlider";
@@ -15,9 +17,12 @@ export default function Home() {
       <HeroSection />
       <ProductSlider />
       <PromotionalSection />
+      <FeaturedGamesSection />
       <EditorsPicks />
       <ProductGridSections />
       <GamesAchivement />
+      {/* Call To action Section */}
+      <GamingCtaBanner />
       <PromotionalSectionTwo />
       <RecentUploads />
       <CatalougeSection />
