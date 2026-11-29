@@ -77,7 +77,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
   const { user, token } = useUserAuth();
 
   const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
 
   const refreshWishlist = useCallback(async () => {
     if (!token || !user) {

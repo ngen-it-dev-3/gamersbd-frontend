@@ -232,7 +232,7 @@ export default function SpecializedDropdown({
   const [error, setError] = useState<string | null>(null);
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
 
   useEffect(() => {
     mountedRef.current = true;
