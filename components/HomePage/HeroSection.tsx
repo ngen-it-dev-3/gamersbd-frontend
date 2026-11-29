@@ -8,23 +8,23 @@ import { useRouter } from "next/navigation";
 
 interface SliderSlide {
   _id?: string;
-  id?: number;
+  id?: number | string;
   url: string;
-  alt: string;
+  alt?: string;
   link?: string;
-  order: number;
+  order?: number;
 }
 
 interface HeroOffer {
   _id?: string;
-  id?: number;
+  id?: number | string;
   image: string;
-  imageBg: string;
+  imageBg?: string;
   title: string;
   description: string;
   linkText: string;
   linkUrl: string;
-  order: number;
+  order?: number;
 }
 
 interface HeroSettings {
@@ -55,7 +55,7 @@ const SkeletonLoader = ({ height = "568px" }: { height?: string }) => (
             style={{ height }}
           />
         </div>
-        <div className="lg:col-span-1 space-y-4">
+        <div className="lg:col-span-1 flex flex-col justify-between gap-4">
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
@@ -68,30 +68,34 @@ const SkeletonLoader = ({ height = "568px" }: { height?: string }) => (
   </div>
 );
 
-const HeroSection = () => {
+export default function HeroSection() {
   const router = useRouter();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [sliderImages, setSliderImages] = useState<SliderSlide[]>([]);
   const [offers, setOffers] = useState<HeroOffer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isPaused, setIsPaused] = useState(false);
   const [settings, setSettings] = useState<HeroSettings>(DEFAULT_SETTINGS);
 
-  // Update progress bar width directly via ref to avoid 60fps React re-renders
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const slideStartRef = useRef<number>(0);
 
   const slideCount = sliderImages.length;
 
+  const resetProgressBar = useCallback(() => {
+    if (progressBarRef.current) {
+      progressBarRef.current.style.transform = "scaleX(0)";
+    }
+  }, []);
+
   const stopProgressLoop = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
     }
-    if (progressBarRef.current) {
-      progressBarRef.current.style.width = "0%";
-    }
-  }, []);
+    resetProgressBar();
+  }, [resetProgressBar]);
 
   const goToNextSlide = useCallback(() => {
     if (slideCount <= 1) return;
@@ -119,11 +123,17 @@ const HeroSection = () => {
     const applyData = (data: any) => {
       if (!active || !data) return;
 
-      if (Array.isArray(data.hero?.slider?.slides) && data.hero.slider.slides.length > 0) {
+      if (
+        Array.isArray(data.hero?.slider?.slides) &&
+        data.hero.slider.slides.length > 0
+      ) {
         setSliderImages(data.hero.slider.slides.slice(0, 8));
         setSettings({
           autoplay: data.hero.slider.settings?.autoplay ?? true,
-          autoplaySpeed: Math.max(1500, data.hero.slider.settings?.autoplaySpeed ?? 5000),
+          autoplaySpeed: Math.max(
+            2000,
+            data.hero.slider.settings?.autoplaySpeed ?? 5000
+          ),
           showArrows: data.hero.slider.settings?.showArrows ?? true,
           height: data.hero.slider.settings?.height ?? "568px",
         });
@@ -138,6 +148,7 @@ const HeroSection = () => {
       const baseUrl =
         process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
       const res = await fetch(`${baseUrl}/api/home-settings`, { signal });
+      if (!res.ok) return;
       const json = await res.json();
 
       if (json?.success && json?.data && active) {
@@ -146,7 +157,7 @@ const HeroSection = () => {
           localStorage.setItem(CACHE_KEY, JSON.stringify(json.data));
           localStorage.setItem(CACHE_TIME_KEY, Date.now().toString());
         } catch {
-          // Ignore storage quota / privacy errors
+          // Ignore storage quota errors
         }
       }
     };
@@ -167,7 +178,7 @@ const HeroSection = () => {
             }
           }
         } catch {
-          // Ignore storage errors
+          // Ignore storage read errors
         }
 
         if (!hasValidCache) {
@@ -193,11 +204,11 @@ const HeroSection = () => {
     };
   }, [stopProgressLoop]);
 
-  // Smooth rAF progress & autoplay for currentSlide
+  // GPU-friendly progress bar & autoplay
   useEffect(() => {
     stopProgressLoop();
 
-    if (loading || !settings.autoplay || slideCount <= 1) {
+    if (loading || !settings.autoplay || slideCount <= 1 || isPaused) {
       return;
     }
 
@@ -205,14 +216,20 @@ const HeroSection = () => {
     const duration = settings.autoplaySpeed;
 
     const tick = (now: number) => {
-      const elapsed = now - slideStartRef.current;
-      const pct = Math.min((elapsed / duration) * 100, 100);
-
-      if (progressBarRef.current) {
-        progressBarRef.current.style.width = `${pct}%`;
+      if (document.hidden) {
+        slideStartRef.current = now;
+        rafRef.current = requestAnimationFrame(tick);
+        return;
       }
 
-      if (pct >= 100) {
+      const elapsed = now - slideStartRef.current;
+      const ratio = Math.min(elapsed / duration, 1);
+
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${ratio})`;
+      }
+
+      if (ratio >= 1) {
         goToNextSlide();
         return;
       }
@@ -225,18 +242,16 @@ const HeroSection = () => {
     return () => {
       stopProgressLoop();
     };
-  }, [currentSlide, loading, settings.autoplay, settings.autoplaySpeed, slideCount, goToNextSlide, stopProgressLoop]);
-
-  // Preload next slide image once per slide change
-  useEffect(() => {
-    if (slideCount <= 1) return;
-    const nextSlideData = sliderImages[(currentSlide + 1) % slideCount];
-    if (nextSlideData?.url) {
-      const img = new window.Image();
-      img.decoding = "async";
-      img.src = nextSlideData.url;
-    }
-  }, [currentSlide, sliderImages, slideCount]);
+  }, [
+    currentSlide,
+    loading,
+    settings.autoplay,
+    settings.autoplaySpeed,
+    slideCount,
+    isPaused,
+    goToNextSlide,
+    stopProgressLoop,
+  ]);
 
   const handlePrevClick = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -278,24 +293,29 @@ const HeroSection = () => {
   }
 
   return (
-    <section className="bg-[#191919] dark:bg-white">
+    <section
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      className="bg-[#191919] dark:bg-white transition-colors duration-200"
+    >
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* Main Slider */}
           <div className="lg:col-span-4 relative group">
             <div
               onClick={handleSliderClick}
-              className="relative rounded-2xl overflow-hidden shadow-xl cursor-pointer select-none"
+              className="relative rounded-2xl overflow-hidden border border-white/10 dark:border-gray-200 cursor-pointer select-none bg-gray-900"
               style={{ height: settings.height }}
             >
               {sliderImages.map((slide, index) => {
                 const offset = (index - currentSlide) * 100;
+                const isCurrent = index === currentSlide;
                 const isNear = Math.abs(index - currentSlide) <= 1;
 
                 return (
                   <div
                     key={slide._id ?? slide.id ?? index}
-                    className="absolute inset-0 transition-transform duration-500 ease-out will-change-transform"
+                    className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
                     style={{ transform: `translate3d(${offset}%, 0, 0)` }}
                   >
                     {isNear ? (
@@ -303,13 +323,13 @@ const HeroSection = () => {
                         src={slide.url}
                         alt={slide.alt || "Hero banner"}
                         className="w-full h-full object-cover"
-                        loading={index === currentSlide ? "eager" : "lazy"}
-                        decoding={index === currentSlide ? "sync" : "async"}
+                        loading={isCurrent ? "eager" : "lazy"}
+                        decoding="async"
                       />
                     ) : (
                       <div className="w-full h-full bg-gray-900" />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
                   </div>
                 );
               })}
@@ -319,18 +339,18 @@ const HeroSection = () => {
                   <button
                     type="button"
                     onClick={handlePrevClick}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/85 dark:bg-gray-800/85 rounded-full flex items-center justify-center text-gray-900 dark:text-gray-100 hover:bg-white dark:hover:bg-gray-700 transition-opacity opacity-0 group-hover:opacity-100 z-10"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/65 hover:bg-orange-600 text-white rounded-full flex items-center justify-center border border-white/15 transition-colors opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
                     aria-label="Previous slide"
                   >
-                    <ChevronLeftIcon className="w-6 h-6" />
+                    <ChevronLeftIcon className="w-5 h-5" />
                   </button>
                   <button
                     type="button"
                     onClick={handleNextClick}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white/85 dark:bg-gray-800/85 rounded-full flex items-center justify-center text-gray-900 dark:text-gray-100 hover:bg-white dark:hover:bg-gray-700 transition-opacity opacity-0 group-hover:opacity-100 z-10"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/65 hover:bg-orange-600 text-white rounded-full flex items-center justify-center border border-white/15 transition-colors opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
                     aria-label="Next slide"
                   >
-                    <ChevronRightIcon className="w-6 h-6" />
+                    <ChevronRightIcon className="w-5 h-5" />
                   </button>
                 </>
               )}
@@ -346,23 +366,25 @@ const HeroSection = () => {
                 <div
                   key={offer._id ?? offer.id ?? index}
                   onClick={() => goToSlide(index)}
-                  className={`relative bg-[#28282c] dark:bg-white rounded-xl overflow-hidden transition-shadow duration-200 group cursor-pointer ${isActive
-                      ? "ring-2 ring-orange-500 shadow-lg"
-                      : "hover:ring-1 hover:ring-white/20"
+                  className={`relative bg-[#242429] dark:bg-gray-50 rounded-xl overflow-hidden border transition-colors duration-200 cursor-pointer ${isActive
+                      ? "border-orange-500 bg-[#2a2a31] dark:bg-orange-50/40"
+                      : "border-white/10 dark:border-gray-200 hover:border-white/25 dark:hover:border-gray-300"
                     }`}
                 >
                   {isActive && settings.autoplay && slideCount > 1 && (
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-gray-600/30 z-10">
+                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10 dark:bg-gray-200 z-10 overflow-hidden">
                       <div
                         ref={progressBarRef}
-                        className="h-full bg-orange-500 w-0"
+                        className="h-full w-full bg-orange-500 origin-left will-change-transform"
+                        style={{ transform: "scaleX(0)" }}
                       />
                     </div>
                   )}
 
                   <div className="flex items-center">
                     <div
-                      className={`shrink-0 w-24 h-[130px] ${offer.imageBg || ""} rounded-lg overflow-hidden mr-3.5`}
+                      className={`shrink-0 w-24 h-[130px] ${offer.imageBg || "bg-gray-900"
+                        } overflow-hidden mr-3.5`}
                     >
                       <img
                         src={offer.image}
@@ -374,16 +396,16 @@ const HeroSection = () => {
                     </div>
 
                     <div className="flex-1 min-w-0 pr-3 py-2">
-                      <h3 className="text-xs font-semibold text-white dark:text-gray-700 uppercase tracking-wider font-lato truncate">
+                      <h3 className="text-xs font-bold text-white dark:text-gray-900 uppercase tracking-wider font-lato truncate">
                         {offer.title}
                       </h3>
-                      <p className="text-sm font-light text-gray-300 dark:text-gray-500 mt-1 truncate">
+                      <p className="text-xs sm:text-sm font-normal text-gray-300 dark:text-gray-600 mt-1 line-clamp-2">
                         {offer.description}
                       </p>
                       <Link
                         href={offer.linkUrl}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-block mt-2 text-xs text-orange-500 hover:text-orange-400 font-medium"
+                        className="inline-block mt-2 text-xs text-orange-400 hover:text-orange-300 dark:text-orange-600 dark:hover:text-orange-700 font-semibold"
                       >
                         {offer.linkText} →
                       </Link>
@@ -397,6 +419,4 @@ const HeroSection = () => {
       </div>
     </section>
   );
-};
-
-export default HeroSection;
+}
