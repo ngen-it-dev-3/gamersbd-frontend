@@ -177,7 +177,7 @@ export default function GamesAchivement() {
   const { user } = useUserAuth();
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.ngengroup.org";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
 
   const fetchAchievementGames = useCallback(
     async (signal?: AbortSignal) => {

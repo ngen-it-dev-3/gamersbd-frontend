@@ -1,5 +1,5 @@
 // services/categoryService.ts
-const API_BASE_URL = "https://gamersbd-server.ngengroup.org/api";
+const API_BASE_URL = "https://gamersbd-server.onrender.com/api";
 
 export interface Category {
   _id: string;
