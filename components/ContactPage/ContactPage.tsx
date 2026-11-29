@@ -39,7 +39,7 @@ const ContactPage = () => {
     setErrorMessage("");
 
     try {
-      const response = await fetch("https://gamersbd-server.onrender.com/api/contacts", {
+      const response = await fetch("https://gamersbd-server.ngengroup.org/api/contacts", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -12,6 +12,9 @@
     --font-inter: "__Inter_Fallback";
   }
 }
+body {
+  background-color: black;
+}
 /* Add to your global CSS file */
 .scrollbar-thin::-webkit-scrollbar {
   width: 4px;

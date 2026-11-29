@@ -333,7 +333,7 @@ export default function Header() {
                   alt="Gamersbd"
                   width={isSticky ? 160 : 180}
                   height={isSticky ? 45 : 50}
-                  className="h-auto w-auto transition-all duration-300 -mt-2"
+                  className="transition-all duration-300 -mt-2"
                   priority
                 />
               </Link>

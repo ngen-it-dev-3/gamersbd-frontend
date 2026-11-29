@@ -39,7 +39,7 @@ const OffersDropdown = ({
     const fetchOffers = async () => {
       try {
         const response = await fetch(
-          "https://gamersbd-server.onrender.com/api/categories",
+          "https://gamersbd-server.ngengroup.org/api/categories",
         );
         const result = await response.json();
         if (result.success) {

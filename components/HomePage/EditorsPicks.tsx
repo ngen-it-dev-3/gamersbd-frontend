@@ -86,7 +86,7 @@ const EditorsPicks = () => {
     const fetchProducts = async () => {
       try {
         setLoading(true);
-        const response = await fetch("https://gamersbd-server.onrender.com/api/products");
+        const response = await fetch("https://gamersbd-server.ngengroup.org/api/products");
         if (!response.ok) {
           throw new Error(`Failed to fetch: ${response.status}`);
         }

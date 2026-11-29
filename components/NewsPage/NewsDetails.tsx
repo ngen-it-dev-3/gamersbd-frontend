@@ -112,7 +112,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
       try {
         setLoading(true);
         const response = await fetch(
-          `https://gamersbd-server.onrender.com/api/blogs/${newsId}`,
+          `https://gamersbd-server.ngengroup.org/api/blogs/${newsId}`,
         );
         const data = await response.json();
 
@@ -127,7 +127,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
         if (data.data._id) {
           try {
             const commentsResponse = await fetch(
-              `https://gamersbd-server.onrender.com/api/blogs/${data.data._id}/comments`,
+              `https://gamersbd-server.ngengroup.org/api/blogs/${data.data._id}/comments`,
             );
             const commentsData = await commentsResponse.json();
             setComments(commentsData.data || []);
@@ -140,7 +140,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
         if (data.data.category) {
           try {
             const relatedResponse = await fetch(
-              `https://gamersbd-server.onrender.com/api/blogs?category=${data.data.category}&limit=10`,
+              `https://gamersbd-server.ngengroup.org/api/blogs?category=${data.data.category}&limit=10`,
             );
             const relatedData = await relatedResponse.json();
 
@@ -181,7 +181,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
 
     try {
       const response = await fetch(
-        `https://gamersbd-server.onrender.com/api/blogs/${news._id}/like`,
+        `https://gamersbd-server.ngengroup.org/api/blogs/${news._id}/like`,
         { method: "POST" },
       );
       const data = await response.json();
@@ -203,7 +203,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
     setSubmittingComment(true);
     try {
       const response = await fetch(
-        `https://gamersbd-server.onrender.com/api/blogs/${news!._id}/comments`,
+        `https://gamersbd-server.ngengroup.org/api/blogs/${news!._id}/comments`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
