@@ -116,7 +116,6 @@ export default function UserProfile() {
       const validTypes = [
         "image/jpeg",
         "image/png",
-        "image/jpg",
         "image/gif",
         "image/webp",
       ];
@@ -506,7 +505,7 @@ export default function UserProfile() {
                   <Camera size={16} className="text-white" />
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
                     onChange={handleAvatarChange}
                     className="hidden"
                   />

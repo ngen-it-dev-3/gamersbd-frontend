@@ -395,7 +395,7 @@ export default function UserMetaCard({ profile, onUpdate }: UserMetaCardProps) {
                         <input
                           ref={fileInputRef}
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/gif,image/webp"
                           onChange={handleFileSelect}
                           className="hidden"
                           id="avatar-upload"

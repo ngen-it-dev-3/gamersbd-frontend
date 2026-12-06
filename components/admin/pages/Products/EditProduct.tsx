@@ -1365,7 +1365,7 @@ export default function EditProduct() {
                           <input
                             type="file"
                             id="mainImageUpload"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
                             className="hidden"
                             onChange={async (e) => {
                               const file = e.target.files?.[0];
@@ -1441,7 +1441,7 @@ export default function EditProduct() {
                           <input
                             type="file"
                             id="additionalImagesUpload"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
                             multiple
                             className="hidden"
                             disabled={formData.images.length >= 5}

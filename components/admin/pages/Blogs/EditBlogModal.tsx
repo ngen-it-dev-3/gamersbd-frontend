@@ -362,7 +362,7 @@ export default function EditBlogModal({
                   <input
                     ref={imageInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/gif,image/webp"
                     onChange={handleImageUpload}
                     className="hidden"
                   />
@@ -513,7 +513,7 @@ export default function EditBlogModal({
                       <input
                         ref={avatarInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
                         onChange={handleAvatarUpload}
                         className="hidden"
                       />
