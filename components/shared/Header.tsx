@@ -4,7 +4,11 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { categoryService } from "../../services/categoryService";
+import { usePathname } from "next/navigation";
+import {
+  categoryService,
+  type CategoryWithSubs,
+} from "../../services/categoryService";
 import TopBar from "./TopBar";
 import DesktopNav from "./navigation/DesktopNav";
 import ExpandableSearch from "./ExpandableSearch";
@@ -12,20 +16,39 @@ import CategoriesDropdown from "./navigation/CategoriesDropdown";
 import SpecializedDropdown from "./navigation/SpecializedDropdown";
 import OffersDropdown from "./navigation/OffersDropdown";
 import MobileMenu from "./navigation/MobileMenu";
+import { getStorefrontTheme } from "@/config/storefrontThemes";
 
 export default function Header() {
+  const pathname = usePathname();
+  const theme = getStorefrontTheme(pathname);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeCategoryTab, setActiveCategoryTab] = useState<string>("");
-  const [categories, setCategories] = useState<any[]>([]);
+  const [categories, setCategories] = useState<CategoryWithSubs[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [isSticky, setIsSticky] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false); // Add state for dark mode
   const dropdownTimerRef = useRef<NodeJS.Timeout | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const mainHeaderRef = useRef<HTMLDivElement>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
+  const usesRouteTheme = theme.route !== "/";
+  const headerText = usesRouteTheme
+    ? theme.headerText
+    : isDarkMode
+      ? "#111827"
+      : "#f8fafc";
+  const headerSurface = usesRouteTheme
+    ? theme.headerSurface
+    : isDarkMode
+      ? "#ffffff"
+      : "#191919";
+  const headerBorder = usesRouteTheme
+    ? theme.headerBorder
+    : isDarkMode
+      ? "#e5e7eb"
+      : "#343434";
+  const navTheme = { ...theme, headerText };
 
   // Check and watch for theme changes
   useEffect(() => {
@@ -64,7 +87,6 @@ export default function Header() {
     // In Header.tsx - Update the fetchCategories function
     const fetchCategories = async () => {
       setLoading(true);
-      setError(null);
 
       try {
         // Use getCategoryTree instead of getAllCategories + buildCategoryTree
@@ -92,7 +114,6 @@ export default function Header() {
         }
       } catch (err) {
         console.error("Error in fetchCategories:", err);
-        setError("Failed to load categories");
         setCategories([]);
       } finally {
         setLoading(false);
@@ -278,7 +299,11 @@ export default function Header() {
   };
 
   return (
-    <header ref={headerRef} className="relative">
+    <header
+      ref={headerRef}
+      className="relative"
+      style={{ ["--storefront-accent" as string]: theme.accent }}
+    >
       {/* TopBar with ref */}
       <div ref={topBarRef}>
         <TopBar />
@@ -287,7 +312,7 @@ export default function Header() {
       {/* Main Header - Sticky */}
       <div
         ref={mainHeaderRef}
-        className={`bg-[#191919] dark:bg-white shadow-sm transition-all duration-300 border-b border-gray-800 dark:border-gray-200 ${
+        className={`shadow-sm transition-all duration-300 border-b ${
           isSticky
             ? "fixed top-0 left-0 right-0 z-[60] animate-slideDown"
             : "relative"
@@ -295,6 +320,8 @@ export default function Header() {
         style={{
           zIndex: isSticky ? 60 : 50,
           transform: isSticky ? "translateY(0)" : "none",
+          backgroundColor: headerSurface,
+          borderColor: headerBorder,
         }}
       >
         <div className="max-w-7xl mx-auto">
@@ -302,7 +329,8 @@ export default function Header() {
             {/* Left side - Logo and Categories dropdown */}
             <div className="flex shrink-0 items-center gap-2">
               <button
-                className="btn btn-ghost lg:hidden text-white dark:text-gray-900"
+                className="btn btn-ghost lg:hidden"
+                style={{ color: headerText }}
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
                 aria-label="Toggle menu"
               >
@@ -326,7 +354,7 @@ export default function Header() {
               <Link href="/" className="p-0 pt-2 flex items-center">
                 <Image
                   src={
-                    isDarkMode
+                    (usesRouteTheme ? theme.headerLogo === "light" : isDarkMode)
                       ? "/images/logo-white.png"
                       : "/images/logo-black.png"
                   }
@@ -347,9 +375,18 @@ export default function Header() {
                 <button
                   className={`btn btn-ghost flex items-center gap-2 text-white dark:text-gray-900 ${
                     activeDropdown === "categories"
-                      ? "bg-orange-600 dark:bg-gray-800"
+                        ? "bg-[var(--storefront-accent)]/20"
                       : ""
                   }`}
+                  aria-expanded={activeDropdown === "categories"}
+                  aria-current={usesRouteTheme ? "page" : undefined}
+                  style={{
+                    color: headerText,
+                    borderBottom:
+                      usesRouteTheme && !activeDropdown
+                        ? `2px solid ${theme.accent}`
+                        : undefined,
+                  }}
                 >
                   <svg
                     className="w-5 h-5"
@@ -365,6 +402,13 @@ export default function Header() {
                     />
                   </svg>
                   <span className="font-medium font-lato">CATEGORIES</span>
+                  {usesRouteTheme && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: theme.accent }}
+                    />
+                  )}
                   <svg
                     className={`w-4 h-4 transition-transform duration-200 ${
                       activeDropdown === "categories" ? "rotate-180" : ""
@@ -395,6 +439,7 @@ export default function Header() {
                   activeDropdown={activeDropdown}
                   onMouseEnter={handleMouseEnter}
                   onMouseLeave={handleMouseLeave}
+                  theme={navTheme}
                 />
               </div>
 
@@ -406,7 +451,10 @@ export default function Header() {
 
       {/* Spacer to prevent content jump when header becomes sticky - Only visible when sticky */}
       {isSticky && (
-        <div className="h-[73px] w-full bg-[#191919] dark:bg-white" />
+        <div
+          className="h-[73px] w-full"
+          style={{ backgroundColor: headerSurface }}
+        />
       )}
 
       {/* Dropdown Container - Fixed positioning when sticky */}
@@ -422,7 +470,7 @@ export default function Header() {
             top: isSticky ? "73px" : "100%",
           }}
         >
-          {activeDropdown === "categories" && !loading && (
+          {activeDropdown === "categories" && (
             <CategoriesDropdown
               categories={categories}
               activeCategoryTab={activeCategoryTab}
@@ -431,6 +479,7 @@ export default function Header() {
               onMouseLeave={handleMouseLeave}
               onCloseDropdown={closeAllDropdowns}
               isSticky={isSticky}
+              isLoading={loading}
             />
           )}
 
@@ -460,6 +509,7 @@ export default function Header() {
         specialized={specialized}
         offers={offers}
         onClose={() => setIsMobileMenuOpen(false)}
+        theme={navTheme}
       />
 
       {/* Add custom animation styles */}

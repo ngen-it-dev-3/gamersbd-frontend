@@ -1,0 +1,161 @@
+export type StorefrontRoute =
+  | "/gaming"
+  | "/sports"
+  | "/kids-zone"
+  | "/fitness";
+
+export interface StorefrontTheme {
+  route: StorefrontRoute | "/";
+  label: string;
+  accent: string;
+  accentStrong: string;
+  accentSoft: string;
+  headerSurface: string;
+  headerText: string;
+  headerBorder: string;
+  headerLogo: "light" | "dark";
+  topBarSurface: string;
+  topBarText: string;
+  pageSurface: string;
+  pageText: string;
+  mutedText: string;
+  cardSurface: string;
+  panelSurface: string;
+  heroStart: string;
+  heroEnd: string;
+  footerSurface: string;
+  footerText: string;
+  footerMuted: string;
+  footerBorder: string;
+}
+
+const defaultTheme: StorefrontTheme = {
+  route: "/",
+  label: "Store",
+  accent: "#e87831",
+  accentStrong: "#c75b1d",
+  accentSoft: "#fff0e6",
+  headerSurface: "#191919",
+  headerText: "#f8fafc",
+  headerBorder: "#343434",
+  headerLogo: "light",
+  topBarSurface: "#2a2a2a",
+  topBarText: "#f3f4f6",
+  pageSurface: "#111827",
+  pageText: "#f8fafc",
+  mutedText: "#9ca3af",
+  cardSurface: "#1f2937",
+  panelSurface: "#172033",
+  heroStart: "#241a36",
+  heroEnd: "#111827",
+  footerSurface: "#1f1f1f",
+  footerText: "#f8fafc",
+  footerMuted: "#9ca3af",
+  footerBorder: "#373737",
+};
+
+export const storefrontThemes: Record<StorefrontRoute, StorefrontTheme> = {
+  "/gaming": {
+    route: "/gaming",
+    label: "Gaming",
+    accent: "#b69cff",
+    accentStrong: "#8b5cf6",
+    accentSoft: "#2d2450",
+    headerSurface: "#100d19",
+    headerText: "#f8f6ff",
+    headerBorder: "#342a4c",
+    headerLogo: "light",
+    topBarSurface: "#191425",
+    topBarText: "#eee9ff",
+    pageSurface: "#0b0a12",
+    pageText: "#f8f7ff",
+    mutedText: "#aaa5bb",
+    cardSurface: "#171420",
+    panelSurface: "#191526",
+    heroStart: "#3d2671",
+    heroEnd: "#10101c",
+    footerSurface: "#100d19",
+    footerText: "#f8f6ff",
+    footerMuted: "#aaa5bb",
+    footerBorder: "#342a4c",
+  },
+  "/sports": {
+    route: "/sports",
+    label: "Sports",
+    accent: "#17854f",
+    accentStrong: "#116a3e",
+    accentSoft: "#dcefe1",
+    headerSurface: "#103b2b",
+    headerText: "#f4fff7",
+    headerBorder: "#286147",
+    headerLogo: "light",
+    topBarSurface: "#0c3023",
+    topBarText: "#e4f5e9",
+    pageSurface: "#f4f8f3",
+    pageText: "#18291f",
+    mutedText: "#64746a",
+    cardSurface: "#ffffff",
+    panelSurface: "#eaf2eb",
+    heroStart: "#176343",
+    heroEnd: "#0b3024",
+    footerSurface: "#103b2b",
+    footerText: "#f4fff7",
+    footerMuted: "#bed7c5",
+    footerBorder: "#286147",
+  },
+  "/kids-zone": {
+    route: "/kids-zone",
+    label: "Kids Zone",
+    accent: "#e36b3f",
+    accentStrong: "#be4b29",
+    accentSoft: "#ffe8d9",
+    headerSurface: "#fff7eb",
+    headerText: "#32271f",
+    headerBorder: "#f0dfc8",
+    headerLogo: "dark",
+    topBarSurface: "#f5ead9",
+    topBarText: "#493b30",
+    pageSurface: "#fffaf2",
+    pageText: "#33271f",
+    mutedText: "#77695e",
+    cardSurface: "#ffffff",
+    panelSurface: "#fff0df",
+    heroStart: "#ffbd83",
+    heroEnd: "#ffe4c8",
+    footerSurface: "#f7ead8",
+    footerText: "#33271f",
+    footerMuted: "#756456",
+    footerBorder: "#e7d3b8",
+  },
+  "/fitness": {
+    route: "/fitness",
+    label: "Fitness",
+    accent: "#c1ec55",
+    accentStrong: "#8cb72c",
+    accentSoft: "#2c3822",
+    headerSurface: "#121811",
+    headerText: "#f6f9f2",
+    headerBorder: "#34432d",
+    headerLogo: "light",
+    topBarSurface: "#1b2418",
+    topBarText: "#e7f0df",
+    pageSurface: "#10150f",
+    pageText: "#f5f8f2",
+    mutedText: "#a6b09e",
+    cardSurface: "#1a2118",
+    panelSurface: "#20291d",
+    heroStart: "#394d28",
+    heroEnd: "#121811",
+    footerSurface: "#121811",
+    footerText: "#f6f9f2",
+    footerMuted: "#a6b09e",
+    footerBorder: "#34432d",
+  },
+};
+
+export function getStorefrontTheme(pathname: string): StorefrontTheme {
+  const theme = Object.values(storefrontThemes).find(
+    ({ route }) => pathname === route || pathname.startsWith(`${route}/`),
+  );
+  return theme || defaultTheme;
+}

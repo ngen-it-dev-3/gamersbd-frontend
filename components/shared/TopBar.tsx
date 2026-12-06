@@ -8,9 +8,19 @@ import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useCart } from "../../app/contexts/CartContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { CartDrawer } from "../Cart/CartDrawer";
-import { useCurrency } from "../../app/contact/CurrencyContext";
+import { usePathname } from "next/navigation";
+import { getStorefrontTheme } from "@/config/storefrontThemes";
 
 const TopBar = () => {
+  const theme = getStorefrontTheme(usePathname());
+  const routeThemeStyle =
+    theme.route === "/"
+      ? undefined
+      : {
+          backgroundColor: theme.topBarSurface,
+          color: theme.topBarText,
+          ["--storefront-accent" as string]: theme.accent,
+        };
   const { user } = useUserAuth();
   const { totalItems, isLoading } = useCart();
   const {
@@ -18,7 +28,6 @@ const TopBar = () => {
     refreshWishlist,
     isLoading: wishlistLoading,
   } = useWishlist();
-  const { currency, setCurrency, formatPrice } = useCurrency();
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -100,30 +109,37 @@ const TopBar = () => {
 
   return (
     <>
-      <div className="bg-[#2a2a2a] dark:bg-gray-100 text-gray-100 dark:text-gray-900 relative z-10">
+      <div
+        className={`relative z-10 ${
+          theme.route === "/"
+            ? "bg-[#2a2a2a] dark:bg-gray-100 text-gray-100 dark:text-gray-900"
+            : ""
+        }`}
+        style={routeThemeStyle}
+      >
         <div className="max-w-7xl mx-auto py-2 flex flex-wrap items-center justify-between font-sans text-[13px] tracking-wide">
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap font-lato">
             <Link
               href="/shop"
-              className="hover:text-[#e87831] transition-colors uppercase font-medium"
+              className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
               Store
             </Link>
             <Link
               href="/track-order"
-              className="hover:text-[#e87831] transition-colors uppercase font-medium"
+              className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
               Track Order
             </Link>
             <Link
               href="/about"
-              className="hover:text-[#e87831] transition-colors uppercase font-medium"
+              className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
               About GB
             </Link>
             <Link
               href="/contact"
-              className="hover:text-[#e87831] transition-colors uppercase font-medium"
+              className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
               Contact
             </Link>
@@ -135,7 +151,7 @@ const TopBar = () => {
                 <User size={16} className="text-gray-400" />
                 <Link
                   href="/auth"
-                  className="hover:text-[#e87831] whitespace-nowrap"
+                  className="hover:text-[var(--storefront-accent)] whitespace-nowrap"
                 >
                   Sign in
                 </Link>
@@ -159,7 +175,7 @@ const TopBar = () => {
                       </span>
                     )}
                   </div>
-                  <span className="hidden sm:inline text-sm hover:text-[#e87831] transition-colors">
+                  <span className="hidden sm:inline text-sm hover:text-[var(--storefront-accent)] transition-colors">
                     {user.name}
                   </span>
                 </Link>
@@ -180,7 +196,7 @@ const TopBar = () => {
               <Heart
                 size={18}
                 strokeWidth={1.5}
-                className="text-gray-400 group-hover:text-[#e87831] transition-colors"
+                className="text-gray-400 group-hover:text-[var(--storefront-accent)] transition-colors"
               />
               {wishlistCount > 0 && (
                 <span className="bg-red-600 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center absolute -top-1 -right-1">
@@ -205,7 +221,7 @@ const TopBar = () => {
                 <ShoppingCart
                   size={18}
                   strokeWidth={1.5}
-                  className="text-gray-400 group-hover:text-[#e87831] transition-colors"
+                  className="text-gray-400 group-hover:text-[var(--storefront-accent)] transition-colors"
                 />
                 <span className="bg-red-600 text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center absolute -top-1 -right-1">
                   {isLoading ? "..." : cartCount > 99 ? "99+" : cartCount}

@@ -3,22 +3,47 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { usePathname } from "next/navigation";
+import type { StorefrontTheme } from "@/config/storefrontThemes";
 
 interface Category {
   _id: string;
   name: string;
   description: string;
-  icon: string;
+  icon?: string;
   subcategories: Category[];
+}
+
+interface SpecializedMenuLink {
+  name: string;
+  href: string;
+  icon: string;
+  description: string;
+}
+
+interface OfferMenuLink {
+  name: string;
+  href: string;
+  badge: string;
+  description: string;
+  discount: string;
 }
 
 interface MobileMenuProps {
   isOpen: boolean;
   categories: Category[];
-  specialized: any[];
-  offers: any[];
+  specialized: SpecializedMenuLink[];
+  offers: OfferMenuLink[];
   onClose?: () => void; // Add optional onClose prop
+  theme: StorefrontTheme;
 }
+
+const interestLinks = [
+  { name: "Gaming", href: "/gaming", icon: "🎮" },
+  { name: "Sports", href: "/sports", icon: "🏆" },
+  { name: "Kids Zone", href: "/kids-zone", icon: "🧸" },
+  { name: "Fitness", href: "/fitness", icon: "💪" },
+];
 
 const MobileMenu = ({
   isOpen,
@@ -26,7 +51,9 @@ const MobileMenu = ({
   specialized,
   offers,
   onClose,
+  theme,
 }: MobileMenuProps) => {
+  const pathname = usePathname();
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [expandedSubCategory, setExpandedSubCategory] = useState<string | null>(
     null,
@@ -59,12 +86,47 @@ const MobileMenu = ({
       />
       
       <div
-        className="lg:hidden bg-base-100 shadow-sm border-t border-base-200 max-h-[80vh] overflow-y-auto fixed bottom-0 left-0 right-0 rounded-t-2xl"
-        style={{ zIndex: 98 }}
+        className={`lg:hidden shadow-sm border-t max-h-[80vh] overflow-y-auto fixed bottom-0 left-0 right-0 rounded-t-2xl ${
+          theme.route === "/"
+            ? "bg-base-100 border-base-200"
+            : ""
+        }`}
+        style={{
+          zIndex: 98,
+          ...(theme.route === "/"
+            ? {}
+            : {
+                backgroundColor: theme.headerSurface,
+                borderColor: theme.headerBorder,
+                color: theme.headerText,
+              }),
+        }}
+        data-storefront-theme={theme.route}
       >
-        <div className="max-w-7xl mx-auto">
+        <div
+          className="max-w-7xl mx-auto"
+          style={
+            theme.route === "/"
+              ? undefined
+              : { backgroundColor: theme.headerSurface, color: theme.headerText }
+          }
+        >
           {/* Header with close button */}
-          <div className="sticky top-0 bg-base-100 border-b border-base-200 p-4 flex justify-between items-center">
+          <div
+            className={`sticky top-0 border-b p-4 flex justify-between items-center ${
+              theme.route === "/"
+                ? "bg-base-100 border-base-200"
+                : ""
+            }`}
+            style={
+              theme.route === "/"
+                ? undefined
+                : {
+                    backgroundColor: theme.headerSurface,
+                    borderColor: theme.headerBorder,
+                  }
+            }
+          >
             <h2 className="text-xl font-bold">Menu</h2>
             <button
               onClick={handleLinkClick}
@@ -106,7 +168,7 @@ const MobileMenu = ({
                         className="w-full flex items-center justify-between p-3 hover:bg-base-200 rounded-lg transition-colors"
                       >
                         <div className="flex items-center gap-3">
-                          <span className="text-xl">{category.icon}</span>
+                          <span className="text-xl">{category.icon || "📦"}</span>
                           <div className="text-left">
                             <span className="font-medium block">
                               {category.name}
@@ -225,6 +287,38 @@ const MobileMenu = ({
               </div>
             </div>
 
+            {/* Shop by interest */}
+            <div>
+              <h3 className="font-bold text-lg mb-2 px-2 flex items-center gap-2">
+                <span>✨</span> SHOP BY INTEREST
+              </h3>
+              <div className="grid grid-cols-2 gap-2">
+                {interestLinks.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={handleLinkClick}
+                    aria-current={pathname === item.href ? "page" : undefined}
+                    className="flex items-center gap-3 rounded-xl border border-base-200 p-3 transition-colors hover:bg-base-200"
+                    style={
+                      pathname === item.href
+                        ? {
+                            borderColor: theme.accent,
+                            backgroundColor: `${theme.accent}18`,
+                            color: theme.accent,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span className="text-xl" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    <span className="font-semibold">{item.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
             {/* Mobile Specialized */}
             <div>
               <h3 className="font-bold text-lg mb-2 px-2 flex items-center gap-2">
@@ -232,9 +326,9 @@ const MobileMenu = ({
               </h3>
               <div className="grid grid-cols-2 gap-2">
                 {specialized.length > 0 ? (
-                  specialized.map((item, index) => (
+                  specialized.map((item) => (
                     <Link
-                      key={index}
+                      key={item.href}
                       href={item.href}
                       onClick={handleLinkClick}
                       className="flex items-center gap-2 p-3 rounded-lg hover:bg-base-200 transition-colors border border-base-200"
@@ -258,9 +352,9 @@ const MobileMenu = ({
               </h3>
               <div className="grid grid-cols-2 gap-2">
                 {offers.length > 0 ? (
-                  offers.map((item, index) => (
+                  offers.map((item) => (
                     <Link
-                      key={index}
+                      key={item.href}
                       href={item.href}
                       onClick={handleLinkClick}
                       className="flex items-center justify-between p-3 rounded-lg hover:bg-base-200 transition-colors border border-base-200"
