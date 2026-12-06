@@ -1,7 +1,7 @@
 // services/blog.service.ts
 // This is for FRONTEND user view only
 
-const API_URL = "https://gamersbd-server.onrender.com/api/blogs";
+const API_URL = `${API_ROOT_URL}/blogs`;
 
 export interface Blog {
   _id: string;
@@ -121,3 +121,4 @@ export const blogService = {
     return data;
   },
 };
+import { API_ROOT_URL } from "./apiBase";

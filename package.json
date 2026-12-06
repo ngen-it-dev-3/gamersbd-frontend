@@ -1,34 +1,78 @@
 {
-  "name": "nextjs16-daisyui-boilerplate",
+  "name": "gamersbd-web",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint app components hooks services types",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test --test-reporter=spec tests/admin-button.spec.tsx tests/category-service.spec.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.64",
+    "@fullcalendar/core": "^6.1.22",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/interaction": "^6.1.22",
+    "@fullcalendar/list": "^6.1.22",
+    "@fullcalendar/react": "^6.1.22",
+    "@fullcalendar/timegrid": "^6.1.22",
     "@google/generative-ai": "^0.24.1",
-    "@headlessui/react": "^2.2.9",
+    "@headlessui/react": "^2.2.10",
+    "@heroicons/react": "^2.2.0",
+    "@react-jvectormap/core": "^1.0.4",
+    "@react-jvectormap/world": "^1.1.2",
     "ai": "^6.0.168",
+    "apexcharts": "^8.10.0",
     "axios": "^1.14.0",
-    "daisyui": "^4.12.0",
+    "clsx": "^2.1.1",
+    "flatpickr": "^4.6.13",
     "lodash": "^4.18.1",
-    "lucide-react": "^0.473.0",
-    "next": "latest",
-    "next-themes": "^0.3.0",
-    "react": "latest",
-    "react-dom": "latest",
-    "react-hot-toast": "^2.6.0"
+    "lucide-react": "^1.87.0",
+    "next": "16.5.0",
+    "next-themes": "^0.4.6",
+    "react": "19.3.1",
+    "react-apexcharts": "^2.2.1",
+    "react-dnd": "^16.0.1",
+    "react-dnd-html5-backend": "^16.0.1",
+    "react-dom": "19.3.1",
+    "react-dropzone": "^20.2.1",
+    "react-helmet-async": "^3.2.0",
+    "react-hot-toast": "^2.6.1",
+    "react-icons": "^5.7.0",
+    "swiper": "^11.2.3",
+    "tailwind-merge": "^3.0.1",
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "react-helmet-async": {
+      "react": "^16.8.0 || ^17 || ^18 || ^19"
+    },
+    "@react-jvectormap/core": {
+      "react": "^16.8.0 || ^17 || ^18 || ^19",
+      "react-dom": "^16.8.0 || ^17 || ^18 || ^19"
+    },
+    "@react-jvectormap/world": {
+      "react": "^16.8.0 || ^17 || ^18 || ^19",
+      "react-dom": "^16.8.0 || ^17 || ^18 || ^19"
+    }
   },
   "devDependencies": {
+    "@eslint/js": "^9.19.0",
+    "@svgr/webpack": "^8.1.0",
+    "@tailwindcss/postcss": "4.3.5",
     "@types/lodash": "^4.17.24",
-    "@types/node": "25.3.0",
-    "@types/react": "19.2.14",
-    "autoprefixer": "^10.4.0",
-    "postcss": "^8.4.0",
-    "tailwindcss": "^3.4.0",
-    "typescript": "^5.4.0"
+    "@types/node": "26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.19.0",
+    "eslint-plugin-react-hooks": "^5.0.0",
+    "eslint-plugin-react-refresh": "^0.4.18",
+    "globals": "^15.14.0",
+    "postcss": "^8.5.2",
+    "tailwindcss": "4.3.5",
+    "typescript": "~6.0.3",
+    "tsx": "latest",
+    "typescript-eslint": "^8.22.0"
   }
 }

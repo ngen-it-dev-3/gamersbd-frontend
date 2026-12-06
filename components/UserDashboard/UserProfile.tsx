@@ -1,6 +1,6 @@
 // app/(dashboard)/profile/page.tsx
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   User,
   Mail,
@@ -12,10 +12,6 @@ import {
   Phone,
   MapPin,
   Globe,
-  Facebook,
-  Twitter,
-  Instagram,
-  Linkedin,
   Camera,
   Key,
   Trash2,
@@ -23,10 +19,17 @@ import {
   CheckCircle,
   Loader2,
 } from "lucide-react";
+import {
+  FaFacebookF as Facebook,
+  FaTwitter as Twitter,
+  FaInstagram as Instagram,
+  FaLinkedinIn as Linkedin,
+} from "react-icons/fa";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
+import { uploadImage } from "@/services/imageUpload.service";
 
 export default function UserProfile() {
-  const { user, updateUser, token, refreshUser, changePassword, deleteAccount } = useUserAuth();
+  const { user, updateProfile, changePassword, deleteAccount } = useUserAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
@@ -71,18 +74,40 @@ export default function UserProfile() {
     },
   });
 
-  const [avatarBase64, setAvatarBase64] = useState(user?.avatar || "");
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState(user?.avatar || "");
 
-  // Convert file to base64
-  const convertToBase64 = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.readAsDataURL(file);
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = (error) => reject(error);
+  useEffect(() => {
+    if (!user || isEditing) return;
+
+    setFormData({
+      firstName: user.firstName || "",
+      lastName: user.lastName || "",
+      email: user.email || "",
+      phone: user.phone || "",
+      bio: user.bio || "",
+      gender: user.gender || "prefer_not_to_say",
+      address: {
+        street: user.address?.street || "",
+        city: user.address?.city || "",
+        state: user.address?.state || "",
+        postalCode: user.address?.postalCode || "",
+        country: user.address?.country || "Bangladesh",
+      },
+      social: {
+        facebook: user.social?.facebook || "",
+        twitter: user.social?.twitter || "",
+        instagram: user.social?.instagram || "",
+        linkedin: user.social?.linkedin || "",
+        discord: user.social?.discord || "",
+      },
+      preferences: {
+        newsletter: user.preferences?.newsletter || false,
+        emailNotifications: user.preferences?.emailNotifications ?? true,
+        theme: user.preferences?.theme || "dark",
+      },
     });
-  };
+    setAvatarUrl(user.avatar || "");
+  }, [user, isEditing]);
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -108,13 +133,10 @@ export default function UserProfile() {
         return;
       }
 
-      setAvatarFile(file);
       try {
-        const base64 = await convertToBase64(file);
-        setAvatarBase64(base64);
+        setAvatarUrl(await uploadImage(file));
       } catch (err) {
-        console.error("Error converting image:", err);
-        setError("Failed to process image");
+        setError(err instanceof Error ? err.message : "Failed to upload image");
         setTimeout(() => setError(""), 3000);
       }
     }
@@ -169,8 +191,8 @@ export default function UserProfile() {
       setError("Current password is required");
       return false;
     }
-    if (passwordData.newPassword.length < 6) {
-      setError("New password must be at least 6 characters");
+    if (passwordData.newPassword.length < 8) {
+      setError("New password must be at least 8 characters");
       return false;
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
@@ -230,41 +252,11 @@ export default function UserProfile() {
         preferences: formData.preferences,
       };
 
-      // Add avatar base64 if changed
-      if (avatarBase64 && avatarBase64 !== user?.avatar) {
-        updateData.avatar = avatarBase64;
+      if (avatarUrl && avatarUrl !== user?.avatar) {
+        updateData.avatar = avatarUrl;
       }
 
-      const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
-
-      const response = await fetch(`${API_URL}/api/auth/profile`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(updateData),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.success) {
-        throw new Error(data.message || "Failed to update profile");
-      }
-
-      // Update local user data
-      const updatedUserData = {
-        ...user,
-        ...updateData,
-        name: `${updateData.firstName} ${updateData.lastName}`.trim(),
-        avatar: avatarBase64 || user?.avatar,
-      };
-
-      if (updateUser) {
-        updateUser(updatedUserData);
-      }
-
-      await refreshUser(); // Refresh from server to ensure consistency
+      await updateProfile(updateData);
 
       setSuccess("Profile updated successfully!");
       setIsEditing(false);
@@ -349,8 +341,7 @@ export default function UserProfile() {
                   setIsEditing(false);
                   setIsChangingPassword(false);
                   setShowPasswordFields(false);
-                  setAvatarBase64(user?.avatar || "");
-                  setAvatarFile(null);
+                  setAvatarUrl(user?.avatar || "");
                   setPasswordData({
                     currentPassword: "",
                     newPassword: "",
@@ -498,9 +489,9 @@ export default function UserProfile() {
             {/* Avatar with edit option */}
             <div className="relative">
               <div className="w-24 h-24 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center overflow-hidden">
-                {avatarBase64 ? (
+                {avatarUrl ? (
                   <img
-                    src={avatarBase64}
+                    src={avatarUrl}
                     alt="Avatar"
                     className="w-full h-full object-cover"
                   />

@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# temporary upgrade artifacts
+/.tsupgrader/
+/.github/modernize/code-migration/

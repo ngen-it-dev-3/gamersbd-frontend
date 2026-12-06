@@ -1,5 +1,7 @@
 // services/categoryService.ts
-const API_BASE_URL = "https://gamersbd-server.onrender.com/api";
+import { API_ROOT_URL } from "./apiBase";
+
+const API_BASE_URL = API_ROOT_URL;
 
 export interface Category {
   _id: string;
@@ -23,15 +25,40 @@ const CACHE_KEY = "gamersbd_categories";
 const CACHE_TREE_KEY = "gamersbd_categories_tree";
 const CACHE_TIMESTAMP_KEY = "gamersbd_categories_timestamp";
 const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes cache
+const MAX_CACHE_SIZE_CHARS = 500_000;
+
+function isQuotaExceededError(error: unknown): boolean {
+  return (
+    typeof DOMException !== "undefined" &&
+    error instanceof DOMException &&
+    (error.name === "QuotaExceededError" || error.code === 22)
+  );
+}
 
 // Helper to save to cache
 function saveToCache(categories: Category[], isTree: boolean = false): void {
+  const key = isTree ? CACHE_TREE_KEY : CACHE_KEY;
+  const serialized = JSON.stringify(categories);
+  if (serialized.length > MAX_CACHE_SIZE_CHARS) return;
+
   try {
-    const key = isTree ? CACHE_TREE_KEY : CACHE_KEY;
-    localStorage.setItem(key, JSON.stringify(categories));
+    localStorage.setItem(key, serialized);
     localStorage.setItem(CACHE_TIMESTAMP_KEY, Date.now().toString());
   } catch (error) {
-    console.warn("Failed to save categories to cache:", error);
+    if (!isQuotaExceededError(error)) {
+      console.warn("Failed to save categories to cache:", error);
+      return;
+    }
+
+    try {
+      localStorage.removeItem(isTree ? CACHE_KEY : CACHE_TREE_KEY);
+      localStorage.setItem(key, serialized);
+      localStorage.setItem(CACHE_TIMESTAMP_KEY, Date.now().toString());
+    } catch (retryError) {
+      if (!isQuotaExceededError(retryError)) {
+        console.warn("Failed to save categories to cache:", retryError);
+      }
+    }
   }
 }
 
@@ -44,12 +71,15 @@ function loadFromCache(
     const cached = localStorage.getItem(key);
     const timestamp = localStorage.getItem(CACHE_TIMESTAMP_KEY);
 
+    if (cached && cached.length > MAX_CACHE_SIZE_CHARS) {
+      localStorage.removeItem(key);
+      localStorage.removeItem(CACHE_TIMESTAMP_KEY);
+      return null;
+    }
+
     if (cached && timestamp) {
       const age = Date.now() - parseInt(timestamp);
       if (age < CACHE_DURATION) {
-        console.log(
-          `Using cached ${isTree ? "tree" : "flat"} categories (age: ${Math.round(age / 1000)}s)`,
-        );
         return JSON.parse(cached);
       }
     }
@@ -105,8 +135,6 @@ export const categoryService = {
     // Fetch from API
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        console.log(`Fetching category tree (attempt ${attempt}/2)...`);
-
         const response = await fetchWithTimeout(
           `${API_BASE_URL}/categories/tree`, // Use tree endpoint
           10000,
@@ -128,10 +156,7 @@ export const categoryService = {
         }
 
         if (treeData.length > 0) {
-          console.log(
-            `Successfully fetched ${treeData.length} root categories with subcategories`,
-          );
-          saveToCache(treeData as any, true);
+          saveToCache(treeData, true);
           return treeData;
         }
       } catch (error) {
@@ -154,7 +179,6 @@ export const categoryService = {
   // Background update for tree
   async fetchAndUpdateTreeInBackground(): Promise<void> {
     try {
-      console.log("Background fetching category tree...");
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/categories/tree`,
         10000,
@@ -169,11 +193,10 @@ export const categoryService = {
         }
 
         if (treeData.length > 0) {
-          saveToCache(treeData as any, true);
-          console.log("Background tree update successful");
+          saveToCache(treeData, true);
         }
       }
-    } catch (error) {
+    } catch {
       console.warn("Background tree update failed");
     }
   },
@@ -191,8 +214,6 @@ export const categoryService = {
 
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        console.log(`Fetching categories (attempt ${attempt}/2)...`);
-
         const response = await fetchWithTimeout(
           `${API_BASE_URL}/categories`,
           10000,
@@ -214,9 +235,6 @@ export const categoryService = {
         }
 
         if (categoriesData.length > 0) {
-          console.log(
-            `Successfully fetched ${categoriesData.length} categories`,
-          );
           saveToCache(categoriesData, false);
           return categoriesData;
         }
@@ -239,7 +257,6 @@ export const categoryService = {
   // Background update without blocking UI
   async fetchAndUpdateCacheInBackground(): Promise<void> {
     try {
-      console.log("Background fetching categories...");
       const response = await fetchWithTimeout(
         `${API_BASE_URL}/categories`,
         10000,
@@ -255,10 +272,9 @@ export const categoryService = {
 
         if (categoriesData.length > 0) {
           saveToCache(categoriesData, false);
-          console.log("Background update successful");
         }
       }
-    } catch (error) {
+    } catch {
       console.warn("Background update failed");
     }
   },

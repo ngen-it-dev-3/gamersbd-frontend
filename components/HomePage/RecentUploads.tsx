@@ -14,6 +14,7 @@ import { toast } from "react-hot-toast";
 import { useCart } from "../../app/contexts/CartContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
+import { API_ROOT_URL } from "@/services/apiBase";
 
 // Product type based on your API response
 interface Product {
@@ -67,9 +68,6 @@ const RecentUploads = () => {
   const [imageErrors, setImageErrors] = useState<{ [key: string]: boolean }>(
     {},
   );
-  const [loadingTimeout, setLoadingTimeout] = useState<{
-    [key: string]: boolean;
-  }>({});
   const [addingToCart, setAddingToCart] = useState<string | null>(null);
 
   // Get cart and wishlist contexts
@@ -77,9 +75,6 @@ const RecentUploads = () => {
   const { wishlist, addToWishlist, removeFromWishlist, checkInWishlist } =
     useWishlist();
   const { user } = useUserAuth();
-
-  const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
 
   // Helper function to get currency symbol
   const getCurrencySymbol = (currency: string | undefined) => {
@@ -117,23 +112,15 @@ const RecentUploads = () => {
     }
   };
 
-  // Fetch products from API
   useEffect(() => {
+    const controller = new AbortController();
     const fetchProducts = async () => {
       try {
         setLoading(true);
         setError(null);
 
-        console.log(
-          "Fetching recent products from:",
-          `${API_URL}/api/products`,
-        );
-
-        const response = await fetch(`${API_URL}/api/products`, {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
+        const response = await fetch(`${API_ROOT_URL}/products/latest?limit=10`, {
+          signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -153,28 +140,34 @@ const RecentUploads = () => {
               new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
             );
           })
-          .slice(0, 10);
+          .slice(0, 10)
+          .map((product: Product) => ({
+            ...product,
+            id: product.id || product._id,
+          }));
 
         setProducts(recentProducts);
         setLoading(false);
-      } catch (err: any) {
-        console.error("Error fetching products:", err);
+      } catch (err: unknown) {
+        if (controller.signal.aborted) return;
         setError(
-          err.message ||
-          "Failed to load products. Please check your connection.",
+          err instanceof Error
+            ? err.message
+            : "Failed to load products. Please check your connection.",
         );
         setLoading(false);
       }
     };
 
     fetchProducts();
-  }, [API_URL]);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
-      if (window.innerWidth >= 1024) setItemsToShow(4);
-      else if (window.innerWidth >= 768) setItemsToShow(2);
-      else setItemsToShow(1);
+      const count =
+        window.innerWidth >= 1024 ? 4 : window.innerWidth >= 768 ? 2 : 1;
+      setItemsToShow((current) => (current === count ? current : count));
     };
 
     handleResize();
@@ -189,37 +182,6 @@ const RecentUploads = () => {
       setCurrentIndex(maxIndex);
     }
   }, [currentIndex, maxIndex]);
-
-  // Set timeout for each image to prevent infinite loading
-  useEffect(() => {
-    const timers: NodeJS.Timeout[] = [];
-
-    products.forEach((product) => {
-      const timer = setTimeout(() => {
-        if (!imagesLoaded[product.id] && !imageErrors[product.id]) {
-          setLoadingTimeout((prev) => ({ ...prev, [product.id]: true }));
-          setImagesLoaded((prev) => ({ ...prev, [product.id]: true }));
-        }
-      }, 5000);
-
-      timers.push(timer);
-    });
-
-    return () => timers.forEach((timer) => clearTimeout(timer));
-  }, [products, imagesLoaded, imageErrors]);
-
-  // Preload images
-  useEffect(() => {
-    products.forEach((product) => {
-      const imageUrl = product.mainImage || product.images?.[0];
-      if (imageUrl && imageUrl !== "/placeholder.jpg") {
-        const img = new Image();
-        img.src = imageUrl;
-        img.onload = () => handleImageLoad(product.id);
-        img.onerror = () => handleImageError(product.id);
-      }
-    });
-  }, [products]);
 
   const nextSlide = () => {
     setCurrentIndex((prev) => Math.min(prev + 1, maxIndex));
@@ -471,7 +433,6 @@ const RecentUploads = () => {
                 const productImage = getProductImage(product);
                 const isImageLoaded = imagesLoaded[product.id];
                 const hasImageError = imageErrors[product.id];
-                const hasTimeout = loadingTimeout[product.id];
                 const stock = product.stock ?? 0;
                 const finalPrice = product.finalPrice || product.price;
                 const originalPrice = product.price;
@@ -495,7 +456,7 @@ const RecentUploads = () => {
                         {/* Product Image */}
                         <div className="relative w-full aspect-square overflow-hidden rounded-2xl bg-gray-800 dark:bg-gray-200">
                           {/* Loading Spinner */}
-                          {!isImageLoaded && !hasImageError && !hasTimeout && (
+                          {!isImageLoaded && !hasImageError && (
                             <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
                               <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
                             </div>
@@ -513,16 +474,6 @@ const RecentUploads = () => {
                           )}
 
                           {/* Timeout Fallback */}
-                          {hasTimeout && !isImageLoaded && !hasImageError && (
-                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
-                              <div className="text-center">
-                                <div className="text-gray-400 text-xs">
-                                  Taking too long
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
                           <img
                             src={productImage}
                             alt={product.name}
@@ -536,16 +487,14 @@ const RecentUploads = () => {
                           />
 
                           {/* Discount Badge */}
-                          {discount > 0 &&
-                            (isImageLoaded || hasTimeout) &&
-                            !hasImageError && (
+                          {discount > 0 && isImageLoaded && !hasImageError && (
                               <div className="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full z-20">
                                 -{discount}%
                               </div>
                             )}
 
                           {/* Upload Time Badge */}
-                          {(isImageLoaded || hasTimeout) && !hasImageError && (
+                          {isImageLoaded && !hasImageError && (
                             <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 z-20">
                               <ClockIcon className="w-3 h-3" />
                               <span>{relativeTime}</span>
@@ -553,16 +502,12 @@ const RecentUploads = () => {
                           )}
 
                           {/* New Arrival Overlay for very recent items */}
-                          {isNew &&
-                            (isImageLoaded || hasTimeout) &&
-                            !hasImageError && (
+                          {isNew && isImageLoaded && !hasImageError && (
                               <div className="absolute inset-0 border-2 border-[#d88616] rounded-2xl pointer-events-none z-20" />
                             )}
 
                           {/* Stock Badge */}
-                          {stock > 0 &&
-                            stock < 10 &&
-                            (isImageLoaded || hasTimeout) && (
+                          {stock > 0 && stock < 10 && isImageLoaded && (
                               <div className="absolute bottom-3 right-3 bg-red-500/90 text-white text-xs px-2 py-1 rounded-full z-20">
                                 Only {stock} left
                               </div>

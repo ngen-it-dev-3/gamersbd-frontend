@@ -1,10 +1,290 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap") layer(base);
+@import "tailwindcss";
+@import "../components/admin/index.css";
+@import "swiper/swiper-bundle.css";
+@import "flatpickr/dist/flatpickr.css";
 
-/* body {
-  background-color: #1a1a1a;
-} */
+/* Keep legacy storefront components themeable without changing admin or wishlist palettes. */
+@custom-variant dark (&:is([data-theme="dark"] #admin-root *, [data-theme="dark"] #wishlist-root *, [data-theme="light"] #storefront-root *:not(#wishlist-root *)));
+
+/* Legacy storefront pages use dark utility colors as their default surfaces. */
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="bg-[#0A0A0B]"],
+    [class~="bg-[#111113]"],
+    [class~="bg-[#121212]"],
+    [class~="bg-[#161618]"],
+    [class~="bg-[#191919]"],
+    [class~="bg-[#1a1a1a]"],
+    [class~="bg-[#1a1a1a]/95"],
+    [class~="bg-[#1C1C1E]"],
+    [class~="bg-[#1c1c21]"],
+    [class~="bg-[#1f1f1f]"],
+    [class~="bg-[#242429]"],
+    [class~="bg-[#252525]"],
+    [class~="bg-[#222226]"],
+    [class~="bg-[#222227]"],
+    [class~="bg-[#2A2A2A]"],
+    [class~="bg-[#2a2a2a]"],
+    [class~="bg-[#2a2a31]"],
+    [class~="bg-[#2c2c33]"],
+    [class~="bg-[#333]"],
+    [class~="bg-[#333333]"],
+    [class~="bg-[#3a3a3a]"],
+    [class~="bg-gray-900"],
+    [class~="bg-gray-900/70"],
+    [class~="bg-gray-900/50"],
+    [class~="bg-gray-900/80"],
+    [class~="bg-gray-900/95"],
+    [class~="bg-gray-800"],
+    [class~="bg-gray-800/70"],
+    [class~="bg-gray-800/60"],
+    [class~="bg-gray-800/50"],
+    [class~="bg-gray-700"],
+    [class~="bg-gray-700/70"],
+    [class~="bg-gray-700/60"],
+    [class~="bg-gray-700/50"],
+    [class~="dark:bg-gray-900"],
+    [class~="dark:bg-gray-800"],
+    [class~="bg-white/5"],
+    [class~="bg-white/10"]
+  ) {
+  background-color: #f9fafb !important;
+  border-color: #e5e7eb;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  [class~="bg-white/5"] {
+  background-color: #fff !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  [class~="bg-white/10"] {
+  background-color: #f3f4f6 !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="bg-gray-700"],
+    [class~="bg-gray-700/70"],
+    [class~="bg-gray-700/60"],
+    [class~="bg-gray-700/50"]
+  ) {
+  background-color: #e5e7eb !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="bg-[#0A0A0B]"],
+    [class~="bg-[#111113]"],
+    [class~="bg-[#121212]"],
+    [class~="bg-[#161618]"],
+    [class~="bg-[#191919]"],
+    [class~="bg-[#1a1a1a]"],
+    [class~="bg-[#1a1a1a]/95"],
+    [class~="bg-[#1C1C1E]"],
+    [class~="bg-[#1c1c21]"],
+    [class~="bg-[#1f1f1f]"],
+    [class~="bg-[#242429]"],
+    [class~="bg-[#252525]"],
+    [class~="bg-[#222226]"],
+    [class~="bg-[#222227]"],
+    [class~="bg-[#2A2A2A]"],
+    [class~="bg-[#2a2a2a]"],
+    [class~="bg-[#2a2a31]"],
+    [class~="bg-[#2c2c33]"],
+    [class~="bg-[#333]"],
+    [class~="bg-[#333333]"],
+    [class~="bg-[#3a3a3a]"],
+    [class~="bg-gray-900"],
+    [class~="bg-gray-900/70"],
+    [class~="bg-gray-900/50"],
+    [class~="bg-gray-900/80"],
+    [class~="bg-gray-900/95"],
+    [class~="bg-gray-800"],
+    [class~="bg-gray-800/70"],
+    [class~="bg-gray-800/60"],
+    [class~="bg-gray-800/50"],
+    [class~="bg-gray-700"],
+    [class~="bg-gray-700/70"],
+    [class~="bg-gray-700/60"],
+    [class~="bg-gray-700/50"],
+    [class~="dark:bg-gray-900"],
+    [class~="dark:bg-gray-800"],
+    [class~="bg-white/5"],
+    [class~="bg-white/10"]
+  ):is([class~="text-white"], [class~="text-gray-200"], [class~="text-gray-300"], [class~="text-gray-400"]),
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="bg-[#0A0A0B]"],
+    [class~="bg-[#111113]"],
+    [class~="bg-[#121212]"],
+    [class~="bg-[#161618]"],
+    [class~="bg-[#191919]"],
+    [class~="bg-[#1a1a1a]"],
+    [class~="bg-[#1a1a1a]/95"],
+    [class~="bg-[#1C1C1E]"],
+    [class~="bg-[#1c1c21]"],
+    [class~="bg-[#1f1f1f]"],
+    [class~="bg-[#242429]"],
+    [class~="bg-[#252525]"],
+    [class~="bg-[#222226]"],
+    [class~="bg-[#222227]"],
+    [class~="bg-[#2A2A2A]"],
+    [class~="bg-[#2a2a2a]"],
+    [class~="bg-[#2a2a31]"],
+    [class~="bg-[#2c2c33]"],
+    [class~="bg-[#333]"],
+    [class~="bg-[#333333]"],
+    [class~="bg-[#3a3a3a]"],
+    [class~="bg-gray-900"],
+    [class~="bg-gray-900/70"],
+    [class~="bg-gray-900/50"],
+    [class~="bg-gray-900/80"],
+    [class~="bg-gray-900/95"],
+    [class~="bg-gray-800"],
+    [class~="bg-gray-800/70"],
+    [class~="bg-gray-800/60"],
+    [class~="bg-gray-800/50"],
+    [class~="bg-gray-700"],
+    [class~="bg-gray-700/70"],
+    [class~="bg-gray-700/60"],
+    [class~="bg-gray-700/50"],
+    [class~="dark:bg-gray-900"],
+    [class~="dark:bg-gray-800"],
+    [class~="bg-white/5"],
+    [class~="bg-white/10"]
+  )
+  :is([class~="text-white"], [class~="text-gray-200"], [class~="text-gray-300"], [class~="text-gray-400"]):not(button):not(button *) {
+  color: #374151 !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="from-[#0a0a0a]"],
+    [class~="from-[#121215]"],
+    [class~="from-[#161618]"],
+    [class~="from-[#1a1a1a]"],
+    [class~="from-[#1f1f1f]"],
+    [class~="from-[#222227]"],
+    [class~="from-[#2A2A2A]"]
+  ) {
+  --tw-gradient-from: #f9fafb !important;
+  --tw-gradient-to: rgb(249 250 251 / 0) !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="via-[#1b1824]"],
+    [class~="via-[#1f1f1f]"]
+  ) {
+  --tw-gradient-via: #f3f4f6 !important;
+  --tw-gradient-to: rgb(243 244 246 / 0) !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="to-[#0f0f0f]"],
+    [class~="to-[#111111]"],
+    [class~="to-[#111113]"],
+    [class~="to-[#111114]"],
+    [class~="to-[#1a1a1a]"],
+    [class~="to-[#1f1f1f]"],
+    [class~="to-[#2a2a2a]"]
+  ) {
+  --tw-gradient-to: #e5e7eb !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="from-[#0a0a0a]"],
+    [class~="from-[#121215]"],
+    [class~="from-[#161618]"],
+    [class~="from-[#1a1a1a]"],
+    [class~="from-[#1f1f1f]"],
+    [class~="from-[#222227]"],
+    [class~="from-[#2A2A2A]"],
+    [class~="via-[#1b1824]"],
+    [class~="via-[#1f1f1f]"],
+    [class~="to-[#0f0f0f]"],
+    [class~="to-[#111111]"],
+    [class~="to-[#111113]"],
+    [class~="to-[#111114]"],
+    [class~="to-[#1a1a1a]"],
+    [class~="to-[#1f1f1f]"],
+    [class~="to-[#2a2a2a]"]
+  )
+  :is([class~="text-white"], [class~="text-gray-200"], [class~="text-gray-300"], [class~="text-gray-400"]):not(button):not(button *) {
+  color: #374151 !important;
+}
+
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    a[class*="bg-purple-"],
+    a[class*="bg-indigo-"],
+    a[class*="bg-orange-"],
+    a[class*="bg-blue-"],
+    a[class*="bg-red-"],
+    a[class*="bg-gradient-to-"]
+  )[class~="text-white"],
+:root[data-theme="light"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    a[class*="bg-purple-"],
+    a[class*="bg-indigo-"],
+    a[class*="bg-orange-"],
+    a[class*="bg-blue-"],
+    a[class*="bg-red-"],
+    a[class*="bg-gradient-to-"]
+  )
+  [class~="text-white"] {
+  color: #fff !important;
+}
+
+:root[data-theme="dark"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="bg-white"],
+    [class~="bg-gray-50"],
+    [class~="bg-gray-100"],
+    [class~="bg-gray-200"],
+    [class~="bg-gray-200/70"],
+    [class~="bg-[#f5f5f5]"]
+  ) {
+  background-color: #18181b !important;
+  border-color: #3f3f46;
+}
+
+:root[data-theme="dark"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="text-gray-900"],
+    [class~="text-gray-800"],
+    [class~="text-gray-700"],
+    [class~="text-black"]
+  ) {
+  color: #f3f4f6 !important;
+}
+
+:root[data-theme="dark"] #storefront-root
+  :not(#wishlist-root *)
+  :is(
+    [class~="text-gray-600"],
+    [class~="text-gray-500"]
+  ) {
+  color: #9ca3af !important;
+}
 
 @layer base {
   :root {
@@ -13,7 +293,23 @@
   }
 }
 body {
-  background-color: black;
+  min-height: 100vh;
+  background-color: #ffffff;
+  color: #111827;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] body {
+  background-color: #09090b;
+  color: #f9fafb;
 }
 /* Add to your global CSS file */
 .scrollbar-thin::-webkit-scrollbar {

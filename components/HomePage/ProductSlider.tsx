@@ -166,7 +166,7 @@ export default function ProductSlider() {
   const { addToCart } = useCart();
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   const fetchSaleProducts = useCallback(
     async (signal?: AbortSignal) => {
@@ -174,7 +174,9 @@ export default function ProductSlider() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(`${apiUrl}/api/products`, { signal });
+        const response = await fetch(`${apiUrl}/api/products/offers?limit=20`, {
+          signal,
+        });
         if (!response.ok) {
           throw new Error(`Failed to fetch products (${response.status})`);
         }

@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
+import { API_ROOT_URL } from "@/services/apiBase";
 import {
   Calendar,
   User,
@@ -8,9 +9,6 @@ import {
   MessageCircle,
   Share2,
   Bookmark,
-  Facebook,
-  Twitter,
-  Linkedin,
   Link2,
   Clock,
   Tag,
@@ -22,8 +20,12 @@ import {
   Award,
   Zap,
 } from "lucide-react";
+import {
+  FaFacebookF as Facebook,
+  FaTwitter as Twitter,
+  FaLinkedinIn as Linkedin,
+} from "react-icons/fa";
 import Link from "next/link";
-import Image from "next/image";
 
 interface Author {
   name: string;
@@ -80,6 +82,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
   const [submittingComment, setSubmittingComment] = useState(false);
   const [copied, setCopied] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   // Format date
   const formatDate = (dateString?: string) => {
@@ -111,8 +114,10 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
 
       try {
         setLoading(true);
+        setImageLoaded(false);
+        setImageFailed(false);
         const response = await fetch(
-          `https://gamersbd-server.onrender.com/api/blogs/${newsId}`,
+          `${API_ROOT_URL}/blogs/${newsId}`,
         );
         const data = await response.json();
 
@@ -127,7 +132,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
         if (data.data._id) {
           try {
             const commentsResponse = await fetch(
-              `https://gamersbd-server.onrender.com/api/blogs/${data.data._id}/comments`,
+              `${API_ROOT_URL}/blogs/${data.data._id}/comments`,
             );
             const commentsData = await commentsResponse.json();
             setComments(commentsData.data || []);
@@ -140,7 +145,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
         if (data.data.category) {
           try {
             const relatedResponse = await fetch(
-              `https://gamersbd-server.onrender.com/api/blogs?category=${data.data.category}&limit=10`,
+              `${API_ROOT_URL}/blogs?category=${data.data.category}&limit=10`,
             );
             const relatedData = await relatedResponse.json();
 
@@ -181,7 +186,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
 
     try {
       const response = await fetch(
-        `https://gamersbd-server.onrender.com/api/blogs/${news._id}/like`,
+        `${API_ROOT_URL}/blogs/${news._id}/like`,
         { method: "POST" },
       );
       const data = await response.json();
@@ -203,7 +208,7 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
     setSubmittingComment(true);
     try {
       const response = await fetch(
-        `https://gamersbd-server.onrender.com/api/blogs/${news!._id}/comments`,
+        `${API_ROOT_URL}/blogs/${news!._id}/comments`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -308,22 +313,33 @@ const NewsDetails = ({ newsId }: { newsId: string }) => {
       <div className="relative h-[70vh] min-h-[500px] overflow-hidden">
         {/* Background Image with Overlay */}
         <div className="absolute inset-0">
-          {!imageLoaded && (
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-900/50 to-black flex items-center justify-center z-10">
-              <Loader2 className="w-12 h-12 text-purple-500 animate-spin" />
+          {news.image && !imageFailed ? (
+            <>
+              {!imageLoaded && (
+                <div className="absolute inset-0 bg-gradient-to-br from-purple-900/50 to-black flex items-center justify-center z-10">
+                  <Loader2 className="w-12 h-12 text-purple-500 animate-spin" />
+                </div>
+              )}
+              <img
+                src={news.image}
+                alt={news.title}
+                className={`w-full h-full object-cover transition-all duration-700 ${
+                  imageLoaded ? "scale-105" : "scale-100"
+                }`}
+                onLoad={() => setImageLoaded(true)}
+                onError={() => {
+                  setImageFailed(true);
+                  setImageLoaded(true);
+                }}
+              />
+            </>
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-purple-950 via-gray-900 to-black flex items-center justify-center">
+              <p className="px-6 text-center text-lg font-semibold uppercase tracking-widest text-purple-200">
+                No image available
+              </p>
             </div>
           )}
-          <img
-            src={
-              news.image ||
-              "https://images.unsplash.com/photo-1550745165-9bc0b252726f"
-            }
-            alt={news.title}
-            className={`w-full h-full object-cover transition-all duration-700 ${
-              imageLoaded ? "scale-105" : "scale-100"
-            }`}
-            onLoad={() => setImageLoaded(true)}
-          />
           <div className="absolute inset-0 bg-gradient-to-t from-gray-900 via-gray-900/60 to-transparent"></div>
           <div className="absolute inset-0 bg-gradient-to-r from-purple-900/30 to-transparent"></div>
         </div>

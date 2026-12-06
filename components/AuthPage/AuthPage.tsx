@@ -291,7 +291,7 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
       return false;
     }
     if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters");
+      setError("Password must be at least 8 characters");
       return false;
     }
     return true;
@@ -387,12 +387,11 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
 };
 
 // --- Forgot Password Form ---
-const ForgotPasswordForm = ({ onBack, onSuccess }: any) => {
+const ForgotPasswordForm = ({ onBack }: { onBack: () => void }) => {
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const [resetToken, setResetToken] = useState("");
   const { forgotPassword } = useUserAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -413,11 +412,8 @@ const ForgotPasswordForm = ({ onBack, onSuccess }: any) => {
     setIsLoading(true);
 
     try {
-      const response = await forgotPassword(email);
+      await forgotPassword(email);
       setSuccess(true);
-      if (response?.resetToken) {
-        setResetToken(response.resetToken);
-      }
     } catch (err: any) {
       setError(err.message || "Failed to send reset email. Please try again.");
     } finally {
@@ -434,34 +430,19 @@ const ForgotPasswordForm = ({ onBack, onSuccess }: any) => {
           </div>
           <h2 className="text-2xl font-bold text-white">Check Your Email</h2>
           <p className="text-gray-400 mt-2">
-            We've sent password reset instructions to:
+            If an account exists for this address, reset instructions will be sent to:
             <br />
             <span className="text-purple-400 font-medium">{email}</span>
           </p>
         </header>
 
-        {resetToken && process.env.NODE_ENV === "development" && (
-          <div className="bg-yellow-500/10 border border-yellow-500/50 rounded-xl p-4">
-            <p className="text-yellow-400 text-sm font-medium mb-2">⚠️ Development Mode Only</p>
-            <p className="text-gray-300 text-xs break-all">Reset Token: {resetToken}</p>
-            <p className="text-gray-500 text-xs mt-2">In production, this would be sent via email.</p>
-          </div>
-        )}
-
-        <button
-          onClick={onSuccess}
-          className="w-full py-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold rounded-xl transition-all duration-300"
-        >
-          Go to Reset Password
-        </button>
-
         <button
           onClick={onBack}
-          className="w-full py-3 bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white font-medium rounded-xl transition-all duration-300 flex items-center justify-center gap-2"
+          className="w-full py-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold rounded-xl transition-all duration-300"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Login
+          Return to Login
         </button>
+
       </div>
     );
   }
@@ -531,7 +512,7 @@ const ResetPasswordForm = ({ token, onBack, onSuccess }: any) => {
 
   const validateForm = () => {
     if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters");
+      setError("Password must be at least 8 characters");
       return false;
     }
     if (formData.password !== formData.confirmPassword) {
@@ -686,10 +667,6 @@ export default function AuthPage() {
     }, 2000);
   };
 
-  const handleForgotSuccess = () => {
-    setMode("reset");
-  };
-
   const handleResetSuccess = () => {
     setShowSuccess(true);
     setTimeout(() => {
@@ -711,7 +688,6 @@ export default function AuthPage() {
         return (
           <ForgotPasswordForm
             onBack={() => setMode("login")}
-            onSuccess={handleForgotSuccess}
           />
         );
       case "reset":

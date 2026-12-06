@@ -298,9 +298,9 @@ export default function Header() {
         }}
       >
         <div className="max-w-7xl mx-auto">
-          <div className="navbar py-3 px-0 min-h-[73px]">
+          <div className="flex min-h-[73px] w-full items-center justify-between gap-4 py-3 px-0">
             {/* Left side - Logo and Categories dropdown */}
-            <div className="navbar-start flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 className="btn btn-ghost lg:hidden text-white dark:text-gray-900"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -327,8 +327,8 @@ export default function Header() {
                 <Image
                   src={
                     isDarkMode
-                      ? "/images/logo-black.png"
-                      : "/images/logo-white.png"
+                      ? "/images/logo-white.png"
+                      : "/images/logo-black.png"
                   }
                   alt="Gamersbd"
                   width={isSticky ? 160 : 180}
@@ -385,12 +385,10 @@ export default function Header() {
             </div>
 
             {/* Center - Empty (or can be used for something else) */}
-            <div className="navbar-center hidden lg:flex">
-              {/* This space is intentionally left empty */}
-            </div>
+            <div className="hidden flex-1 lg:block" aria-hidden="true" />
 
             {/* Right side - Navigation and Search */}
-            <div className="navbar-end flex items-center gap-2">
+            <div className="flex shrink-0 items-center justify-end gap-2">
               {/* Desktop Navigation (Specialized, Offers, Contact) */}
               <div className="hidden lg:block">
                 <DesktopNav

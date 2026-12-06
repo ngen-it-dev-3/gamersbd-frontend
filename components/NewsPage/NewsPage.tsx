@@ -13,13 +13,15 @@ import {
   Grid,
   List,
   Tag,
-  Facebook,
-  Twitter,
-  Linkedin,
-  Instagram,
   Sparkles,
   Loader2,
 } from "lucide-react";
+import {
+  FaFacebookF as Facebook,
+  FaTwitter as Twitter,
+  FaLinkedinIn as Linkedin,
+  FaInstagram as Instagram,
+} from "react-icons/fa";
 import Link from "next/link";
 import { blogService, Blog } from "../../services/blog.service";
 
