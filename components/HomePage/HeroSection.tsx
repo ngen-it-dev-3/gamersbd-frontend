@@ -87,29 +87,35 @@ export default function HeroSection() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [sliderImages, setSliderImages] = useState<SliderSlide[]>([]);
   const [offers, setOffers] = useState<HeroOffer[]>([]);
+  const [activeOfferIndex, setActiveOfferIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [settings, setSettings] = useState<HeroSettings>(DEFAULT_SETTINGS);
 
-  const progressBarRef = useRef<HTMLDivElement | null>(null);
-  const rafRef = useRef<number | null>(null);
+  const offerProgressBarRef = useRef<HTMLDivElement | null>(null);
+  const slideRafRef = useRef<number | null>(null);
+  const offerRafRef = useRef<number | null>(null);
   const slideStartRef = useRef<number>(0);
+  const offerStartRef = useRef<number>(0);
 
   const slideCount = sliderImages.length;
 
-  const resetProgressBar = useCallback(() => {
-    if (progressBarRef.current) {
-      progressBarRef.current.style.transform = "scaleX(0)";
+  const stopSliderLoop = useCallback(() => {
+    if (slideRafRef.current !== null) {
+      cancelAnimationFrame(slideRafRef.current);
+      slideRafRef.current = null;
     }
   }, []);
 
-  const stopProgressLoop = useCallback(() => {
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
+  const stopOfferProgressLoop = useCallback(() => {
+    if (offerRafRef.current !== null) {
+      cancelAnimationFrame(offerRafRef.current);
+      offerRafRef.current = null;
     }
-    resetProgressBar();
-  }, [resetProgressBar]);
+    if (offerProgressBarRef.current) {
+      offerProgressBarRef.current.style.transform = "scaleX(0)";
+    }
+  }, []);
 
   const goToNextSlide = useCallback(() => {
     if (slideCount <= 1) return;
@@ -127,6 +133,15 @@ export default function HeroSection() {
       setCurrentSlide(index);
     },
     [currentSlide, slideCount]
+  );
+
+  const goToOffer = useCallback(
+    (index: number) => {
+      if (index < 0 || index >= offers.length) return;
+      setActiveOfferIndex(index);
+      if (index < slideCount) goToSlide(index);
+    },
+    [goToSlide, offers.length, slideCount]
   );
 
   // Fetch current hero data on each mount; remove values from the previous cache-first behavior.
@@ -198,13 +213,14 @@ export default function HeroSection() {
     return () => {
       active = false;
       controller.abort();
-      stopProgressLoop();
+      stopSliderLoop();
+      stopOfferProgressLoop();
     };
-  }, [stopProgressLoop]);
+  }, [stopOfferProgressLoop, stopSliderLoop]);
 
-  // GPU-friendly progress bar & autoplay
+  // Autoplay the main banner.
   useEffect(() => {
-    stopProgressLoop();
+    stopSliderLoop();
 
     if (loading || !settings.autoplay || slideCount <= 1 || isPaused) {
       return;
@@ -216,29 +232,23 @@ export default function HeroSection() {
     const tick = (now: number) => {
       if (document.hidden) {
         slideStartRef.current = now;
-        rafRef.current = requestAnimationFrame(tick);
+        slideRafRef.current = requestAnimationFrame(tick);
         return;
       }
 
       const elapsed = now - slideStartRef.current;
-      const ratio = Math.min(elapsed / duration, 1);
-
-      if (progressBarRef.current) {
-        progressBarRef.current.style.transform = `scaleX(${ratio})`;
-      }
-
-      if (ratio >= 1) {
+      if (elapsed >= duration) {
         goToNextSlide();
         return;
       }
 
-      rafRef.current = requestAnimationFrame(tick);
+      slideRafRef.current = requestAnimationFrame(tick);
     };
 
-    rafRef.current = requestAnimationFrame(tick);
+    slideRafRef.current = requestAnimationFrame(tick);
 
     return () => {
-      stopProgressLoop();
+      stopSliderLoop();
     };
   }, [
     currentSlide,
@@ -248,7 +258,56 @@ export default function HeroSection() {
     slideCount,
     isPaused,
     goToNextSlide,
-    stopProgressLoop,
+    stopSliderLoop,
+  ]);
+
+  // Advance the active offer with its own progress bar, even when there is only one banner slide.
+  useEffect(() => {
+    stopOfferProgressLoop();
+
+    if (loading || !settings.autoplay || offers.length === 0 || isPaused) {
+      return;
+    }
+
+    offerStartRef.current = performance.now();
+    const duration = settings.autoplaySpeed;
+
+    const tick = (now: number) => {
+      if (document.hidden) {
+        offerStartRef.current = now;
+        offerRafRef.current = requestAnimationFrame(tick);
+        return;
+      }
+
+      const ratio = Math.min((now - offerStartRef.current) / duration, 1);
+      if (offerProgressBarRef.current) {
+        offerProgressBarRef.current.style.transform = `scaleX(${ratio})`;
+      }
+
+      if (ratio >= 1) {
+        if (offers.length > 1) {
+          setActiveOfferIndex((previous) => (previous + 1) % offers.length);
+          return;
+        }
+        offerStartRef.current = now;
+      }
+
+      offerRafRef.current = requestAnimationFrame(tick);
+    };
+
+    offerRafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      stopOfferProgressLoop();
+    };
+  }, [
+    activeOfferIndex,
+    isPaused,
+    loading,
+    offers.length,
+    settings.autoplay,
+    settings.autoplaySpeed,
+    stopOfferProgressLoop,
   ]);
 
   const handlePrevClick = useCallback(
@@ -256,8 +315,13 @@ export default function HeroSection() {
       e.preventDefault();
       e.stopPropagation();
       goToPrevSlide();
+      if (offers.length > 0) {
+        setActiveOfferIndex((previous) =>
+          (previous - 1 + offers.length) % offers.length
+        );
+      }
     },
-    [goToPrevSlide]
+    [goToPrevSlide, offers.length]
   );
 
   const handleNextClick = useCallback(
@@ -265,8 +329,11 @@ export default function HeroSection() {
       e.preventDefault();
       e.stopPropagation();
       goToNextSlide();
+      if (offers.length > 0) {
+        setActiveOfferIndex((previous) => (previous + 1) % offers.length);
+      }
     },
-    [goToNextSlide]
+    [goToNextSlide, offers.length]
   );
 
   const handleSliderClick = useCallback(
@@ -365,22 +432,22 @@ export default function HeroSection() {
           {/* Right Offer Cards */}
           <div className="lg:col-span-1 flex flex-col justify-between gap-4">
             {offers.map((offer, index) => {
-              const isActive = index === currentSlide;
+              const isActive = index === activeOfferIndex;
               const hasImage = canRenderImage(offer.image);
 
               return (
                 <div
                   key={offer._id ?? offer.id ?? index}
-                  onClick={() => goToSlide(index)}
+                  onClick={() => goToOffer(index)}
                   className={`relative bg-[#242429] dark:bg-gray-50 rounded-xl overflow-hidden border transition-colors duration-200 cursor-pointer ${isActive
                       ? "border-orange-500 bg-[#2a2a31] dark:bg-orange-50/40"
                       : "border-white/10 dark:border-gray-200 hover:border-white/25 dark:hover:border-gray-300"
                     }`}
                 >
-                  {isActive && settings.autoplay && slideCount > 1 && (
+                  {isActive && settings.autoplay && offers.length > 0 && (
                     <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10 dark:bg-gray-200 z-10 overflow-hidden">
                       <div
-                        ref={progressBarRef}
+                        ref={offerProgressBarRef}
                         className="h-full w-full bg-orange-500 origin-left will-change-transform"
                         style={{ transform: "scaleX(0)" }}
                       />
