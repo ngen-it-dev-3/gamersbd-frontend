@@ -1,6 +1,7 @@
 // app/contact/page.tsx (or components/ContactPage.tsx)
 "use client";
 import React, { useState } from "react";
+import { API_ROOT_URL } from "@/services/apiBase";
 import {
   MapPin,
   Mail,
@@ -39,7 +40,7 @@ const ContactPage = () => {
     setErrorMessage("");
 
     try {
-      const response = await fetch("https://gamersbd-server.onrender.com/api/contacts", {
+      const response = await fetch(`${API_ROOT_URL}/contacts`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

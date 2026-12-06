@@ -2,15 +2,17 @@
 
 import React, { useState } from "react";
 import {
-  Facebook,
-  Youtube,
   Mail,
   Phone,
   MapPin,
   ChevronRight,
   Send,
-  InstagramIcon,
 } from "lucide-react";
+import {
+  FaFacebookF as Facebook,
+  FaYoutube as Youtube,
+  FaInstagram as InstagramIcon,
+} from "react-icons/fa";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -72,7 +74,6 @@ const Footer = () => {
                   width={160}
                   height={45}
                   className="block dark:hidden h-auto w-auto object-contain"
-                  priority
                 />
                 <Image
                   src="/images/logo-black.png"
@@ -80,7 +81,6 @@ const Footer = () => {
                   width={160}
                   height={45}
                   className="hidden dark:block h-auto w-auto object-contain"
-                  priority
                 />
               </Link>
 

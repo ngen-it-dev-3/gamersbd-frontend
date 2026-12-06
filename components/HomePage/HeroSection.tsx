@@ -41,9 +41,23 @@ const DEFAULT_SETTINGS: HeroSettings = {
   height: "568px",
 };
 
-const CACHE_KEY = "heroData";
-const CACHE_TIME_KEY = "heroDataTimestamp";
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const LEGACY_CACHE_KEYS = ["heroData", "heroDataTimestamp"] as const;
+
+const canRenderImage = (url?: string) => {
+  const source = url?.trim();
+  if (!source || source.toLowerCase().startsWith("data:")) {
+    return false;
+  }
+
+  try {
+    return (
+      new URL(source, "http://localhost").hostname.toLowerCase() !==
+      "images.unsplash.com"
+    );
+  } catch {
+    return false;
+  }
+};
 
 const SkeletonLoader = ({ height = "568px" }: { height?: string }) => (
   <div className="bg-[#191919] dark:bg-white min-h-[600px]">
@@ -115,7 +129,7 @@ export default function HeroSection() {
     [currentSlide, slideCount]
   );
 
-  // Fetch hero data with cache-first strategy
+  // Fetch current hero data on each mount; remove values from the previous cache-first behavior.
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -146,44 +160,28 @@ export default function HeroSection() {
 
     const fetchFromApi = async (signal: AbortSignal) => {
       const baseUrl =
-        process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
-      const res = await fetch(`${baseUrl}/api/home-settings`, { signal });
+        process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
+      const res = await fetch(`${baseUrl}/api/home-settings`, {
+        signal,
+        cache: "no-store",
+      });
       if (!res.ok) return;
       const json = await res.json();
 
       if (json?.success && json?.data && active) {
         applyData(json.data);
-        try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify(json.data));
-          localStorage.setItem(CACHE_TIME_KEY, Date.now().toString());
-        } catch {
-          // Ignore storage quota errors
-        }
       }
     };
 
     const init = async () => {
       try {
-        let hasValidCache = false;
         try {
-          const cachedRaw = localStorage.getItem(CACHE_KEY);
-          const cachedTimeRaw = localStorage.getItem(CACHE_TIME_KEY);
-          if (cachedRaw && cachedTimeRaw) {
-            const age = Date.now() - parseInt(cachedTimeRaw, 10);
-            if (!Number.isNaN(age) && age < CACHE_TTL_MS) {
-              const parsed = JSON.parse(cachedRaw);
-              applyData(parsed);
-              hasValidCache = true;
-              setLoading(false);
-            }
-          }
+          LEGACY_CACHE_KEYS.forEach((key) => localStorage.removeItem(key));
         } catch {
-          // Ignore storage read errors
+          // Storage may be unavailable in the browser.
         }
 
-        if (!hasValidCache) {
-          await fetchFromApi(controller.signal);
-        }
+        await fetchFromApi(controller.signal);
       } catch (err: any) {
         if (err?.name !== "AbortError") {
           console.error("Error loading hero section:", err);
@@ -311,6 +309,7 @@ export default function HeroSection() {
                 const offset = (index - currentSlide) * 100;
                 const isCurrent = index === currentSlide;
                 const isNear = Math.abs(index - currentSlide) <= 1;
+                const hasImage = canRenderImage(slide.url);
 
                 return (
                   <div
@@ -318,7 +317,7 @@ export default function HeroSection() {
                     className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
                     style={{ transform: `translate3d(${offset}%, 0, 0)` }}
                   >
-                    {isNear ? (
+                    {isNear && hasImage ? (
                       <img
                         src={slide.url}
                         alt={slide.alt || "Hero banner"}
@@ -326,6 +325,12 @@ export default function HeroSection() {
                         loading={isCurrent ? "eager" : "lazy"}
                         decoding="async"
                       />
+                    ) : isNear ? (
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black px-6 text-center">
+                        <span className="text-lg font-bold uppercase tracking-widest text-orange-200">
+                          {slide.alt || "Featured"}
+                        </span>
+                      </div>
                     ) : (
                       <div className="w-full h-full bg-gray-900" />
                     )}
@@ -361,6 +366,7 @@ export default function HeroSection() {
           <div className="lg:col-span-1 flex flex-col justify-between gap-4">
             {offers.map((offer, index) => {
               const isActive = index === currentSlide;
+              const hasImage = canRenderImage(offer.image);
 
               return (
                 <div
@@ -386,13 +392,21 @@ export default function HeroSection() {
                       className={`shrink-0 w-24 h-[130px] ${offer.imageBg || "bg-gray-900"
                         } overflow-hidden mr-3.5`}
                     >
-                      <img
-                        src={offer.image}
-                        alt={offer.title}
-                        className="w-full h-full object-cover"
-                        loading="lazy"
-                        decoding="async"
-                      />
+                      {hasImage ? (
+                        <img
+                          src={offer.image}
+                          alt={offer.title}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black p-2 text-center">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-orange-200">
+                            {offer.title || "Offer"}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex-1 min-w-0 pr-3 py-2">

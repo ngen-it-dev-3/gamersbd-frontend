@@ -125,7 +125,6 @@ interface ChangePasswordData {
 interface ForgotPasswordResponse {
   success: boolean;
   message: string;
-  resetToken?: string;
 }
 
 interface ResetPasswordData {
@@ -166,12 +165,12 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const router = useRouter();
 
   // API URL from environment or default
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gamersbd-server.onrender.com';
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gamersbd-api.onrender.com';
 
   // Helper function to get auth headers
-  const getAuthHeaders = () => {
+  const getAuthHeaders = (authToken: string | null = token) => {
     return {
-      'Authorization': `Bearer ${token}`,
+      'Authorization': `Bearer ${authToken}`,
       'Content-Type': 'application/json',
     };
   };
@@ -180,19 +179,33 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     const initializeAuth = () => {
       try {
-        const storedToken = localStorage.getItem('userToken') || sessionStorage.getItem('userToken');
-        const storedUser = localStorage.getItem('userData') || sessionStorage.getItem('userData');
+        const persistentToken = localStorage.getItem('userToken');
+        const persistentUser = localStorage.getItem('userData');
+        const sessionToken = sessionStorage.getItem('userToken');
+        const sessionUser = sessionStorage.getItem('userData');
+        const usePersistentStorage = Boolean(persistentToken && persistentUser);
+        const storedToken = usePersistentStorage ? persistentToken : sessionToken;
+        const storedUser = usePersistentStorage ? persistentUser : sessionUser;
 
         if (storedToken && storedUser) {
           setToken(storedToken);
           setUser(JSON.parse(storedUser));
-          console.log('User auth restored from storage');
-          
-          // Refresh user data in background
-          setTimeout(() => refreshUser(), 1000);
+
+          if (usePersistentStorage) {
+            sessionStorage.removeItem('userToken');
+            sessionStorage.removeItem('userData');
+          } else {
+            localStorage.removeItem('userToken');
+            localStorage.removeItem('userData');
+          }
+          void refreshUser(storedToken);
+        } else {
+          localStorage.removeItem('userToken');
+          localStorage.removeItem('userData');
+          sessionStorage.removeItem('userToken');
+          sessionStorage.removeItem('userData');
         }
-      } catch (error) {
-        console.error('Error restoring user auth:', error);
+      } catch {
         localStorage.removeItem('userToken');
         localStorage.removeItem('userData');
         sessionStorage.removeItem('userToken');
@@ -206,18 +219,21 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   // Refresh user data from server
-  const refreshUser = async () => {
-    if (!token) return;
+  const refreshUser = async (storedToken: string | null = token) => {
+    if (!storedToken) return;
 
     try {
       const response = await fetch(`${API_URL}/api/auth/profile`, {
         method: 'GET',
-        headers: getAuthHeaders(),
+        headers: getAuthHeaders(storedToken),
       });
 
       const data = await response.json();
+      const isCurrentToken =
+        localStorage.getItem('userToken') === storedToken ||
+        sessionStorage.getItem('userToken') === storedToken;
 
-      if (response.ok && data.success) {
+      if (response.ok && data.success && isCurrentToken) {
         const updatedUser = data.data;
         setUser(updatedUser);
         
@@ -228,7 +244,7 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (sessionStorage.getItem('userData')) {
           sessionStorage.setItem('userData', JSON.stringify(updatedUser));
         }
-      } else if (response.status === 401) {
+      } else if (response.status === 401 && isCurrentToken) {
         // Token expired or invalid
         logout();
       }
@@ -259,9 +275,13 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       // Store based on rememberMe preference
       if (rememberMe) {
+        sessionStorage.removeItem('userToken');
+        sessionStorage.removeItem('userData');
         localStorage.setItem('userToken', authToken);
         localStorage.setItem('userData', JSON.stringify(userData));
       } else {
+        localStorage.removeItem('userToken');
+        localStorage.removeItem('userData');
         sessionStorage.setItem('userToken', authToken);
         sessionStorage.setItem('userData', JSON.stringify(userData));
       }
@@ -326,7 +346,6 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return {
         success: data.success,
         message: data.message,
-        resetToken: data.resetToken,
       };
     } catch (error) {
       throw error;

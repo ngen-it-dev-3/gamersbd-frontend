@@ -6,9 +6,9 @@ import {
   HeroOffer,
   PromoCard,
 } from "../types/homeSettings.types";
+import { API_ROOT_URL } from "./apiBase";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com/api/home-settings";
+const API_BASE_URL = `${API_ROOT_URL}/home-settings`;
 
 export const homeSettingsService = {
   // Get settings

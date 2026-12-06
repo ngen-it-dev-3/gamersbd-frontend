@@ -160,9 +160,9 @@ const OrderStatus = ({ status }: { status: string }) => {
         <TruckIcon className={`w-6 h-6 text-white`} />
       </div>
       <div>
-        <p className="text-sm text-gray-400">Current Status</p>
+        <p className="text-sm text-gray-400 dark:text-gray-600">Current Status</p>
         <p
-          className={`text-2xl text-white font-bold ${config.color.replace("bg-", "text-")}`}
+          className={`text-2xl text-white dark:text-gray-900 font-bold ${config.color.replace("bg-", "text-")}`}
         >
           {config.text}
         </p>
@@ -193,7 +193,7 @@ const Timeline = ({ timeline }: { timeline: any[] }) => {
               className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center ${
                 item.completed
                   ? "bg-green-500/20 text-green-400"
-                  : "bg-gray-800 text-gray-500"
+                  : "bg-gray-800 dark:bg-gray-200 text-gray-500 dark:text-gray-600"
               }`}
             >
               <Icon className="w-5 h-5" />
@@ -204,12 +204,14 @@ const Timeline = ({ timeline }: { timeline: any[] }) => {
               <div className="flex flex-wrap items-center gap-3 mb-1">
                 <h4
                   className={`font-semibold ${
-                    item.completed ? "text-white" : "text-gray-500"
+                    item.completed
+                      ? "text-white dark:text-gray-900"
+                      : "text-gray-500 dark:text-gray-600"
                   }`}
                 >
                   {item.status}
                 </h4>
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-gray-500 dark:text-gray-600">
                   {item.date} at {item.time}
                 </span>
                 {item.completed && (
@@ -218,7 +220,7 @@ const Timeline = ({ timeline }: { timeline: any[] }) => {
                   </span>
                 )}
               </div>
-              <p className="text-sm text-gray-400">{item.description}</p>
+              <p className="text-sm text-gray-400 dark:text-gray-600">{item.description}</p>
             </div>
           </div>
         );
@@ -233,12 +235,12 @@ const OrderItem = ({ item }: { item: any }) => {
 
   return (
     <div
-      className="group flex items-center gap-4 py-4 border-b border-gray-800 last:border-0 hover:bg-white/5 transition-colors px-4 rounded-xl"
+      className="group flex items-center gap-4 py-4 border-b border-gray-800 dark:border-gray-200 last:border-0 hover:bg-white/5 dark:hover:bg-gray-100 transition-colors px-4 rounded-xl"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       {/* Image */}
-      <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-[#1a1a1a] flex-shrink-0">
+      <div className="relative w-20 h-20 rounded-lg overflow-hidden bg-[#1a1a1a] dark:bg-gray-100 flex-shrink-0">
         <img
           src={item.image}
           alt={item.name}
@@ -255,14 +257,14 @@ const OrderItem = ({ item }: { item: any }) => {
       <div className="flex-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h4 className="text-white font-medium group-hover:text-purple-400 transition-colors">
+            <h4 className="text-white dark:text-gray-900 font-medium group-hover:text-purple-400 transition-colors">
               {item.name}
             </h4>
-            <p className="text-sm text-gray-500">{item.category}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-600">{item.category}</p>
           </div>
           <div className="text-right">
-            <p className="text-white font-bold">${item.price}</p>
-            <p className="text-sm text-gray-500">Qty: {item.quantity}</p>
+            <p className="text-white dark:text-gray-900 font-bold">${item.price}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-600">Qty: {item.quantity}</p>
           </div>
         </div>
       </div>
@@ -332,18 +334,18 @@ const TrackOrderForm = ({
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-[#2A2A2A] rounded-2xl p-8 border border-gray-800"
+      className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-8 border border-gray-800 dark:border-gray-200"
     >
       <div className="flex items-center gap-3 mb-6">
         <div className="p-3 bg-gradient-to-br from-purple-600 to-indigo-600 rounded-xl">
           <Package className="w-6 h-6 text-white" />
         </div>
-        <h2 className="text-2xl font-bold text-white">Track Your Order</h2>
+        <h2 className="text-2xl font-bold text-white dark:text-gray-900">Track Your Order</h2>
       </div>
 
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label className="block text-sm font-medium text-gray-300 dark:text-gray-700 mb-2">
             Order Number <span className="text-red-500">*</span>
           </label>
           <input
@@ -351,9 +353,9 @@ const TrackOrderForm = ({
             value={orderNumber}
             onChange={(e) => setOrderNumber(e.target.value)}
             placeholder="e.g., GC-2026-12345"
-            className={`w-full px-4 py-3 bg-[#1a1a1a] border ${
+            className={`w-full px-4 py-3 bg-[#1a1a1a] dark:bg-gray-50 border ${
               errors.orderNumber ? "border-red-500" : "border-gray-700"
-            } rounded-xl focus:border-purple-500 focus:ring-1 focus:ring-purple-500 outline-none text-white placeholder-gray-500 transition-colors`}
+            } rounded-xl focus:border-purple-500 focus:ring-1 focus:ring-purple-500 outline-none text-white dark:text-gray-900 placeholder-gray-500 dark:placeholder-gray-500 transition-colors`}
           />
           {errors.orderNumber && (
             <p className="mt-1 text-sm text-red-500 flex items-center gap-1">
@@ -364,7 +366,7 @@ const TrackOrderForm = ({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
+          <label className="block text-sm font-medium text-gray-300 dark:text-gray-700 mb-2">
             Email Address <span className="text-red-500">*</span>
           </label>
           <input
@@ -372,9 +374,9 @@ const TrackOrderForm = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="john@example.com"
-            className={`w-full px-4 py-3 bg-[#1a1a1a] border ${
+            className={`w-full px-4 py-3 bg-[#1a1a1a] dark:bg-gray-50 border ${
               errors.email ? "border-red-500" : "border-gray-700"
-            } rounded-xl focus:border-purple-500 focus:ring-1 focus:ring-purple-500 outline-none text-white placeholder-gray-500 transition-colors`}
+            } rounded-xl focus:border-purple-500 focus:ring-1 focus:ring-purple-500 outline-none text-white dark:text-gray-900 placeholder-gray-500 dark:placeholder-gray-500 transition-colors`}
           />
           {errors.email && (
             <p className="mt-1 text-sm text-red-500 flex items-center gap-1">
@@ -392,7 +394,7 @@ const TrackOrderForm = ({
           Track Order
         </button>
 
-        <p className="text-sm text-gray-500 text-center">
+        <p className="text-sm text-gray-500 dark:text-gray-600 text-center">
           You can also track your order without an account using the order
           number and email.
         </p>
@@ -424,7 +426,7 @@ const OrderDetails = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <button
           onClick={onBack}
-          className="flex items-center gap-2 text-gray-400 hover:text-purple-400 transition-colors"
+        className="flex items-center gap-2 text-gray-400 dark:text-gray-600 hover:text-purple-400 transition-colors"
         >
           <ChevronRight className="w-5 h-5 rotate-180" />
           Track Another Order
@@ -456,8 +458,8 @@ const OrderDetails = ({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <OrderStatus status={order.status} />
           <div className="text-right">
-            <p className="text-sm text-gray-400">Order Total</p>
-            <p className="text-3xl font-bold text-white">
+            <p className="text-sm text-gray-400 dark:text-gray-600">Order Total</p>
+            <p className="text-3xl font-bold text-white dark:text-gray-900">
               ${order.totalAmount}
             </p>
           </div>
@@ -465,7 +467,7 @@ const OrderDetails = ({
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-gray-800 pb-4">
+      <div className="flex gap-2 border-b border-gray-800 dark:border-gray-200 pb-4">
         {["timeline", "items", "details"].map((tab) => (
           <button
             key={tab}
@@ -473,7 +475,7 @@ const OrderDetails = ({
             className={`px-4 py-2 rounded-lg font-medium transition-all capitalize ${
               activeTab === tab
                 ? "bg-purple-600 text-white"
-                : "text-gray-400 hover:text-white hover:bg-white/5"
+                : "text-gray-400 dark:text-gray-600 hover:text-white dark:hover:text-gray-900 hover:bg-white/5 dark:hover:bg-gray-100"
             }`}
           >
             {tab}
@@ -484,8 +486,8 @@ const OrderDetails = ({
       {/* Tab Content */}
       <div className="min-h-[400px]">
         {activeTab === "timeline" && (
-          <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-            <h3 className="text-lg font-semibold text-white mb-6">
+          <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
+            <h3 className="text-lg font-semibold text-white dark:text-gray-900 mb-6">
               Order Timeline
             </h3>
             <Timeline timeline={order.timeline} />
@@ -493,14 +495,14 @@ const OrderDetails = ({
         )}
 
         {activeTab === "items" && (
-          <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
+          <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-lg font-semibold text-white">Order Items</h3>
-              <p className="text-sm text-gray-400">
+              <h3 className="text-lg font-semibold text-white dark:text-gray-900">Order Items</h3>
+              <p className="text-sm text-gray-400 dark:text-gray-600">
                 {order.items.length} items
               </p>
             </div>
-            <div className="divide-y divide-gray-800">
+            <div className="divide-y divide-gray-800 dark:divide-gray-200">
               {order.items.map((item) => (
                 <OrderItem key={item.id} item={item} />
               ))}
@@ -511,16 +513,16 @@ const OrderDetails = ({
         {activeTab === "details" && (
           <div className="grid md:grid-cols-2 gap-6">
             {/* Order Information */}
-            <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-              <h3 className="text-lg font-semibold text-white mb-4">
+            <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
+              <h3 className="text-lg font-semibold text-white dark:text-gray-900 mb-4">
                 Order Information
               </h3>
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
                   <Package className="w-5 h-5 text-purple-400" />
                   <div>
-                    <p className="text-sm text-gray-400">Order Number</p>
-                    <p className="text-white font-medium">
+                    <p className="text-sm text-gray-400 dark:text-gray-600">Order Number</p>
+                    <p className="text-white dark:text-gray-900 font-medium">
                       {order.orderNumber}
                     </p>
                   </div>
@@ -528,15 +530,15 @@ const OrderDetails = ({
                 <div className="flex items-center gap-3">
                   <Calendar className="w-5 h-5 text-purple-400" />
                   <div>
-                    <p className="text-sm text-gray-400">Order Date</p>
-                    <p className="text-white font-medium">{order.orderDate}</p>
+                    <p className="text-sm text-gray-400 dark:text-gray-600">Order Date</p>
+                    <p className="text-white dark:text-gray-900 font-medium">{order.orderDate}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <CreditCard className="w-5 h-5 text-purple-400" />
                   <div>
-                    <p className="text-sm text-gray-400">Payment Method</p>
-                    <p className="text-white font-medium">
+                    <p className="text-sm text-gray-400 dark:text-gray-600">Payment Method</p>
+                    <p className="text-white dark:text-gray-900 font-medium">
                       {order.paymentMethod}
                     </p>
                   </div>
@@ -544,8 +546,8 @@ const OrderDetails = ({
                 <div className="flex items-center gap-3">
                   <Gift className="w-5 h-5 text-purple-400" />
                   <div>
-                    <p className="text-sm text-gray-400">Estimated Delivery</p>
-                    <p className="text-white font-medium">
+                    <p className="text-sm text-gray-400 dark:text-gray-600">Estimated Delivery</p>
+                    <p className="text-white dark:text-gray-900 font-medium">
                       {order.estimatedDelivery}
                     </p>
                   </div>
@@ -554,26 +556,26 @@ const OrderDetails = ({
             </div>
 
             {/* Shipping Address */}
-            <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-              <h3 className="text-lg font-semibold text-white mb-4">
+            <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
+              <h3 className="text-lg font-semibold text-white dark:text-gray-900 mb-4">
                 Shipping Address
               </h3>
               <div className="space-y-3">
                 <div className="flex items-start gap-3">
                   <MapPin className="w-5 h-5 text-purple-400 flex-shrink-0 mt-1" />
                   <div>
-                    <p className="text-white font-medium">
+                    <p className="text-white dark:text-gray-900 font-medium">
                       {order.shippingAddress.name}
                     </p>
-                    <p className="text-gray-400">
+                    <p className="text-gray-400 dark:text-gray-600">
                       {order.shippingAddress.street}
                     </p>
-                    <p className="text-gray-400">
+                    <p className="text-gray-400 dark:text-gray-600">
                       {order.shippingAddress.city},{" "}
                       {order.shippingAddress.state}{" "}
                       {order.shippingAddress.zipCode}
                     </p>
-                    <p className="text-gray-400">
+                    <p className="text-gray-400 dark:text-gray-600">
                       {order.shippingAddress.country}
                     </p>
                   </div>
@@ -582,22 +584,22 @@ const OrderDetails = ({
             </div>
 
             {/* Tracking Information */}
-            <div className="md:col-span-2 bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-              <h3 className="text-lg font-semibold text-white mb-4">
+            <div className="md:col-span-2 bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
+              <h3 className="text-lg font-semibold text-white dark:text-gray-900 mb-4">
                 Tracking Information
               </h3>
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <Truck className="w-8 h-8 text-purple-400" />
                   <div>
-                    <p className="text-sm text-gray-400">Carrier</p>
-                    <p className="text-white font-medium">{order.carrier}</p>
+                    <p className="text-sm text-gray-400 dark:text-gray-600">Carrier</p>
+                    <p className="text-white dark:text-gray-900 font-medium">{order.carrier}</p>
                   </div>
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm text-gray-400 mb-1">Tracking Number</p>
+                  <p className="text-sm text-gray-400 dark:text-gray-600 mb-1">Tracking Number</p>
                   <div className="flex items-center gap-2">
-                    <code className="px-3 py-2 bg-[#1a1a1a] rounded-lg text-purple-400 font-mono">
+                    <code className="px-3 py-2 bg-[#1a1a1a] dark:bg-gray-50 rounded-lg text-purple-400 font-mono">
                       {order.trackingNumber}
                     </code>
                     <button
@@ -629,49 +631,49 @@ const OrderDetails = ({
       </div>
 
       {/* Need Help Section */}
-      <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-        <h3 className="text-lg font-semibold text-white mb-4">
+      <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
+        <h3 className="text-lg font-semibold text-white dark:text-gray-900 mb-4">
           Need Help With Your Order?
         </h3>
         <div className="grid sm:grid-cols-2 gap-4">
           <a
             href="#"
-            className="flex items-center gap-3 p-4 bg-[#1a1a1a] rounded-xl hover:border-purple-500/50 border border-gray-800 transition-all group"
+            className="flex items-center gap-3 p-4 bg-[#1a1a1a] dark:bg-gray-50 rounded-xl hover:border-purple-500/50 border border-gray-800 dark:border-gray-200 transition-all group"
           >
             <Headphones className="w-6 h-6 text-purple-400 group-hover:scale-110 transition-transform" />
             <div>
-              <p className="text-white font-medium">Contact Support</p>
-              <p className="text-sm text-gray-400">24/7 customer service</p>
+              <p className="text-white dark:text-gray-900 font-medium">Contact Support</p>
+              <p className="text-sm text-gray-400 dark:text-gray-600">24/7 customer service</p>
             </div>
           </a>
           <a
             href="#"
-            className="flex items-center gap-3 p-4 bg-[#1a1a1a] rounded-xl hover:border-purple-500/50 border border-gray-800 transition-all group"
+            className="flex items-center gap-3 p-4 bg-[#1a1a1a] dark:bg-gray-50 rounded-xl hover:border-purple-500/50 border border-gray-800 dark:border-gray-200 transition-all group"
           >
             <MessageCircle className="w-6 h-6 text-purple-400 group-hover:scale-110 transition-transform" />
             <div>
-              <p className="text-white font-medium">Live Chat</p>
-              <p className="text-sm text-gray-400">Instant messaging</p>
+              <p className="text-white dark:text-gray-900 font-medium">Live Chat</p>
+              <p className="text-sm text-gray-400 dark:text-gray-600">Instant messaging</p>
             </div>
           </a>
           <a
             href="#"
-            className="flex items-center gap-3 p-4 bg-[#1a1a1a] rounded-xl hover:border-purple-500/50 border border-gray-800 transition-all group"
+            className="flex items-center gap-3 p-4 bg-[#1a1a1a] dark:bg-gray-50 rounded-xl hover:border-purple-500/50 border border-gray-800 dark:border-gray-200 transition-all group"
           >
             <FileText className="w-6 h-6 text-purple-400 group-hover:scale-110 transition-transform" />
             <div>
-              <p className="text-white font-medium">Return Policy</p>
-              <p className="text-sm text-gray-400">30-day returns</p>
+              <p className="text-white dark:text-gray-900 font-medium">Return Policy</p>
+              <p className="text-sm text-gray-400 dark:text-gray-600">30-day returns</p>
             </div>
           </a>
           <a
             href="#"
-            className="flex items-center gap-3 p-4 bg-[#1a1a1a] rounded-xl hover:border-purple-500/50 border border-gray-800 transition-all group"
+            className="flex items-center gap-3 p-4 bg-[#1a1a1a] dark:bg-gray-50 rounded-xl hover:border-purple-500/50 border border-gray-800 dark:border-gray-200 transition-all group"
           >
             <Shield className="w-6 h-6 text-purple-400 group-hover:scale-110 transition-transform" />
             <div>
-              <p className="text-white font-medium">Warranty Info</p>
-              <p className="text-sm text-gray-400">1-year warranty</p>
+              <p className="text-white dark:text-gray-900 font-medium">Warranty Info</p>
+              <p className="text-sm text-gray-400 dark:text-gray-600">1-year warranty</p>
             </div>
           </a>
         </div>
@@ -696,7 +698,7 @@ const TrackOrder = () => {
   };
 
   return (
-    <div className=" bg-[#1a1a1a]">
+    <div className="bg-[#1a1a1a] dark:bg-gray-50">
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {!orderData ? (
@@ -709,12 +711,12 @@ const TrackOrder = () => {
             {/* Recent Orders & Help */}
             <div className="space-y-6">
               {/* Trust Badge */}
-              <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
+              <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
                 <div className="flex items-center gap-3 mb-3">
                   <Shield className="w-8 h-8 text-purple-400" />
                   <div>
-                    <p className="text-white font-medium">Secure Tracking</p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-white dark:text-gray-900 font-medium">Secure Tracking</p>
+                    <p className="text-sm text-gray-400 dark:text-gray-600">
                       Your data is protected
                     </p>
                   </div>
@@ -722,16 +724,16 @@ const TrackOrder = () => {
                 <div className="flex items-center gap-3">
                   <Award className="w-8 h-8 text-purple-400" />
                   <div>
-                    <p className="text-white font-medium">100% Guaranteed</p>
-                    <p className="text-sm text-gray-400">
+                    <p className="text-white dark:text-gray-900 font-medium">100% Guaranteed</p>
+                    <p className="text-sm text-gray-400 dark:text-gray-600">
                       Satisfaction guaranteed
                     </p>
                   </div>
                 </div>
               </div>
               {/* Recent Orders */}
-              <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-                <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+              <div className="bg-[#2A2A2A] dark:bg-white rounded-2xl p-6 border border-gray-800 dark:border-gray-200">
+                <h3 className="text-lg font-semibold text-white dark:text-gray-900 mb-4 flex items-center gap-2">
                   <Clock className="w-5 h-5 text-purple-400" />
                   Recent Orders
                 </h3>
@@ -740,13 +742,13 @@ const TrackOrder = () => {
                     <button
                       key={order.number}
                       onClick={() => setOrderData(sampleOrder)}
-                      className="w-full flex items-center justify-between p-3 bg-[#1a1a1a] rounded-xl hover:border-purple-500/50 border border-gray-800 transition-all group"
+                      className="w-full flex items-center justify-between p-3 bg-[#1a1a1a] dark:bg-gray-50 rounded-xl hover:border-purple-500/50 border border-gray-800 dark:border-gray-200 transition-all group"
                     >
                       <div className="text-left">
-                        <p className="text-white font-medium group-hover:text-purple-400 transition-colors">
+                        <p className="text-white dark:text-gray-900 font-medium group-hover:text-purple-400 transition-colors">
                           {order.number}
                         </p>
-                        <p className="text-sm text-gray-500">{order.date}</p>
+                        <p className="text-sm text-gray-500 dark:text-gray-600">{order.date}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-purple-400 font-medium">

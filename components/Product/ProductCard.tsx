@@ -3,11 +3,12 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { ShoppingCart, Heart, Eye, Star, Flame, Zap } from "lucide-react";
-import axios from "axios";
 import { toast } from "react-hot-toast";
 import { useCurrency } from "../../app/contact/CurrencyContext";
+import { useUserAuth } from "../../app/contexts/UserAuthContext";
+import { useWishlist } from "../../app/contexts/WishlistContext";
 
 interface Product {
   _id: string;
@@ -39,49 +40,31 @@ interface ProductCardProps {
 
 const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
   const { formatPrice } = useCurrency();
+  const { user } = useUserAuth();
+  const { wishlist, addToWishlist, removeFromWishlist, checkInWishlist } =
+    useWishlist();
   const [isHovered, setIsHovered] = useState(false);
-  const [isWishlisted, setIsWishlisted] = useState(false);
-
-  // Load wishlist status from localStorage
-  useEffect(() => {
-    const savedFavorites = localStorage.getItem('favorites');
-    if (savedFavorites) {
-      const favorites = JSON.parse(savedFavorites);
-      setIsWishlisted(favorites.includes(product._id));
-    }
-  }, [product._id]);
+  const isWishlisted = checkInWishlist(product._id);
 
   const toggleFavorite = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
     try {
-      const token = localStorage.getItem('token');
-      if (!token) {
+      if (!user) {
         toast.error('Please login to add to wishlist');
         return;
       }
 
-      let newFavorites;
       if (isWishlisted) {
-        await axios.delete(`${process.env.NEXT_PUBLIC_API_URL}/api/wishlist/${product._id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        newFavorites = JSON.parse(localStorage.getItem('favorites') || '[]').filter((id: string) => id !== product._id);
-        toast.success('Removed from wishlist');
+        const item = wishlist?.items.find(
+          (entry) => entry.product._id === product._id,
+        );
+        if (item) await removeFromWishlist(item._id);
       } else {
-        await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/wishlist`, {
-          productId: product._id
-        }, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        newFavorites = [...JSON.parse(localStorage.getItem('favorites') || '[]'), product._id];
-        toast.success('Added to wishlist');
+        await addToWishlist(product._id);
       }
-
-      setIsWishlisted(!isWishlisted);
-      localStorage.setItem('favorites', JSON.stringify(newFavorites));
-    } catch (error) {
+    } catch {
       toast.error('Failed to update wishlist');
     }
   };
