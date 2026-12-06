@@ -1,7 +1,8 @@
 // services/cart.service.ts
 import axios from "axios";
+import { API_ROOT_URL } from "./apiBase";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const API_URL = API_ROOT_URL;
 
 class CartService {
   private get headers() {
@@ -14,23 +15,23 @@ class CartService {
   }
 
   async getCart() {
-    const response = await axios.get(`${API_URL}/api/cart`, this.headers);
+    const response = await axios.get(`${API_URL}/cart`, this.headers);
     return response.data;
   }
 
   async getCartCount() {
-    const response = await axios.get(`${API_URL}/api/cart/count`, this.headers);
+    const response = await axios.get(`${API_URL}/cart/count`, this.headers);
     return response.data;
   }
 
   async validateCart() {
-    const response = await axios.get(`${API_URL}/api/cart/validate`, this.headers);
+    const response = await axios.get(`${API_URL}/cart/validate`, this.headers);
     return response.data;
   }
 
   async addToCart(productId: string, quantity: number, productData: any) {
     const response = await axios.post(
-      `${API_URL}/api/cart/add`,
+      `${API_URL}/cart/add`,
       { productId, quantity, ...productData },
       this.headers
     );
@@ -39,7 +40,7 @@ class CartService {
 
   async updateCartItem(itemId: string, quantity: number) {
     const response = await axios.put(
-      `${API_URL}/api/cart/update/${itemId}`,
+      `${API_URL}/cart/update/${itemId}`,
       { quantity },
       this.headers
     );
@@ -48,14 +49,14 @@ class CartService {
 
   async removeCartItem(itemId: string) {
     const response = await axios.delete(
-      `${API_URL}/api/cart/remove/${itemId}`,
+      `${API_URL}/cart/remove/${itemId}`,
       this.headers
     );
     return response.data;
   }
 
   async clearCart() {
-    const response = await axios.delete(`${API_URL}/api/cart/clear`, this.headers);
+    const response = await axios.delete(`${API_URL}/cart/clear`, this.headers);
     return response.data;
   }
 }

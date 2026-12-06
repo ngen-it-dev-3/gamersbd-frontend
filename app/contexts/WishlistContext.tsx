@@ -77,7 +77,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
   const { user, token } = useUserAuth();
 
   const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   const refreshWishlist = useCallback(async () => {
     if (!token || !user) {
@@ -87,12 +87,9 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     try {
-      console.log("Fetching wishlist...");
       const response = await axios.get(`${API_URL}/api/wishlist`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-
-      console.log("Wishlist response:", response.data);
 
       if (response.data.success) {
         setWishlist(response.data.wishlist);

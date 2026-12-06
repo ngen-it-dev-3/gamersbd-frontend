@@ -21,11 +21,13 @@ import {
   ArrowRight,
   ThumbsUp,
   ThumbsDown,
-  Facebook,
-  Twitter,
-  Instagram,
-  Youtube,
 } from "lucide-react";
+import {
+  FaFacebookF as Facebook,
+  FaTwitter as Twitter,
+  FaInstagram as Instagram,
+  FaYoutube as Youtube,
+} from "react-icons/fa";
 import { faqService, FAQ, Category } from "../../services/faq.service";
 
 // FAQ Item Component

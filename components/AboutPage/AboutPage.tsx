@@ -7,10 +7,6 @@ import {
   Award,
   Globe,
   Briefcase,
-  Github,
-  Twitter,
-  Linkedin,
-  Instagram,
   Sparkles,
   Rocket,
   Shield,
@@ -20,6 +16,12 @@ import {
   Pause,
   Eye,
 } from "lucide-react";
+import {
+  FaGithub as Github,
+  FaTwitter as Twitter,
+  FaLinkedinIn as Linkedin,
+  FaInstagram as Instagram,
+} from "react-icons/fa";
 import Link from "next/link";
 
 // Team members data

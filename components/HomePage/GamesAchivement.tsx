@@ -177,7 +177,7 @@ export default function GamesAchivement() {
   const { user } = useUserAuth();
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   const fetchAchievementGames = useCallback(
     async (signal?: AbortSignal) => {
@@ -185,7 +185,9 @@ export default function GamesAchivement() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(`${apiUrl}/api/products`, { signal });
+        const response = await fetch(`${apiUrl}/api/products/latest?limit=10`, {
+          signal,
+        });
         if (!response.ok) {
           throw new Error(`Failed to fetch products (${response.status})`);
         }

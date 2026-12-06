@@ -52,7 +52,7 @@ interface CartProviderProps {
 
 export const CartProvider = ({
   children,
-  baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com"
+  baseUrl = process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com"
 }: CartProviderProps) => {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -147,7 +147,6 @@ export const CartProvider = ({
     setItems([]);
     localStorage.removeItem('guest_cart');
     localStorage.removeItem('cart');
-    console.log('Guest cart cleared');
   }, []);
 
   // Sync guest cart with backend after login

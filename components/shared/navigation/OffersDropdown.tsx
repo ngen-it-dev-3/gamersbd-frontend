@@ -143,7 +143,7 @@ export default function OffersDropdown({
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   const fetchOffers = useCallback(
     async (signal?: AbortSignal) => {

@@ -1,5 +1,7 @@
+import { API_ROOT_URL } from "./apiBase";
+
 // services/faq.service.ts
-const API_URL = "https://gamersbd-server.onrender.com/api/faqs";
+const API_URL = `${API_ROOT_URL}/faqs`;
 
 export interface FAQ {
   _id: string;

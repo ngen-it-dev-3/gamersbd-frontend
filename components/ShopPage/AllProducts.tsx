@@ -742,7 +742,7 @@ const AllProducts = () => {
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   useEffect(() => {
     let active = true;

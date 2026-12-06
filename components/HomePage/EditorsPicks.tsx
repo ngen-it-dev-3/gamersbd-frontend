@@ -229,7 +229,7 @@ export default function EditorsPicks() {
   const { addToCart } = useCart();
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-server.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   const fetchProducts = useCallback(
     async (signal?: AbortSignal) => {
@@ -237,7 +237,9 @@ export default function EditorsPicks() {
         setLoading(true);
         setError(null);
 
-        const response = await fetch(`${apiUrl}/api/products`, { signal });
+        const response = await fetch(`${apiUrl}/api/products/offers?limit=20`, {
+          signal,
+        });
         if (!response.ok) {
           throw new Error(`Failed to fetch products (${response.status})`);
         }
