@@ -340,7 +340,7 @@ const page = () => {
                                 Upload Photos
                                 <input
                                     type="file"
-                                    accept="image/jpeg,image/png,image/jpg,image/webp"
+                                    accept="image/jpeg,image/png,image/gif,image/webp"
                                     multiple
                                     onChange={handleImageUpload}
                                     className="hidden"
