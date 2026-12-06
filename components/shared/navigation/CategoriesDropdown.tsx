@@ -3,6 +3,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useCallback } from "react";
+import { usePathname } from "next/navigation";
+import { getStorefrontTheme } from "@/config/storefrontThemes";
 
 interface Category {
   _id: string;
@@ -20,7 +22,15 @@ interface CategoriesDropdownProps {
   onMouseLeave: () => void;
   onCloseDropdown?: () => void;
   isSticky?: boolean;
+  isLoading?: boolean;
 }
+
+const interestLinks = [
+  { label: "Gaming", href: "/gaming", icon: "🎮", detail: "Games & gear" },
+  { label: "Sports", href: "/sports", icon: "🏆", detail: "Play & compete" },
+  { label: "Kids Zone", href: "/kids-zone", icon: "🧸", detail: "Toys & play" },
+  { label: "Fitness", href: "/fitness", icon: "💪", detail: "Train your way" },
+];
 
 const CategoriesDropdown = ({
   categories,
@@ -30,11 +40,12 @@ const CategoriesDropdown = ({
   onMouseLeave,
   onCloseDropdown,
   isSticky = false,
+  isLoading = false,
 }: CategoriesDropdownProps) => {
+  const pathname = usePathname();
+  const theme = getStorefrontTheme(pathname);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [dropdownHeight, setDropdownHeight] = useState<number | null>(null);
   const [randomCategories, setRandomCategories] = useState<Category[]>([]);
-  const [previousSelections, setPreviousSelections] = useState<string[]>([]);
 
   // Fisher-Yates shuffle algorithm (more efficient and truly random)
   const shuffleArray = useCallback((array: Category[]) => {
@@ -74,9 +85,6 @@ const CategoriesDropdown = ({
       // Get 8 unique random categories
       const newRandomCats = getUniqueRandomCategories(categories, 8);
       
-      // Store their IDs to track selections (optional, for preventing repeats across refreshes)
-      const newSelections = newRandomCats.map(cat => cat._id);
-      setPreviousSelections(newSelections);
       setRandomCategories(newRandomCats);
       
       // Log for debugging
@@ -91,13 +99,6 @@ const CategoriesDropdown = ({
       refreshRandomCategories();
     }
   }, [categories, refreshRandomCategories]);
-
-  // Adjust dropdown position based on sticky header
-  useEffect(() => {
-    if (dropdownRef.current) {
-      setDropdownHeight(dropdownRef.current.offsetHeight);
-    }
-  }, [categories, activeCategoryTab]);
 
   // Helper function to create slug from category name
   const createSlug = (name: string) => {
@@ -136,21 +137,50 @@ const CategoriesDropdown = ({
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
       >
-        <div className="text-center py-16 bg-[#333333] dark:bg-gray-100 rounded-lg border border-dashed border-[#444444] dark:border-gray-300">
-          <div className="text-6xl mb-4">📭</div>
-          <h3 className="text-2xl font-bold font-lato mb-2 text-white dark:text-[#2a2a2a]">
-            No Categories Found
-          </h3>
-          <p className="text-gray-300 dark:text-gray-600 mb-6">
-            There are no categories available at the moment.
-          </p>
-          <Link
-            href="/"
-            onClick={handleLinkClick}
-            className="inline-flex items-center px-6 py-3 bg-orange-600 hover:bg-blue-700 text-white font-lato font-medium rounded-lg transition-colors"
-          >
-            Go to Homepage
-          </Link>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">
+          <div className="mb-6 text-center">
+            <p
+              className="mb-2 text-[11px] font-bold tracking-[0.18em]"
+              style={{ color: theme.accent }}
+            >
+              SHOP BY INTEREST
+            </p>
+            <h3 className="text-2xl font-bold font-lato text-white dark:text-[#2a2a2a]">
+              Explore our storefronts
+            </h3>
+            <p className="mt-2 text-sm text-gray-300 dark:text-gray-600">
+              {isLoading
+                ? "Browse a curated collection while categories load."
+                : "Find your next favorite across our curated collections."}
+            </p>
+          </div>
+          <div className="mx-auto grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+            {interestLinks.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={handleLinkClick}
+                aria-current={pathname === item.href ? "page" : undefined}
+                className="rounded-xl border border-white/10 bg-white/5 px-4 py-4 text-left transition-colors hover:bg-white/10 dark:border-gray-200 dark:bg-white dark:hover:bg-gray-50"
+                style={
+                  pathname === item.href
+                    ? {
+                        borderColor: theme.accent,
+                        backgroundColor: `${theme.accent}20`,
+                      }
+                    : undefined
+                }
+              >
+                <span className="text-xl" aria-hidden="true">{item.icon}</span>
+                <span className="mt-2 block text-sm font-bold text-white dark:text-gray-900">
+                  {item.label}
+                </span>
+                <span className="mt-0.5 block text-xs text-gray-400 dark:text-gray-500">
+                  {item.detail}
+                </span>
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -180,7 +210,7 @@ const CategoriesDropdown = ({
             </h3>
             <button
               onClick={refreshRandomCategories}
-              className="p-1 text-gray-400 dark:text-gray-500 hover:text-orange-500 dark:hover:text-orange-600 transition-colors"
+              className="p-1 text-gray-400 dark:text-gray-500 hover:text-[var(--storefront-accent)] transition-colors"
               title="Refresh to see different categories"
             >
               <svg
@@ -201,7 +231,7 @@ const CategoriesDropdown = ({
           
           {/* Display random unique categories */}
           <div className="space-y-1">
-            {randomCategories.map((category, index) => (
+            {randomCategories.map((category) => (
               <button
                 key={category._id}
                 onClick={() => {
@@ -210,9 +240,14 @@ const CategoriesDropdown = ({
                 onMouseEnter={() => onCategoryChange(category.name)}
                 className={`w-full text-left px-3 py-2.5 rounded-lg transition-all duration-200 group ${
                   activeCategoryTab === category.name
-                    ? "bg-orange-600 text-white"
+                    ? "text-white"
                     : "text-gray-300 dark:text-[#2a2a2a] hover:bg-[#333333] dark:hover:bg-gray-200"
                 }`}
+                style={
+                    activeCategoryTab === category.name
+                      ? { backgroundColor: theme.accentStrong }
+                      : undefined
+                }
               >
                 <span className="font-medium font-lato">{category.name}</span>
                 {category.subcategories.length > 0 && (
@@ -361,7 +396,8 @@ const CategoriesDropdown = ({
                   <Link
                     href={`/category/${createSlug(activeCategory.name)}`}
                     onClick={handleLinkClick}
-                    className="inline-flex items-center px-4 py-2 bg-orange-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+                    className="inline-flex items-center px-4 py-2 text-white text-sm font-medium rounded-lg transition hover:brightness-110"
+                    style={{ backgroundColor: theme.accentStrong }}
                   >
                     Browse {activeCategory.name}
                   </Link>
@@ -369,6 +405,37 @@ const CategoriesDropdown = ({
               )}
             </>
           )}
+
+          <div className="mt-7 border-t border-white/10 pt-5 dark:border-gray-200">
+            <p className="mb-3 text-[11px] font-bold tracking-[0.18em] text-gray-400 dark:text-gray-500">
+              SHOP BY INTEREST
+            </p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {interestLinks.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={handleLinkClick}
+                  aria-current={pathname === item.href ? "page" : undefined}
+                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 transition-colors hover:bg-white/10 dark:border-gray-200 dark:bg-white dark:hover:bg-gray-100"
+                  style={
+                    pathname === item.href
+                      ? {
+                          borderColor: theme.accent,
+                          backgroundColor: `${theme.accent}20`,
+                          color: theme.accent,
+                        }
+                      : undefined
+                  }
+                >
+                  <span className="text-lg" aria-hidden="true">{item.icon}</span>
+                  <span className="text-sm font-semibold text-white dark:text-gray-900">
+                    {item.label}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     </div>

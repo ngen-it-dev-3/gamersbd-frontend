@@ -4,17 +4,19 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
+import type { StorefrontTheme } from "@/config/storefrontThemes";
 
 interface NavLinkProps {
   href: string;
   children: React.ReactNode;
   className?: string;
   isActive?: boolean;
+  theme: StorefrontTheme;
 }
 
 const UNDERLINE_CLASSES =
   "after:absolute after:left-0 after:-bottom-1 after:h-[2px] after:w-full " +
-  "after:bg-gradient-to-r after:from-transparent after:via-orange-500 after:to-transparent " +
+  "after:bg-current " +
   "after:origin-center after:transition-transform after:duration-200";
 
 const NavLink = ({
@@ -22,6 +24,7 @@ const NavLink = ({
   children,
   className = "",
   isActive,
+  theme,
 }: NavLinkProps) => {
   const pathname = usePathname();
   const active = isActive !== undefined ? isActive : pathname === href;
@@ -30,10 +33,10 @@ const NavLink = ({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`relative inline-flex items-center font-medium font-lato text-sm tracking-wide transition-colors duration-200 cursor-pointer rounded-none py-1.5 px-2 focus:outline-none ${active
-          ? "text-orange-500 after:scale-x-100"
-          : "text-white dark:text-gray-900 hover:text-orange-500 dark:hover:text-orange-500 after:scale-x-0 hover:after:scale-x-100"
-        } ${UNDERLINE_CLASSES} ${className}`}
+      style={{ color: active ? theme.accent : theme.headerText }}
+      className={`relative inline-flex items-center font-medium font-lato text-sm tracking-wide transition-all duration-200 cursor-pointer rounded-none py-1.5 px-2 hover:opacity-75 focus:outline-none ${
+        active ? "after:scale-x-100" : "after:scale-x-0 hover:after:scale-x-100"
+      } ${UNDERLINE_CLASSES} ${className}`}
     >
       {children}
     </Link>
@@ -55,6 +58,7 @@ interface DesktopNavProps {
   onMouseEnter: (dropdown: string) => void;
   onMouseLeave: () => void;
   onToggleDropdown?: (dropdown: string) => void;
+  theme: StorefrontTheme;
 }
 
 const DesktopNav = ({
@@ -62,6 +66,7 @@ const DesktopNav = ({
   onMouseEnter,
   onMouseLeave,
   onToggleDropdown,
+  theme,
 }: DesktopNavProps) => {
   const handleTriggerClick = (
     e: React.MouseEvent<HTMLButtonElement>,
@@ -77,9 +82,9 @@ const DesktopNav = ({
 
   return (
     <nav aria-label="Main navigation">
-      <ul className="flex items-center gap-2 lg:gap-4 px-1">
+      <ul className="flex items-center gap-1 px-1 2xl:gap-4">
         <li>
-          <NavLink href="/shop">SHOP</NavLink>
+          <NavLink href="/shop" theme={theme}>SHOP</NavLink>
         </li>
 
         {DROPDOWN_ITEMS.map((item) => {
@@ -96,14 +101,16 @@ const DesktopNav = ({
                 type="button"
                 aria-expanded={isOpen}
                 onClick={(e) => handleTriggerClick(e, item.id)}
-                className={`relative inline-flex items-center gap-1 font-medium font-lato text-sm tracking-wide transition-colors duration-200 cursor-pointer rounded-none py-1.5 px-2 focus:outline-none ${isOpen
-                    ? "text-orange-500 after:scale-x-100"
-                    : "text-white dark:text-gray-900 hover:text-orange-500 dark:hover:text-orange-500 after:scale-x-0 hover:after:scale-x-100"
-                  } ${UNDERLINE_CLASSES}`}
+                style={{ color: isOpen ? theme.accent : theme.headerText }}
+                className={`relative inline-flex items-center gap-1 font-medium font-lato text-sm tracking-wide transition-all duration-200 cursor-pointer rounded-none py-1.5 px-2 hover:opacity-75 focus:outline-none ${
+                  isOpen
+                    ? "after:scale-x-100"
+                    : "after:scale-x-0 hover:after:scale-x-100"
+                } ${UNDERLINE_CLASSES}`}
               >
                 <span>{item.label}</span>
                 <ChevronDown
-                  className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "rotate-180 text-orange-500" : ""
+                  className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "rotate-180 text-current" : ""
                     }`}
                 />
               </button>
@@ -111,12 +118,12 @@ const DesktopNav = ({
           );
         })}
 
-        <li>
-          <NavLink href="/contact">CONTACT</NavLink>
+        <li className="hidden 2xl:block">
+          <NavLink href="/contact" theme={theme}>CONTACT</NavLink>
         </li>
 
-        <li>
-          <NavLink href="/news">NEWS</NavLink>
+        <li className="hidden 2xl:block">
+          <NavLink href="/news" theme={theme}>NEWS</NavLink>
         </li>
       </ul>
     </nav>
