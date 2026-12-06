@@ -56,9 +56,9 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
     if (!file) return;
 
     // Validate file type
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/bmp'];
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
     if (!allowedTypes.includes(file.type)) {
-      alert('Please upload a valid image file (JPEG, PNG, WEBP, GIF, BMP)');
+      alert('Please upload a valid image file (JPEG, PNG, WEBP, or GIF)');
       return;
     }
 
@@ -256,7 +256,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                       <input
                         ref={imageInputRef}
                         type="file"
-                        accept="image/jpeg,image/jpg,image/png,image/webp,image/gif,image/bmp"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
                         onChange={(e) => handleImageUpload(e, 'image')}
                         className="hidden"
                         id="image-upload"
@@ -275,7 +275,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         )}
                       </label>
                       <p className="text-xs text-admin-gray-500 mt-1">
-                        Max 2MB. JPG, PNG, WEBP, GIF, BMP
+                        Max 2MB. JPG, PNG, WEBP, GIF
                       </p>
                     </div>
                   </div>
@@ -322,7 +322,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                       <input
                         ref={bannerInputRef}
                         type="file"
-                        accept="image/jpeg,image/jpg,image/png,image/webp,image/gif,image/bmp"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
                         onChange={(e) => handleImageUpload(e, 'banner')}
                         className="hidden"
                         id="banner-upload"

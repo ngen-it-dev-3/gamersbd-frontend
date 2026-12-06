@@ -328,7 +328,7 @@ const SiteSettingsPage = () => {
                       <input
                         ref={logoInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (file) handleImageUpload(file, "logo");
@@ -369,7 +369,7 @@ const SiteSettingsPage = () => {
                       <input
                         ref={faviconInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (file) handleImageUpload(file, "favicon");
@@ -410,7 +410,7 @@ const SiteSettingsPage = () => {
                       <input
                         ref={bannerInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (file) handleImageUpload(file, "banner");

@@ -7,7 +7,7 @@
     "start": "next start",
     "lint": "eslint app components hooks services types",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test --test-reporter=spec tests/admin-button.spec.tsx tests/category-service.spec.ts"
+    "test": "node --import tsx --test --test-reporter=spec tests/admin-button.spec.tsx tests/category-service.spec.ts tests/image-upload-service.spec.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.64",

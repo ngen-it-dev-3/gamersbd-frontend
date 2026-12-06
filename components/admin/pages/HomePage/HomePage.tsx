@@ -158,6 +158,12 @@ const AdminHomePage: React.FC = () => {
     section?: string;
   } | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imagePreviewField, setImagePreviewField] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!imagePreview?.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
 
   // Check system preference for dark mode
   useEffect(() => {
@@ -272,9 +278,14 @@ const AdminHomePage: React.FC = () => {
       return;
     }
 
+    if (field === "partnerLogo") setNewPartnerLogo("");
+    setError(null);
+    setSuccess(null);
     setUploadingImage({ field, index, section });
     const previewUrl = URL.createObjectURL(file);
     setImagePreview(previewUrl);
+    setImagePreviewField(field);
+    let uploadSucceeded = false;
 
     try {
       const imageUrl = await uploadImage(await compressImage(file, 1200, 0.8));
@@ -294,7 +305,7 @@ const AdminHomePage: React.FC = () => {
         }));
         setHasChanges(true);
       } else if (field === "newSliderImage") {
-        setNewSliderSlide({ ...newSliderSlide, url: imageUrl });
+        setNewSliderSlide((previous) => ({ ...previous, url: imageUrl }));
       } else if (field === "heroOfferImage" && index !== undefined) {
         const updatedOffers = [...formData.hero.offers];
         updatedOffers[index] = { ...updatedOffers[index], image: imageUrl };
@@ -304,7 +315,7 @@ const AdminHomePage: React.FC = () => {
         }));
         setHasChanges(true);
       } else if (field === "newHeroOfferImage") {
-        setNewHeroOffer({ ...newHeroOffer, image: imageUrl });
+        setNewHeroOffer((previous) => ({ ...previous, image: imageUrl }));
       } else if (field === "promoCardImage" && section && index !== undefined) {
         const updatedCards = [
           ...(formData[section as keyof HomeSettings] as any).cards,
@@ -319,9 +330,9 @@ const AdminHomePage: React.FC = () => {
         }));
         setHasChanges(true);
       } else if (field === "newPromoCardImage") {
-        setNewPromoCard({ ...newPromoCard, image: imageUrl });
+        setNewPromoCard((previous) => ({ ...previous, image: imageUrl }));
       } else if (field === "newPromoCardTwoImage") {
-        setNewPromoCardTwo({ ...newPromoCardTwo, image: imageUrl });
+        setNewPromoCardTwo((previous) => ({ ...previous, image: imageUrl }));
       } else if (field === "catalogueImage") {
         setFormData((prev: HomeSettings) => ({
           ...prev,
@@ -346,17 +357,19 @@ const AdminHomePage: React.FC = () => {
         setNewGameCover(imageUrl);
       }
 
+      uploadSucceeded = true;
       setSuccess("Image uploaded and compressed successfully!");
       setTimeout(() => setSuccess(null), 2000);
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : "Failed to upload image";
       setError(errorMessage);
-      console.error("Image upload error:", err);
     } finally {
       setUploadingImage(null);
-      URL.revokeObjectURL(previewUrl);
-      setImagePreview(null);
+      if (uploadSucceeded) {
+        setImagePreview(null);
+        setImagePreviewField(null);
+      }
     }
   };
 
@@ -474,6 +487,11 @@ const AdminHomePage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
 
+    if (uploadingImage) {
+      setError("Wait for the image upload to finish before saving");
+      return;
+    }
+
     if (!hasChanges) {
       setError("No changes to save");
       setTimeout(() => setError(null), 3000);
@@ -510,7 +528,14 @@ const AdminHomePage: React.FC = () => {
 
   // Slider Management
   const addSliderSlide = async (): Promise<void> => {
-    if (!newSliderSlide.url) return;
+    if (uploadingImage) {
+      setError("Wait for the image upload to finish before adding the slide");
+      return;
+    }
+    if (!newSliderSlide.url) {
+      setError("Upload an image before adding the slide");
+      return;
+    }
     try {
       const updatedSlides = [...formData.hero.slider.slides, newSliderSlide];
       setFormData((prev) => ({
@@ -598,7 +623,18 @@ const AdminHomePage: React.FC = () => {
 
   // Hero Offers Management
   const addHeroOffer = async (): Promise<void> => {
-    if (!newHeroOffer.title) return;
+    if (!newHeroOffer.title.trim()) {
+      setError("Enter a title before adding the offer");
+      return;
+    }
+    if (!newHeroOffer.description.trim()) {
+      setError("Enter a description before adding the offer");
+      return;
+    }
+    if (!newHeroOffer.image) {
+      setError("Upload an image before adding the offer");
+      return;
+    }
     try {
       const offerToAdd = {
         ...newHeroOffer,
@@ -693,9 +729,24 @@ const AdminHomePage: React.FC = () => {
   const addPromoCard = async (
     section: "promotionalSection" | "promotionalSectionTwo",
   ): Promise<void> => {
+    if (uploadingImage) {
+      setError("Wait for the image upload to finish before adding the card");
+      return;
+    }
     const cardData =
       section === "promotionalSection" ? newPromoCard : newPromoCardTwo;
-    if (!cardData.gameTitle) return;
+    if (
+      !cardData.gameTitle.trim() ||
+      !cardData.heading.trim() ||
+      !cardData.description.trim()
+    ) {
+      setError("Enter the game title, heading, and description before adding the card");
+      return;
+    }
+    if (!cardData.image) {
+      setError("Upload an image before adding the card");
+      return;
+    }
 
     try {
       const updatedCards = [...(formData[section] as any).cards, cardData];
@@ -804,7 +855,14 @@ const AdminHomePage: React.FC = () => {
 
   // Partner Logos Management
   const addPartnerLogo = async (): Promise<void> => {
-    if (!newPartnerLogo) return;
+    if (uploadingImage) {
+      setError("Wait for the logo upload to finish before adding it");
+      return;
+    }
+    if (!newPartnerLogo) {
+      setError("Upload a logo before adding it");
+      return;
+    }
     try {
       const updatedLogos = [...formData.hero.partnerLogos, newPartnerLogo];
       setFormData((prev) => ({
@@ -1043,12 +1101,23 @@ const AdminHomePage: React.FC = () => {
                       You have unsaved changes
                     </span>
                   )}
+                  {error && (
+                    <p role="alert" className="px-4 pt-1 text-sm text-red-600">
+                      {error}
+                    </p>
+                  )}
+                  {success && (
+                    <p role="status" className="px-4 pt-1 text-sm text-green-600">
+                      {success}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={fetchHomeSettings}
+                  disabled={saving || !!uploadingImage}
                   className={`px-5 py-2 rounded-lg ${theme.button.secondary} transition-all`}
                 >
                   ↻ Reset
@@ -1056,9 +1125,9 @@ const AdminHomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={saving || !hasChanges}
+                  disabled={saving || !hasChanges || !!uploadingImage}
                   className={`px-6 py-2 rounded-lg transition-all flex items-center gap-2 ${
-                    saving || !hasChanges
+                    saving || !hasChanges || !!uploadingImage
                       ? "bg-admin-gray-400 cursor-not-allowed opacity-50"
                       : `${theme.button.primary} shadow-md hover:shadow-lg`
                   }`}
@@ -1230,43 +1299,39 @@ const AdminHomePage: React.FC = () => {
                       >
                         Slide Image
                       </label>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4">
                         <div>
                           <label
                             className={`block text-xs mb-1 ${theme.textSecondary}`}
                           >
-                            Upload Image (Base64)
+                            Upload Image
                           </label>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
                             onChange={(e) =>
                               handleImageUpload(e, "newSliderImage")
                             }
                             className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
+                            disabled={!!uploadingImage}
                           />
                           <p className={`text-xs mt-1 ${theme.textSecondary}`}>
-                            Supports JPG, PNG, GIF. Max 10MB
+                            Uploads to the server. Click Add Slide, then Save Changes.
                           </p>
-                        </div>
-                        <div>
-                          <label
-                            className={`block text-xs mb-1 ${theme.textSecondary}`}
-                          >
-                            Or Image URL
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="https://example.com/slide.jpg"
-                            value={newSliderSlide.url}
-                            onChange={(e) =>
-                              setNewSliderSlide({
-                                ...newSliderSlide,
-                                url: e.target.value,
-                              })
-                            }
-                            className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
-                          />
+                          {(newSliderSlide.url ||
+                            (imagePreviewField === "newSliderImage" &&
+                              imagePreview)) && (
+                            <img
+                              src={
+                                imagePreviewField === "newSliderImage" &&
+                                imagePreview
+                                  ? imagePreview
+                                  : newSliderSlide.url
+                              }
+                              alt="Uploaded slide"
+                              className="mt-3 h-16 w-28 rounded object-cover"
+                            />
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1316,9 +1381,9 @@ const AdminHomePage: React.FC = () => {
                       <div className="flex items-end">
                         <button
                           onClick={addSliderSlide}
-                          disabled={!newSliderSlide.url}
+                          disabled={!newSliderSlide.url || !!uploadingImage}
                           className={`w-full px-5 py-2 rounded-lg ${theme.button.success} transition-all flex items-center justify-center gap-2 ${
-                            !newSliderSlide.url
+                            !newSliderSlide.url || !!uploadingImage
                               ? "opacity-50 cursor-not-allowed"
                               : "hover:shadow-lg"
                           }`}
@@ -1403,39 +1468,42 @@ const AdminHomePage: React.FC = () => {
                           <label
                             className={`block text-xs mb-1 ${theme.textSecondary}`}
                           >
-                            Upload Image (Base64)
+                            Upload Image
                           </label>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
                             onChange={(e) =>
                               handleImageUpload(e, "newHeroOfferImage")
                             }
                             className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
+                            disabled={!!uploadingImage}
                           />
                           <p className={`text-xs mt-1 ${theme.textSecondary}`}>
-                            Supports JPG, PNG, GIF. Max 10MB
+                            Uploads to the server. Click Add Offer, then Save Changes.
                           </p>
                         </div>
-                        <div>
-                          <label
-                            className={`block text-xs mb-1 ${theme.textSecondary}`}
-                          >
-                            Or Image URL
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="https://example.com/image.jpg"
-                            value={newHeroOffer.image}
-                            onChange={(e) =>
-                              setNewHeroOffer({
-                                ...newHeroOffer,
-                                image: e.target.value,
-                              })
-                            }
-                            className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
-                          />
-                        </div>
+                        {(newHeroOffer.image ||
+                          (imagePreviewField === "newHeroOfferImage" &&
+                            imagePreview)) && (
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={
+                                imagePreviewField === "newHeroOfferImage" &&
+                                imagePreview
+                                  ? imagePreview
+                                  : newHeroOffer.image
+                              }
+                              alt="Offer image preview"
+                              className="h-16 w-16 rounded object-cover"
+                            />
+                            <span className={`text-sm ${theme.textSecondary}`}>
+                              {newHeroOffer.image
+                                ? "Image uploaded and ready to save."
+                                : "Local preview; upload is still required before saving."}
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1560,9 +1628,17 @@ const AdminHomePage: React.FC = () => {
                       <div className="flex items-end">
                         <button
                           onClick={addHeroOffer}
-                          disabled={!newHeroOffer.title}
+                          disabled={
+                            !newHeroOffer.title.trim() ||
+                            !newHeroOffer.description.trim() ||
+                            !newHeroOffer.image ||
+                            !!uploadingImage
+                          }
                           className={`w-full px-5 py-2 rounded-lg ${theme.button.success} transition-all flex items-center justify-center gap-2 ${
-                            !newHeroOffer.title
+                            !newHeroOffer.title.trim() ||
+                            !newHeroOffer.description.trim() ||
+                            !newHeroOffer.image ||
+                            !!uploadingImage
                               ? "opacity-50 cursor-not-allowed"
                               : "hover:shadow-lg"
                           }`}
@@ -1609,32 +1685,40 @@ const AdminHomePage: React.FC = () => {
                     <h3 className={`font-semibold mb-3 ${theme.text}`}>
                       Add New Logo
                     </h3>
-                    <div className="flex gap-3">
-                      <input
-                        type="text"
-                        value={newPartnerLogo}
-                        onChange={(e) => setNewPartnerLogo(e.target.value)}
-                        placeholder="Enter logo URL"
-                        className={`flex-1 px-3 py-2 border rounded-lg ${theme.input}`}
-                      />
+                    <div className="flex flex-wrap items-center gap-3">
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
                         onChange={(e) => handleImageUpload(e, "partnerLogo")}
                         className="hidden"
                         id="partnerLogoUpload"
+                        disabled={!!uploadingImage}
                       />
                       <label
                         htmlFor="partnerLogoUpload"
                         className={`px-4 py-2 rounded-lg cursor-pointer ${theme.button.secondary} transition`}
                       >
-                        Upload
+                        Upload Logo
                       </label>
+                      {(newPartnerLogo ||
+                        (imagePreviewField === "partnerLogo" && imagePreview)) && (
+                        <img
+                          src={
+                            imagePreviewField === "partnerLogo" && imagePreview
+                              ? imagePreview
+                              : newPartnerLogo
+                          }
+                          alt="Partner logo preview"
+                          className="h-10 w-auto object-contain"
+                        />
+                      )}
                       <button
                         onClick={addPartnerLogo}
-                        disabled={!newPartnerLogo}
+                        disabled={!newPartnerLogo || !!uploadingImage}
                         className={`px-5 py-2 rounded-lg ${theme.button.primary} transition ${
-                          !newPartnerLogo ? "opacity-50 cursor-not-allowed" : ""
+                          !newPartnerLogo || !!uploadingImage
+                            ? "opacity-50 cursor-not-allowed"
+                            : ""
                         }`}
                       >
                         Add
@@ -1736,40 +1820,39 @@ const AdminHomePage: React.FC = () => {
                       >
                         Card Image
                       </label>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4">
                         <div>
                           <label
                             className={`block text-xs mb-1 ${theme.textSecondary}`}
                           >
-                            Upload Image (Base64)
+                            Upload Image
                           </label>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
                             onChange={(e) =>
                               handleImageUpload(e, "newPromoCardImage")
                             }
                             className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
+                            disabled={!!uploadingImage}
                           />
-                        </div>
-                        <div>
-                          <label
-                            className={`block text-xs mb-1 ${theme.textSecondary}`}
-                          >
-                            Or Image URL
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="https://example.com/card.jpg"
-                            value={newPromoCard.image}
-                            onChange={(e) =>
-                              setNewPromoCard({
-                                ...newPromoCard,
-                                image: e.target.value,
-                              })
-                            }
-                            className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
-                          />
+                          <p className={`text-xs mt-1 ${theme.textSecondary}`}>
+                            Uploads to the server. Click Add Card, then Save Changes.
+                          </p>
+                          {(newPromoCard.image ||
+                            (imagePreviewField === "newPromoCardImage" &&
+                              imagePreview)) && (
+                            <img
+                              src={
+                                imagePreviewField === "newPromoCardImage" &&
+                                imagePreview
+                                  ? imagePreview
+                                  : newPromoCard.image
+                              }
+                              alt="Offer image preview"
+                              className="mt-3 h-16 w-28 rounded object-cover"
+                            />
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1820,7 +1903,7 @@ const AdminHomePage: React.FC = () => {
                         <label
                           className={`block text-sm font-medium mb-2 ${theme.text}`}
                         >
-                          Heading
+                          Heading <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="text"
@@ -1864,7 +1947,7 @@ const AdminHomePage: React.FC = () => {
                         <label
                           className={`block text-sm font-medium mb-2 ${theme.text}`}
                         >
-                          Description
+                          Description <span className="text-red-500">*</span>
                         </label>
                         <textarea
                           placeholder="Describe the offer..."
@@ -1923,9 +2006,19 @@ const AdminHomePage: React.FC = () => {
                       <div>
                         <button
                           onClick={() => addPromoCard("promotionalSection")}
-                          disabled={!newPromoCard.gameTitle}
+                          disabled={
+                            !newPromoCard.gameTitle.trim() ||
+                            !newPromoCard.heading.trim() ||
+                            !newPromoCard.description.trim() ||
+                            !newPromoCard.image ||
+                            !!uploadingImage
+                          }
                           className={`w-full px-5 py-2 rounded-lg ${theme.button.success} transition-all flex items-center justify-center gap-2 ${
-                            !newPromoCard.gameTitle
+                            !newPromoCard.gameTitle.trim() ||
+                            !newPromoCard.heading.trim() ||
+                            !newPromoCard.description.trim() ||
+                            !newPromoCard.image ||
+                            !!uploadingImage
                               ? "opacity-50 cursor-not-allowed"
                               : "hover:shadow-lg"
                           }`}
@@ -2030,40 +2123,39 @@ const AdminHomePage: React.FC = () => {
                       >
                         Card Image
                       </label>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 gap-4">
                         <div>
                           <label
                             className={`block text-xs mb-1 ${theme.textSecondary}`}
                           >
-                            Upload Image (Base64)
+                            Upload Image
                           </label>
                           <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/gif,image/webp"
                             onChange={(e) =>
                               handleImageUpload(e, "newPromoCardTwoImage")
                             }
                             className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
+                            disabled={!!uploadingImage}
                           />
-                        </div>
-                        <div>
-                          <label
-                            className={`block text-xs mb-1 ${theme.textSecondary}`}
-                          >
-                            Or Image URL
-                          </label>
-                          <input
-                            type="text"
-                            placeholder="https://example.com/card-image.jpg"
-                            value={newPromoCardTwo.image}
-                            onChange={(e) =>
-                              setNewPromoCardTwo({
-                                ...newPromoCardTwo,
-                                image: e.target.value,
-                              })
-                            }
-                            className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
-                          />
+                          <p className={`text-xs mt-1 ${theme.textSecondary}`}>
+                            Uploads to the server. Click Add Card, then Save Changes.
+                          </p>
+                          {(newPromoCardTwo.image ||
+                            (imagePreviewField === "newPromoCardTwoImage" &&
+                              imagePreview)) && (
+                            <img
+                              src={
+                                imagePreviewField === "newPromoCardTwoImage" &&
+                                imagePreview
+                                  ? imagePreview
+                                  : newPromoCardTwo.image
+                              }
+                              alt="Offer image preview"
+                              className="mt-3 h-16 w-28 rounded object-cover"
+                            />
+                          )}
                         </div>
                       </div>
                     </div>
@@ -2114,7 +2206,7 @@ const AdminHomePage: React.FC = () => {
                         <label
                           className={`block text-sm font-medium mb-2 ${theme.text}`}
                         >
-                          Heading
+                          Heading <span className="text-red-500">*</span>
                         </label>
                         <input
                           type="text"
@@ -2177,7 +2269,7 @@ const AdminHomePage: React.FC = () => {
                         <label
                           className={`block text-sm font-medium mb-2 ${theme.text}`}
                         >
-                          Description
+                          Description <span className="text-red-500">*</span>
                         </label>
                         <textarea
                           placeholder="Describe the offer in detail..."
@@ -2216,9 +2308,19 @@ const AdminHomePage: React.FC = () => {
                       <div className="flex items-end">
                         <button
                           onClick={() => addPromoCard("promotionalSectionTwo")}
-                          disabled={!newPromoCardTwo.gameTitle}
+                          disabled={
+                            !newPromoCardTwo.gameTitle.trim() ||
+                            !newPromoCardTwo.heading.trim() ||
+                            !newPromoCardTwo.description.trim() ||
+                            !newPromoCardTwo.image ||
+                            !!uploadingImage
+                          }
                           className={`w-full px-5 py-2 rounded-lg ${theme.button.success} transition-all flex items-center justify-center gap-2 ${
-                            !newPromoCardTwo.gameTitle
+                            !newPromoCardTwo.gameTitle.trim() ||
+                            !newPromoCardTwo.heading.trim() ||
+                            !newPromoCardTwo.description.trim() ||
+                            !newPromoCardTwo.image ||
+                            !!uploadingImage
                               ? "opacity-50 cursor-not-allowed"
                               : "hover:shadow-lg transform hover:scale-105"
                           }`}
@@ -2247,10 +2349,17 @@ const AdminHomePage: React.FC = () => {
                       >
                         Hero Image
                       </label>
-                      {formData.catalogueSection.image && (
+                      {(formData.catalogueSection.image ||
+                        (imagePreviewField === "catalogueImage" &&
+                          imagePreview)) && (
                         <div className="mb-3 rounded-lg overflow-hidden border">
                           <img
-                            src={formData.catalogueSection.image}
+                            src={
+                              imagePreviewField === "catalogueImage" &&
+                              imagePreview
+                                ? imagePreview
+                                : formData.catalogueSection.image
+                            }
                             alt="Catalogue"
                             className="w-full h-48 object-cover"
                           />
@@ -2258,25 +2367,10 @@ const AdminHomePage: React.FC = () => {
                       )}
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/gif,image/webp"
                         onChange={(e) => handleImageUpload(e, "catalogueImage")}
                         className={`w-full mb-2 ${theme.input}`}
-                      />
-                      <input
-                        type="text"
-                        value={formData.catalogueSection.image}
-                        onChange={(e) => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            catalogueSection: {
-                              ...prev.catalogueSection,
-                              image: e.target.value,
-                            },
-                          }));
-                          setHasChanges(true);
-                        }}
-                        className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
-                        placeholder="Or enter image URL"
+                        disabled={!!uploadingImage}
                       />
                     </div>
 
@@ -2570,7 +2664,7 @@ const AdminHomePage: React.FC = () => {
                 <input
                   key={`upload-slide-${editingSliderSlide.index}`}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (file) {
@@ -2587,10 +2681,14 @@ const AdminHomePage: React.FC = () => {
                         const imageUrl = await uploadImage(
                           await compressImage(file, 1200, 0.8),
                         );
-                        setEditingSliderSlide({
-                          ...editingSliderSlide,
-                          data: { ...editingSliderSlide.data, url: imageUrl },
-                        });
+                        setEditingSliderSlide((previous) =>
+                          previous
+                            ? {
+                                ...previous,
+                                data: { ...previous.data, url: imageUrl },
+                              }
+                            : previous,
+                        );
                         setImagePreview(imageUrl);
                         setSuccess("Image uploaded successfully!");
                         setTimeout(() => setSuccess(null), 2000);
@@ -2606,26 +2704,6 @@ const AdminHomePage: React.FC = () => {
                   }}
                   className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
                   disabled={!!uploadingImage}
-                />
-              </div>
-
-              <div>
-                <label
-                  className={`block text-sm font-medium mb-2 ${theme.text}`}
-                >
-                  Or Image URL
-                </label>
-                <input
-                  type="text"
-                  placeholder="Image URL"
-                  value={editingSliderSlide.data.url}
-                  onChange={(e) =>
-                    setEditingSliderSlide({
-                      ...editingSliderSlide,
-                      data: { ...editingSliderSlide.data, url: e.target.value },
-                    })
-                  }
-                  className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
                 />
               </div>
 
@@ -2735,7 +2813,7 @@ const AdminHomePage: React.FC = () => {
                 <input
                   key={`upload-offer-${editingHeroOffer.index}`}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (file) {
@@ -2752,10 +2830,14 @@ const AdminHomePage: React.FC = () => {
                         const imageUrl = await uploadImage(
                           await compressImage(file, 1200, 0.8),
                         );
-                        setEditingHeroOffer({
-                          ...editingHeroOffer,
-                          data: { ...editingHeroOffer.data, image: imageUrl },
-                        });
+                        setEditingHeroOffer((previous) =>
+                          previous
+                            ? {
+                                ...previous,
+                                data: { ...previous.data, image: imageUrl },
+                              }
+                            : previous,
+                        );
                         setImagePreview(imageUrl);
                         setSuccess("Image uploaded successfully!");
                         setTimeout(() => setSuccess(null), 2000);
@@ -2771,26 +2853,6 @@ const AdminHomePage: React.FC = () => {
                   }}
                   className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
                   disabled={!!uploadingImage}
-                />
-              </div>
-
-              <div>
-                <label
-                  className={`block text-sm font-medium mb-2 ${theme.text}`}
-                >
-                  Or Image URL
-                </label>
-                <input
-                  type="text"
-                  placeholder="Image URL"
-                  value={editingHeroOffer.data.image}
-                  onChange={(e) =>
-                    setEditingHeroOffer({
-                      ...editingHeroOffer,
-                      data: { ...editingHeroOffer.data, image: e.target.value },
-                    })
-                  }
-                  className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
                 />
               </div>
 
@@ -2946,7 +3008,7 @@ const AdminHomePage: React.FC = () => {
                 </label>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/gif,image/webp"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     if (file) {
@@ -2963,10 +3025,17 @@ const AdminHomePage: React.FC = () => {
                         const imageUrl = await uploadImage(
                           await compressImage(file, 1200, 0.8),
                         );
-                        setEditingPromoCard({
-                          ...editingPromoCard,
-                          data: { ...editingPromoCard.data, image: imageUrl },
-                        });
+                        setEditingPromoCard((previous) =>
+                          previous
+                            ? {
+                                ...previous,
+                                data: {
+                                  ...previous.data,
+                                  image: imageUrl,
+                                },
+                              }
+                            : previous,
+                        );
                         setImagePreview(imageUrl);
                         setSuccess("Image uploaded successfully!");
                         setTimeout(() => setSuccess(null), 2000);
@@ -2981,26 +3050,6 @@ const AdminHomePage: React.FC = () => {
                   }}
                   className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
                   disabled={!!uploadingImage}
-                />
-              </div>
-
-              <div>
-                <label
-                  className={`block text-sm font-medium mb-2 ${theme.text}`}
-                >
-                  Or Image URL
-                </label>
-                <input
-                  type="text"
-                  placeholder="Image URL"
-                  value={editingPromoCard.data.image}
-                  onChange={(e) =>
-                    setEditingPromoCard({
-                      ...editingPromoCard,
-                      data: { ...editingPromoCard.data, image: e.target.value },
-                    })
-                  }
-                  className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
                 />
               </div>
 

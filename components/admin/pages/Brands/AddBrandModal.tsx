@@ -175,7 +175,7 @@ export default function AddBrandModal({ isOpen, onClose, onSave }: AddBrandModal
                         )}
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/gif,image/webp"
                           onChange={(e) => handleImageChange(e, 'logo')}
                           className="text-sm text-admin-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                         />
@@ -211,7 +211,7 @@ export default function AddBrandModal({ isOpen, onClose, onSave }: AddBrandModal
                         )}
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/gif,image/webp"
                           onChange={(e) => handleImageChange(e, 'cover')}
                           className="text-sm text-admin-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                         />
