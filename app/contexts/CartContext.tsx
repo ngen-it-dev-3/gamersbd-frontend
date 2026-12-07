@@ -85,7 +85,7 @@ export const CartProvider = ({
       const price = product.discountPrice || product.price || 0;
 
       return {
-        id: item._id,
+        _id: item._id,
         productId: product._id || item.product,
         name: product.name || 'Unknown Product',
         price: price,
@@ -226,6 +226,9 @@ export const CartProvider = ({
     setAddingItems(prev => new Set(prev).add(productId));
 
     try {
+      const platform = Array.isArray(product.platform)
+        ? product.platform[0] || "PS5"
+        : product.platform || "PS5";
       if (!isLoggedIn()) {
         // Guest mode
         const newItem: CartItem = {
@@ -234,9 +237,9 @@ export const CartProvider = ({
           name: product.name,
           price: product.discountPrice || product.price,
           quantity: quantity,
-          image: product.image || product.images?.[0],
+          image: product.image || product.images?.[0] || product.mainImage,
           inStock: true,
-          platform: product.platform || "PS5",
+          platform,
         };
 
         setItems(prevItems => {
@@ -265,7 +268,7 @@ export const CartProvider = ({
       const token = getAuthToken();
       const response = await axios.post(
         `${baseUrl}/api/cart/add`,
-        { productId, quantity, platform: product.platform || "PS5" },
+        { productId, quantity, platform },
         { headers: { 'Authorization': `Bearer ${token}` } }
       );
 

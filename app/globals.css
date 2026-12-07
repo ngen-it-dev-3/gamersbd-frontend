@@ -5,7 +5,7 @@
 @import "flatpickr/dist/flatpickr.css";
 
 /* Keep legacy storefront components themeable without changing admin or wishlist palettes. */
-@custom-variant dark (&:is([data-theme="dark"] #admin-root *, [data-theme="dark"] #wishlist-root *, [data-theme="light"] #storefront-root *:not(#wishlist-root *)));
+@custom-variant dark (&:is([data-theme="dark"] #admin-root, [data-theme="dark"] #admin-root *, [data-theme="dark"] #wishlist-root, [data-theme="dark"] #wishlist-root *, [data-theme="light"] #storefront-root *:not(#wishlist-root *)));
 
 /* Legacy storefront pages use dark utility colors as their default surfaces. */
 :root[data-theme="light"] #storefront-root

@@ -9,6 +9,7 @@ import { toast } from "react-hot-toast";
 import { useCurrency } from "../../app/contact/CurrencyContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
+import { useCart } from "../../app/contexts/CartContext";
 
 interface Product {
   _id: string;
@@ -23,6 +24,7 @@ interface Product {
   stock: number;
   availability: string;
   category: { _id: string; name: string };
+  brand?: string | { _id: string; name: string };
   platform: string[];
   rating?: string;
   soldCount: number;
@@ -41,6 +43,7 @@ interface ProductCardProps {
 const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
   const { formatPrice } = useCurrency();
   const { user } = useUserAuth();
+  const { addToCart: addProductToCart } = useCart();
   const { wishlist, addToWishlist, removeFromWishlist, checkInWishlist } =
     useWishlist();
   const [isHovered, setIsHovered] = useState(false);
@@ -74,18 +77,8 @@ const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
     e.stopPropagation();
 
     try {
-      const existingCart = JSON.parse(localStorage.getItem('cart') || '[]');
-      const existingItem = existingCart.find((item: any) => item._id === product._id);
-
-      if (existingItem) {
-        existingItem.quantity += 1;
-      } else {
-        existingCart.push({ ...product, quantity: 1 });
-      }
-
-      localStorage.setItem('cart', JSON.stringify(existingCart));
-      toast.success(`Added ${product.name} to cart!`);
-    } catch (error) {
+      await addProductToCart(product, 1);
+    } catch {
       toast.error('Failed to add to cart');
     }
   };
@@ -191,6 +184,11 @@ const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
           <p className="text-xs text-purple-400 mb-1 uppercase tracking-wider">
             {product.category?.name || "Product"}
           </p>
+          {product.brand && (
+            <p className="text-xs text-gray-400 mb-1">
+              {typeof product.brand === "string" ? product.brand : product.brand.name}
+            </p>
+          )}
 
           <h3 className="text-lg font-medium text-white mb-2 line-clamp-1 group-hover:text-purple-400 transition-colors">
             {product.name}

@@ -177,7 +177,7 @@
     cursor: pointer;
   }
   #admin-root {
-    @apply relative font-normal font-outfit z-1 bg-admin-gray-50;
+    @apply relative font-normal font-outfit z-1 bg-admin-gray-50 text-admin-gray-900 dark:bg-admin-gray-950 dark:text-admin-gray-100;
   }
 }
 
@@ -267,7 +267,7 @@
     @apply bg-admin-gray-200 rounded-full dark:bg-admin-gray-700;
   }
 }
-.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+:root[data-theme="dark"] #admin-root .custom-scrollbar::-webkit-scrollbar-thumb {
   background-color: #344054;
 }
 
@@ -389,7 +389,7 @@
   box-shadow: 0px 4px 8px -2px rgba(16, 24, 40, 0.1),
     0px 2px 4px -2px rgba(16, 24, 40, 0.06) !important;
 }
-.dark .flatpickr-calendar {
+:root[data-theme="dark"] .flatpickr-calendar {
   box-shadow: 0px 12px 16px -4px rgba(16, 24, 40, 0.08),
     0px 4px 6px -2px rgba(16, 24, 40, 0.03) !important;
 }
@@ -577,10 +577,10 @@ span.flatpickr-weekday,
   @apply inline-block mt-1;
   content: url("data:image/svg+xml,%3Csvg width='25' height='24' viewBox='0 0 25 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M9.50684 19L15.7568 12.75L9.50684 6.5' stroke='%23344054' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E%0A");
 }
-.dark .fc-button-group .fc-button.fc-prev-button:before {
+:root[data-theme="dark"] #admin-root .fc-button-group .fc-button.fc-prev-button:before {
   content: url("data:image/svg+xml,%3Csvg width='25' height='24' viewBox='0 0 25 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M16.0068 6L9.75684 12.25L16.0068 18.5' stroke='%2398A2B3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E%0A");
 }
-.dark .fc-button-group .fc-button.fc-next-button:before {
+:root[data-theme="dark"] #admin-root .fc-button-group .fc-button.fc-next-button:before {
   content: url("data:image/svg+xml,%3Csvg width='25' height='24' viewBox='0 0 25 24' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M9.50684 19L15.7568 12.75L9.50684 6.5' stroke='%2398A2B3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E%0A");
 }
 .fc-button-group .fc-button .fc-icon {
@@ -774,7 +774,7 @@ span.flatpickr-weekday,
   @apply !bg-admin-gray-200 !rounded-full dark:!bg-admin-gray-700 !opacity-100;
 }
 
-.dark .simplebar-scrollbar::before {
+:root[data-theme="dark"] #admin-root .simplebar-scrollbar::before {
   @apply !bg-admin-gray-700;
 }
 

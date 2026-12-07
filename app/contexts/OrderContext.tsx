@@ -1,9 +1,9 @@
 // app/contexts/OrderContext.tsx
 "use client";
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
-import { useUserAuth } from './UserAuthContext';
+import { useUserAuth, type User } from './UserAuthContext';
 
 export interface OrderItem {
   _id: string;
@@ -40,6 +40,31 @@ export interface PaymentDetails {
   currency?: string;
   status?: string;
   completedAt?: string;
+}
+
+interface CheckoutOrderData {
+  name?: string;
+  email?: string;
+  items: Array<{
+    product: string;
+    quantity: number;
+    platform?: string;
+  }>;
+  shippingAddress: ShippingAddress;
+  billingAddress?: ShippingAddress;
+  payment: PaymentDetails;
+  notes?: string;
+}
+
+interface CheckoutApiResponse {
+  success: boolean;
+  order: Order;
+  accountCreated?: boolean;
+  credentialsEmailSent?: boolean;
+  auth?: {
+    token: string;
+    user: User;
+  };
 }
 
 export interface StatusHistory {
@@ -100,7 +125,11 @@ interface OrderContextType {
   orders: Order[];
   currentOrder: Order | null;
   isLoading: boolean;
-  createOrder: (orderData: any) => Promise<Order | null>;
+  createOrder: (orderData: CheckoutOrderData) => Promise<{
+    order: Order;
+    accountCreated: boolean;
+    credentialsEmailSent?: boolean;
+  } | null>;
   getMyOrders: () => Promise<void>;
   getOrderById: (orderId: string) => Promise<Order | null>;
   cancelOrder: (orderId: string) => Promise<boolean>;
@@ -125,22 +154,26 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [orders, setOrders] = useState<Order[]>([]);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const { token, user } = useUserAuth();
+  const { token, user, establishSession } = useUserAuth();
 
   const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gamersbd-api.onrender.com';
 
   const getAuthHeaders = () => ({
-    headers: { 
-      Authorization: `Bearer ${token}`,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       'Content-Type': 'application/json'
     }
   });
 
   // @desc    Create new order from cart
-  const createOrder = async (orderData: any): Promise<Order | null> => {
+  const createOrder = async (orderData: CheckoutOrderData): Promise<{
+    order: Order;
+    accountCreated: boolean;
+    credentialsEmailSent?: boolean;
+  } | null> => {
     setIsLoading(true);
     try {
-      const response = await axios.post(
+      const response = await axios.post<CheckoutApiResponse>(
         `${API_URL}/api/orders/checkout`,
         orderData,
         getAuthHeaders()
@@ -148,13 +181,22 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       if (response.data.success) {
         setCurrentOrder(response.data.order);
-        toast.success('Order created successfully!');
-        return response.data.order;
+        if (response.data.auth?.token && response.data.auth.user) {
+          establishSession(response.data.auth.token, response.data.auth.user);
+        }
+        return {
+          order: response.data.order,
+          accountCreated: Boolean(response.data.accountCreated),
+          credentialsEmailSent: response.data.credentialsEmailSent,
+        };
       }
       return null;
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create order error:', error);
-      toast.error(error.response?.data?.message || 'Failed to create order');
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      toast.error(message || 'Failed to create order');
       return null;
     } finally {
       setIsLoading(false);

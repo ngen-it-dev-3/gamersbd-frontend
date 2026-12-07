@@ -29,6 +29,8 @@ import {
   FaYoutube as Youtube,
 } from "react-icons/fa";
 import { faqService, FAQ, Category } from "../../services/faq.service";
+import { toast } from "react-hot-toast";
+import Link from "next/link";
 
 // FAQ Item Component
 const FAQItem = ({
@@ -63,24 +65,16 @@ const FAQItem = ({
           <h3 className="text-lg font-semibold text-white group-hover:text-purple-400 transition-colors pr-8">
             {faq.question}
           </h3>
-          {faq.popular && (
-            <span className="inline-flex items-center gap-1 mt-2 px-2 py-0.5 bg-purple-500/10 text-purple-400 text-xs rounded-full border border-purple-500/20">
-              <Sparkles className="w-3 h-3" />
-              Popular
-            </span>
-          )}
         </div>
         <ChevronDown
-          className={`w-5 h-5 text-gray-400 transition-transform duration-300 ${
-            isOpen ? "rotate-180" : ""
-          }`}
+          className={`w-5 h-5 text-gray-400 transition-transform duration-300 ${isOpen ? "rotate-180" : ""
+            }`}
         />
       </button>
 
       <div
-        className={`overflow-hidden transition-all duration-300 ${
-          isOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
-        }`}
+        className={`overflow-hidden transition-all duration-300 ${isOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
+          }`}
       >
         <div className="px-6 pb-4">
           <div className="border-t border-gray-800 pt-4">
@@ -112,22 +106,20 @@ const FAQItem = ({
                 <button
                   onClick={() => handleHelpful(true)}
                   disabled={submitting}
-                  className={`p-2 rounded-lg transition-all ${
-                    helpful === true
+                  className={`p-2 rounded-lg transition-all ${helpful === true
                       ? "bg-green-500/20 text-green-400"
                       : "hover:bg-white/5 text-gray-400"
-                  }`}
+                    }`}
                 >
                   <ThumbsUp className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => handleHelpful(false)}
                   disabled={submitting}
-                  className={`p-2 rounded-lg transition-all ${
-                    helpful === false
+                  className={`p-2 rounded-lg transition-all ${helpful === false
                       ? "bg-red-500/20 text-red-400"
                       : "hover:bg-white/5 text-gray-400"
-                  }`}
+                    }`}
                 >
                   <ThumbsDown className="w-4 h-4" />
                 </button>
@@ -157,18 +149,16 @@ const CategoryCard = ({
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-3 p-4 rounded-xl border transition-all duration-300 w-full ${
-        selected
+      className={`flex items-center gap-3 p-4 rounded-xl border transition-all duration-300 w-full ${selected
           ? "bg-purple-600 border-purple-500 text-white"
           : "bg-[#2A2A2A] border-gray-800 text-gray-400 hover:border-purple-500/50 hover:text-purple-400"
-      }`}
+        }`}
     >
       <Icon className="w-5 h-5" />
       <span className="font-medium flex-1 text-left">{category.name}</span>
       <span
-        className={`text-sm px-2 py-1 rounded-full ${
-          selected ? "bg-white/20 text-white" : "bg-[#1a1a1a] text-gray-500"
-        }`}
+        className={`text-sm px-2 py-1 rounded-full ${selected ? "bg-white/20 text-white" : "bg-[#1a1a1a] text-gray-500"
+          }`}
       >
         {count}
       </span>
@@ -209,11 +199,22 @@ const SearchBar = ({ onSearch }: { onSearch: (query: string) => void }) => {
 };
 
 // Contact Card Component
-const ContactCard = ({ icon: Icon, title, description, action, link }: any) => (
-  <a
-    href={link}
-    className="group bg-[#2A2A2A] rounded-xl p-6 border border-gray-800 hover:border-purple-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-purple-500/5"
-  >
+const ContactCard = ({
+  icon: Icon,
+  title,
+  description,
+  action,
+  link,
+  onClick,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  description: string;
+  action: string;
+  link?: string;
+  onClick?: () => void;
+}) => {
+  const content = (
     <div className="flex items-start gap-4">
       <div className="p-3 bg-gradient-to-br from-purple-600/20 to-indigo-600/20 rounded-xl group-hover:scale-110 transition-transform duration-300">
         <Icon className="w-6 h-6 text-purple-400" />
@@ -227,8 +228,14 @@ const ContactCard = ({ icon: Icon, title, description, action, link }: any) => (
         </span>
       </div>
     </div>
-  </a>
-);
+  );
+  const className = "group bg-[#2A2A2A] rounded-xl p-6 border border-gray-800 hover:border-purple-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-purple-500/5 text-left";
+  return onClick ? (
+    <button type="button" onClick={onClick} className={className}>{content}</button>
+  ) : (
+    <a href={link} className={className}>{content}</a>
+  );
+};
 
 // Quick Help Component
 const QuickHelp = () => (
@@ -242,9 +249,9 @@ const QuickHelp = () => (
         Can't find what you're looking for? Our support team is here to help
         24/7.
       </p>
-      <button className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-medium rounded-xl transition-all duration-300 transform hover:scale-105">
+      <Link href="/contact" className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-medium rounded-xl transition-all duration-300 transform hover:scale-105">
         Contact Support
-      </button>
+      </Link>
     </div>
   </div>
 );
@@ -291,7 +298,7 @@ const FAQPage = () => {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [openFaqs, setOpenFaqs] = useState<string[]>([]);
-  
+
   const abortControllerRef = useRef<AbortController | null>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -310,7 +317,7 @@ const FAQPage = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
-    
+
     // Create new abort controller
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
@@ -320,7 +327,7 @@ const FAQPage = () => {
       const params: any = {};
       if (selectedCategory !== "all") params.category = selectedCategory;
       if (searchQuery) params.search = searchQuery;
-      
+
       const { data, categories: catData } = await faqService.getAllFAQs(params, abortController.signal);
       setFaqs(data);
       setCategories(catData);
@@ -340,11 +347,11 @@ const FAQPage = () => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
-    
+
     debounceTimerRef.current = setTimeout(() => {
       fetchFAQs();
     }, 500);
-    
+
     return () => {
       if (debounceTimerRef.current) {
         clearTimeout(debounceTimerRef.current);
@@ -366,6 +373,17 @@ const FAQPage = () => {
       await faqService.markHelpful(id, helpful);
     } catch (error) {
       console.error("Error marking helpful:", error);
+      toast.error("Could not save your feedback. Please try again.");
+    }
+  };
+
+  const copySupportPhone = async () => {
+    try {
+      await navigator.clipboard.writeText("+880291100348");
+      toast.success("Support phone number copied");
+    } catch (error) {
+      console.error("Could not copy support phone number:", error);
+      toast.error("Could not copy the phone number");
     }
   };
 
@@ -565,9 +583,9 @@ const FAQPage = () => {
               <ContactCard
                 icon={Phone}
                 title="Phone Support"
-                description="Speak with a representative"
-                action="Call Now"
-                link="tel:+18001234567"
+                description="Copy our support number: +88 02 91100348"
+                action="Copy Number"
+                onClick={copySupportPhone}
               />
             </div>
 

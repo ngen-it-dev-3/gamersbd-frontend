@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
+import { toast } from "react-hot-toast";
 import { 
   Search, 
   Eye, 
@@ -7,18 +8,13 @@ import {
   CheckCircle, 
   XCircle, 
   Clock, 
-  Truck, 
   Package, 
   AlertCircle,
-  RefreshCw,
   DollarSign,
   Users,
-  ShoppingBag,
   CreditCard,
   MapPin,
-  Filter,
   ThumbsUp,
-  ThumbsDown,
   Loader2
 } from "lucide-react";
 
@@ -74,6 +70,10 @@ const AllPendingOrders = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
   const [processingAction, setProcessingAction] = useState<string | null>(null);
+  const [actionConfirmation, setActionConfirmation] = useState<{
+    orderId: string;
+    action: "approve" | "reject" | "confirm-payment";
+  } | null>(null);
 
   // Get token
   const getAuthToken = () => {
@@ -99,7 +99,9 @@ const AllPendingOrders = () => {
       try {
         const sessionUser = JSON.parse(sessionUserStr);
         return sessionUser.role;
-      } catch (error) {}
+      } catch (error) {
+        console.error("Error parsing session user role:", error);
+      }
     }
     
     try {
@@ -108,7 +110,9 @@ const AllPendingOrders = () => {
         const authUser = JSON.parse(authUserStr);
         return authUser.user?.role;
       }
-    } catch (error) {}
+    } catch (error) {
+      console.error("Error parsing auth user role:", error);
+    }
     
     return null;
   };
@@ -132,7 +136,7 @@ const AllPendingOrders = () => {
     try {
       setLoading(true);
       const response = await fetch(
-        `${API_ROOT_URL}/orders?page=1&limit=100`,
+        `${API_ROOT_URL}/orders?status=pending&page=1&limit=100`,
         {
           method: "GET",
           headers: {
@@ -152,9 +156,26 @@ const AllPendingOrders = () => {
 
       const data = await response.json();
       if (data.success) {
-        const pendingOrders = (data.orders || []).filter(
-          (order: Order) => order.status === "pending"
-        );
+        const pendingOrders: Order[] = data.orders || [];
+        for (let page = 2; page <= (data.pages || 1); page += 1) {
+          const pageResponse = await fetch(
+            `${API_ROOT_URL}/orders?status=pending&page=${page}&limit=100`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+            },
+          );
+          if (!pageResponse.ok) {
+            throw new Error(`Failed to load pending orders page ${page}`);
+          }
+          const pageData = await pageResponse.json();
+          if (!pageData.success) {
+            throw new Error(pageData.message || `Failed to load page ${page}`);
+          }
+          pendingOrders.push(...(pageData.orders || []));
+        }
         setOrders(pendingOrders);
         setFilteredOrders(pendingOrders);
       } else {
@@ -179,9 +200,9 @@ const AllPendingOrders = () => {
     // Search filter
     if (searchTerm) {
       result = result.filter(order =>
-        order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.user.email.toLowerCase().includes(searchTerm.toLowerCase())
+        (order.orderNumber || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        order.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        order.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
@@ -222,11 +243,12 @@ const AllPendingOrders = () => {
         // Remove from pending list
         setOrders(prev => prev.filter(order => order._id !== orderId));
         setFilteredOrders(prev => prev.filter(order => order._id !== orderId));
-        alert("Order approved successfully!");
+        setShowDetailsModal(false);
+        toast.success("Order approved successfully");
       }
     } catch (error) {
       console.error("Error approving order:", error);
-      alert("Failed to approve order");
+      toast.error("Failed to approve order");
     } finally {
       setProcessingAction(null);
     }
@@ -234,8 +256,6 @@ const AllPendingOrders = () => {
 
   // Reject/Cancel order
   const rejectOrder = async (orderId: string) => {
-    if (!confirm("Are you sure you want to reject this order?")) return;
-    
     setProcessingAction(orderId);
     const token = getAuthToken();
     
@@ -261,11 +281,12 @@ const AllPendingOrders = () => {
       if (data.success) {
         setOrders(prev => prev.filter(order => order._id !== orderId));
         setFilteredOrders(prev => prev.filter(order => order._id !== orderId));
-        alert("Order rejected successfully!");
+        setShowDetailsModal(false);
+        toast.success("Order rejected successfully");
       }
     } catch (error) {
       console.error("Error rejecting order:", error);
-      alert("Failed to reject order");
+      toast.error("Failed to reject order");
     } finally {
       setProcessingAction(null);
     }
@@ -307,11 +328,13 @@ const AllPendingOrders = () => {
             ? { ...order, payment: { ...order.payment, status: "completed" } }
             : order
         ));
-        alert("Payment confirmed successfully!");
+        toast.success("Payment confirmed successfully");
+      } else {
+        throw new Error(data.message || "Failed to confirm payment");
       }
     } catch (error) {
       console.error("Error confirming payment:", error);
-      alert("Failed to confirm payment");
+      toast.error(error instanceof Error ? error.message : "Failed to confirm payment");
     } finally {
       setProcessingAction(null);
     }
@@ -407,17 +430,17 @@ const AllPendingOrders = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-admin-gray-50 to-admin-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-admin-gray-50 to-admin-gray-100 dark:from-admin-gray-900 dark:to-admin-gray-900">
       <div className="p-6 lg:p-8">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl lg:text-4xl font-bold text-admin-gray-900 mb-2">Pending Orders</h1>
-          <p className="text-admin-gray-600">Review and manage pending customer orders</p>
+          <h1 className="text-3xl lg:text-4xl font-bold text-admin-gray-900 dark:text-admin-white mb-2">Pending Orders</h1>
+          <p className="text-admin-gray-600 dark:text-admin-gray-300">Review and manage pending customer orders</p>
         </div>
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-          <div className="bg-admin-white rounded-2xl shadow-sm p-5 border border-admin-gray-100 hover:shadow-md transition-shadow">
+          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-sm p-5 border border-admin-gray-100 dark:border-admin-gray-700 hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Total Pending</p>
@@ -428,7 +451,7 @@ const AllPendingOrders = () => {
               </div>
             </div>
           </div>
-          <div className="bg-admin-white rounded-2xl shadow-sm p-5 border border-admin-gray-100 hover:shadow-md transition-shadow">
+          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-sm p-5 border border-admin-gray-100 dark:border-admin-gray-700 hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Payment Pending</p>
@@ -439,7 +462,7 @@ const AllPendingOrders = () => {
               </div>
             </div>
           </div>
-          <div className="bg-admin-white rounded-2xl shadow-sm p-5 border border-admin-gray-100 hover:shadow-md transition-shadow">
+          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-sm p-5 border border-admin-gray-100 dark:border-admin-gray-700 hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Payment Completed</p>
@@ -450,7 +473,7 @@ const AllPendingOrders = () => {
               </div>
             </div>
           </div>
-          <div className="bg-admin-white rounded-2xl shadow-sm p-5 border border-admin-gray-100 hover:shadow-md transition-shadow">
+          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-sm p-5 border border-admin-gray-100 dark:border-admin-gray-700 hover:shadow-md transition-shadow">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Total Revenue</p>
@@ -464,7 +487,7 @@ const AllPendingOrders = () => {
         </div>
 
         {/* Filters Bar */}
-        <div className="bg-admin-white rounded-2xl shadow-sm border border-admin-gray-100 p-4 mb-6">
+        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-sm border border-admin-gray-100 dark:border-admin-gray-700 p-4 mb-6">
           <div className="flex flex-col lg:flex-row gap-4">
             <div className="flex-1">
               <div className="relative">
@@ -474,7 +497,7 @@ const AllPendingOrders = () => {
                   placeholder="Search by order #, customer name, email..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 border border-admin-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-xl bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
                 />
               </div>
             </div>
@@ -482,7 +505,7 @@ const AllPendingOrders = () => {
               <select
                 value={paymentFilter}
                 onChange={(e) => setPaymentFilter(e.target.value)}
-                className="px-4 py-2 border border-admin-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 bg-admin-white"
+                className="px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
               >
                 <option value="all">All Payments</option>
                 <option value="pending">Payment Pending</option>
@@ -493,10 +516,10 @@ const AllPendingOrders = () => {
         </div>
 
         {/* Orders Table */}
-        <div className="bg-admin-white rounded-2xl shadow-sm border border-admin-gray-100 overflow-hidden">
+        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-sm border border-admin-gray-100 dark:border-admin-gray-700 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-admin-gray-200">
-              <thead className="bg-admin-gray-50">
+              <thead className="bg-admin-gray-50 dark:bg-admin-gray-700">
                 <tr>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-admin-gray-500 uppercase tracking-wider">Order #</th>
                   <th className="px-6 py-4 text-left text-xs font-semibold text-admin-gray-500 uppercase tracking-wider">Customer</th>
@@ -506,7 +529,7 @@ const AllPendingOrders = () => {
                   <th className="px-6 py-4 text-left text-xs font-semibold text-admin-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
-              <tbody className="bg-admin-white divide-y divide-admin-gray-200">
+              <tbody className="bg-admin-white dark:bg-admin-gray-800 divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
                 {currentOrders.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-6 py-12 text-center text-admin-gray-500">
@@ -516,21 +539,21 @@ const AllPendingOrders = () => {
                   </tr>
                 ) : (
                   currentOrders.map((order) => (
-                    <tr key={order._id} className="hover:bg-admin-gray-50 transition-colors">
+                    <tr key={order._id} className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors">
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-semibold text-admin-gray-900">{order.orderNumber}</div>
+                        <div className="text-sm font-semibold text-admin-gray-900 dark:text-admin-white">{order.orderNumber}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-admin-gray-900">{order.user?.name}</div>
-                        <div className="text-sm text-admin-gray-500">{order.user?.email}</div>
+                        <div className="text-sm font-medium text-admin-gray-900 dark:text-admin-white">{order.user?.name}</div>
+                        <div className="text-sm text-admin-gray-500 dark:text-admin-gray-400">{order.user?.email}</div>
                         <div className="text-xs text-admin-gray-400">{order.user?.phone || 'No phone'}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-bold text-admin-gray-900">৳{order.total.toLocaleString()}</div>
-                        <div className="text-xs text-admin-gray-500">{order.items?.length || 0} items</div>
+                        <div className="text-sm font-bold text-admin-gray-900 dark:text-admin-white">৳{order.total.toLocaleString()}</div>
+                        <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">{order.items?.length || 0} items</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-admin-gray-900 capitalize">
+                        <div className="text-sm text-admin-gray-900 dark:text-admin-white capitalize">
                           {order.payment?.method?.replace(/_/g, " ")}
                         </div>
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-medium mt-1 ${getPaymentBadge(order.payment?.status || 'pending')}`}>
@@ -557,7 +580,7 @@ const AllPendingOrders = () => {
                           {/* Confirm Payment (if payment pending) */}
                           {order.payment?.status === "pending" && (
                             <button
-                              onClick={() => confirmPayment(order._id)}
+                              onClick={() => setActionConfirmation({ orderId: order._id, action: "confirm-payment" })}
                               disabled={processingAction === order._id}
                               className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition disabled:opacity-50"
                               title="Confirm Payment"
@@ -572,7 +595,7 @@ const AllPendingOrders = () => {
 
                           {/* Approve Order */}
                           <button
-                            onClick={() => approveOrder(order._id)}
+                            onClick={() => setActionConfirmation({ orderId: order._id, action: "approve" })}
                             disabled={processingAction === order._id}
                             className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition disabled:opacity-50"
                             title="Approve Order"
@@ -586,7 +609,7 @@ const AllPendingOrders = () => {
 
                           {/* Reject Order */}
                           <button
-                            onClick={() => rejectOrder(order._id)}
+                            onClick={() => setActionConfirmation({ orderId: order._id, action: "reject" })}
                             disabled={processingAction === order._id}
                             className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition disabled:opacity-50"
                             title="Reject Order"
@@ -646,25 +669,25 @@ const AllPendingOrders = () => {
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="fixed inset-0 bg-admin-black bg-opacity-50 backdrop-blur-sm" onClick={() => setShowDetailsModal(false)} />
           <div className="relative min-h-screen flex items-center justify-center p-4">
-            <div className="relative bg-admin-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="sticky top-0 bg-admin-white border-b border-admin-gray-200 px-6 py-4 flex justify-between items-center">
-                <h3 className="text-xl font-bold text-admin-gray-900">Order Details - {selectedOrder.orderNumber}</h3>
-                <button onClick={() => setShowDetailsModal(false)} className="text-admin-gray-400 hover:text-admin-gray-600">
+            <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-2xl text-admin-gray-900 dark:text-admin-gray-100 shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+              <div className="sticky top-0 bg-admin-white dark:bg-admin-gray-800 border-b border-admin-gray-200 dark:border-admin-gray-700 px-6 py-4 flex justify-between items-center">
+                <h3 className="text-xl font-bold text-admin-gray-900 dark:text-admin-white">Order Details - {selectedOrder.orderNumber}</h3>
+                <button onClick={() => setShowDetailsModal(false)} className="text-admin-gray-400 hover:text-admin-gray-600 dark:hover:text-admin-gray-200">
                   <XCircle className="w-6 h-6" />
                 </button>
               </div>
               <div className="p-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div className="bg-admin-gray-50 rounded-xl p-4">
-                    <h4 className="font-semibold text-admin-gray-900 mb-3 flex items-center gap-2">
+                  <div className="bg-admin-gray-50 dark:bg-admin-gray-700 rounded-xl p-4">
+                    <h4 className="font-semibold text-admin-gray-900 dark:text-admin-white mb-3 flex items-center gap-2">
                       <Users className="w-4 h-4" /> Customer Information
                     </h4>
                     <p className="text-sm"><strong>Name:</strong> {selectedOrder.user?.name}</p>
                     <p className="text-sm"><strong>Email:</strong> {selectedOrder.user?.email}</p>
                     <p className="text-sm"><strong>Phone:</strong> {selectedOrder.user?.phone || 'N/A'}</p>
                   </div>
-                  <div className="bg-admin-gray-50 rounded-xl p-4">
-                    <h4 className="font-semibold text-admin-gray-900 mb-3 flex items-center gap-2">
+                  <div className="bg-admin-gray-50 dark:bg-admin-gray-700 rounded-xl p-4">
+                    <h4 className="font-semibold text-admin-gray-900 dark:text-admin-white mb-3 flex items-center gap-2">
                       <CreditCard className="w-4 h-4" /> Payment Information
                     </h4>
                     <p className="text-sm"><strong>Method:</strong> {selectedOrder.payment?.method?.replace(/_/g, ' ')}</p>
@@ -680,8 +703,8 @@ const AllPendingOrders = () => {
                 </div>
 
                 {selectedOrder.shippingAddress && (
-                  <div className="bg-admin-gray-50 rounded-xl p-4 mb-6">
-                    <h4 className="font-semibold text-admin-gray-900 mb-3 flex items-center gap-2">
+                  <div className="bg-admin-gray-50 dark:bg-admin-gray-700 rounded-xl p-4 mb-6">
+                    <h4 className="font-semibold text-admin-gray-900 dark:text-admin-white mb-3 flex items-center gap-2">
                       <MapPin className="w-4 h-4" /> Shipping Address
                     </h4>
                     <p className="text-sm">{selectedOrder.shippingAddress.fullName}</p>
@@ -692,10 +715,10 @@ const AllPendingOrders = () => {
                   </div>
                 )}
 
-                <h4 className="font-semibold text-admin-gray-900 mb-3">Order Items</h4>
+                <h4 className="font-semibold text-admin-gray-900 dark:text-admin-white mb-3">Order Items</h4>
                 <div className="border rounded-xl overflow-hidden mb-6">
                   <table className="min-w-full divide-y divide-admin-gray-200">
-                    <thead className="bg-admin-gray-50">
+                    <thead className="bg-admin-gray-50 dark:bg-admin-gray-700">
                       <tr>
                         <th className="px-4 py-3 text-left text-xs font-medium text-admin-gray-500">Product</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-admin-gray-500">Platform</th>
@@ -742,7 +765,14 @@ const AllPendingOrders = () => {
                 {/* Action Buttons in Modal */}
                 <div className="flex gap-3 mt-6 pt-6 border-t border-admin-gray-200">
                   <button
-                    onClick={() => approveOrder(selectedOrder._id)}
+                    onClick={() => setShowDetailsModal(false)}
+                    disabled={processingAction === selectedOrder._id}
+                    className="px-4 py-2 bg-admin-gray-100 dark:bg-admin-gray-700 hover:bg-admin-gray-200 dark:hover:bg-admin-gray-600 text-admin-gray-700 dark:text-admin-gray-100 rounded-lg transition disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => setActionConfirmation({ orderId: selectedOrder._id, action: "approve" })}
                     disabled={processingAction === selectedOrder._id}
                     className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 text-admin-white rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
                   >
@@ -750,7 +780,7 @@ const AllPendingOrders = () => {
                     Approve Order
                   </button>
                   <button
-                    onClick={() => rejectOrder(selectedOrder._id)}
+                    onClick={() => setActionConfirmation({ orderId: selectedOrder._id, action: "reject" })}
                     disabled={processingAction === selectedOrder._id}
                     className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-admin-white rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
                   >
@@ -759,6 +789,54 @@ const AllPendingOrders = () => {
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {actionConfirmation && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-admin-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-admin-gray-200 bg-admin-white p-6 text-admin-gray-900 shadow-2xl dark:border-admin-gray-700 dark:bg-admin-gray-800 dark:text-admin-gray-100">
+            <h3 className="text-lg font-bold dark:text-admin-white">
+              {actionConfirmation.action === "approve"
+                ? "Approve order?"
+                : actionConfirmation.action === "reject"
+                  ? "Reject order?"
+                  : "Confirm payment?"}
+            </h3>
+            <p className="mt-2 text-sm text-admin-gray-600 dark:text-admin-gray-300">
+              {actionConfirmation.action === "approve"
+                ? "This order will be confirmed and removed from pending orders."
+                : actionConfirmation.action === "reject"
+                  ? "This order will be cancelled and removed from pending orders."
+                  : "The payment status for this order will be marked as completed."}
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setActionConfirmation(null)}
+                className="rounded-lg bg-admin-gray-100 px-4 py-2 text-admin-gray-700 transition hover:bg-admin-gray-200 dark:bg-admin-gray-700 dark:text-admin-gray-100 dark:hover:bg-admin-gray-600"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  const { orderId, action } = actionConfirmation;
+                  setActionConfirmation(null);
+                  if (action === "approve") void approveOrder(orderId);
+                  else if (action === "reject") void rejectOrder(orderId);
+                  else void confirmPayment(orderId);
+                }}
+                className={`rounded-lg px-4 py-2 text-admin-white transition ${
+                  actionConfirmation.action === "reject"
+                    ? "bg-red-600 hover:bg-red-700"
+                    : "bg-green-600 hover:bg-green-700"
+                }`}
+              >
+                {actionConfirmation.action === "approve"
+                  ? "Approve"
+                  : actionConfirmation.action === "reject"
+                    ? "Reject"
+                    : "Confirm Payment"}
+              </button>
             </div>
           </div>
         </div>

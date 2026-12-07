@@ -38,7 +38,13 @@ const currencies: Currency[] = [
 ];
 
 interface PaymentMethodType {
-  id: string;
+  id:
+    | "bkash"
+    | "nagad"
+    | "rocket"
+    | "credit_card"
+    | "debit_card"
+    | "cash_on_delivery";
   name: string;
   icon: React.ElementType;
   description: string;
@@ -49,13 +55,13 @@ export default function CheckoutPage() {
   const {
     items,
     subtotal,
-    clearCart,
+    clearGuestCart,
     isLoading: cartLoading,
     updateQuantity,
     removeFromCart,
   } = useCart();
   const { createOrder, isLoading: orderLoading } = useOrder();
-  const { user, token } = useUserAuth();
+  const { user, isLoading: authLoading } = useUserAuth();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>(
@@ -75,6 +81,7 @@ export default function CheckoutPage() {
     country: "Bangladesh",
     phone: user?.phone || "",
   });
+  const [email, setEmail] = useState(user?.email || "");
 
   const [paymentMethod, setPaymentMethod] = useState<
     | "bkash"
@@ -123,21 +130,17 @@ export default function CheckoutPage() {
     },
   ];
 
-  // Check if user is logged in
+  // Keep the address defaults in sync when an existing session loads.
   useEffect(() => {
-    if (!user && !cartLoading) {
-      toast.error("Please login to checkout");
-      router.push("/auth?redirect=/checkout");
+    if (user) {
+      setEmail(user.email);
+      setShippingAddress((prev) => ({
+        ...prev,
+        fullName: prev.fullName || user.name,
+        phone: prev.phone || user.phone || "",
+      }));
     }
-  }, [user, cartLoading, router]);
-
-  // Redirect if cart is empty
-  useEffect(() => {
-    if (!cartLoading && items.length === 0) {
-      toast.error("Your cart is empty");
-      // router.push("/cart");
-    }
-  }, [items, cartLoading, router]);
+  }, [user]);
 
   // Convert price based on selected currency
   const convertPrice = (priceInBDT: number) => {
@@ -156,7 +159,7 @@ export default function CheckoutPage() {
   // Calculate totals with conversion
   const subtotalInBDT = subtotal;
   const shippingCostInBDT = subtotalInBDT > 10000 ? 0 : 100;
-  const taxInBDT = subtotalInBDT * 0.1;
+  const taxInBDT = Math.round(subtotalInBDT * 0.1 * 100) / 100;
   const totalInBDT = subtotalInBDT + shippingCostInBDT + taxInBDT;
 
   // Save currency preference
@@ -229,22 +232,37 @@ export default function CheckoutPage() {
   };
 
   const validateShippingAddress = () => {
-    if (!shippingAddress.fullName) return "Full name is required";
-    if (!shippingAddress.addressLine1) return "Address is required";
-    if (!shippingAddress.city) return "City is required";
-    if (!shippingAddress.state) return "State is required";
-    if (!shippingAddress.postalCode) return "Postal code is required";
-    if (!shippingAddress.country) return "Country is required";
-    if (!shippingAddress.phone) return "Phone number is required";
+    if (!shippingAddress.fullName.trim()) return "Full name is required";
+    if (!user && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return "Enter a valid email address";
+    }
+    if (!shippingAddress.addressLine1.trim()) return "Address is required";
+    if (!shippingAddress.city.trim()) return "City is required";
+    if (!shippingAddress.state.trim()) return "State is required";
+    if (!shippingAddress.postalCode.trim()) return "Postal code is required";
+    if (!shippingAddress.country.trim()) return "Country is required";
+    if (!shippingAddress.phone.trim()) return "Phone number is required";
+    return null;
+  };
+
+  const validateBillingAddress = () => {
+    if (useBillingSameAsShipping) return null;
+    if (!billingAddress.fullName.trim()) return "Billing full name is required";
+    if (!billingAddress.addressLine1.trim()) return "Billing address is required";
+    if (!billingAddress.city.trim()) return "Billing city is required";
+    if (!billingAddress.state.trim()) return "Billing state is required";
+    if (!billingAddress.postalCode.trim()) return "Billing postal code is required";
+    if (!billingAddress.country.trim()) return "Billing country is required";
+    if (!billingAddress.phone.trim()) return "Billing phone number is required";
     return null;
   };
 
   const validatePayment = () => {
     if (paymentMethod === "cash_on_delivery") return null;
 
-    const onlineMethods = ["bkash", "nagad", "rocket"];
-    if (onlineMethods.includes(paymentMethod)) {
-      if (!paymentDetails.transactionId) return "Transaction ID is required";
+    if (!paymentDetails.transactionId.trim()) return "Transaction ID is required";
+    const mobileMethods = ["bkash", "nagad", "rocket"];
+    if (mobileMethods.includes(paymentMethod)) {
       if (!paymentDetails.mobileNumber) return "Mobile number is required";
     }
 
@@ -252,10 +270,8 @@ export default function CheckoutPage() {
   };
 
   const handlePlaceOrder = async () => {
-    // Check if user is logged in
-    if (!user || !token) {
-      toast.error("Please login to place order");
-      router.push("/auth?redirect=/checkout");
+    if (authLoading) {
+      toast.error("Please wait while we prepare checkout");
       return;
     }
 
@@ -263,6 +279,12 @@ export default function CheckoutPage() {
     const addressError = validateShippingAddress();
     if (addressError) {
       toast.error(addressError);
+      return;
+    }
+
+    const billingAddressError = validateBillingAddress();
+    if (billingAddressError) {
+      toast.error(billingAddressError);
       return;
     }
 
@@ -277,14 +299,15 @@ export default function CheckoutPage() {
 
     // Prepare cart items for order - FIXED: Use _id or id
     const orderItems = items.map((item) => ({
-      product: item._id || item._id, // Works with both _id and id
+      product: item.productId,
       quantity: item.quantity,
       platform: item.platform || "PC",
-      priceAtTime: item.price,
     }));
 
     // Prepare order data
     const orderData = {
+      name: shippingAddress.fullName.trim(),
+      ...(!user ? { email: email.trim().toLowerCase() } : {}),
       items: orderItems,
       shippingAddress: {
         fullName: shippingAddress.fullName,
@@ -327,20 +350,24 @@ export default function CheckoutPage() {
       notes: notes || undefined,
     };
 
-    console.log("Submitting order:", orderData);
-
-    const order = await createOrder(orderData);
-
-    if (order) {
-      // Clear cart
-      await clearCart();
-
-      // Redirect to order confirmation
-      toast.success("Order placed successfully!");
-      router.push(`/order-confirmation/${order._id}`);
+    try {
+      const result = await createOrder(orderData);
+      if (result) {
+        clearGuestCart();
+        if (result.accountCreated && result.credentialsEmailSent === false) {
+          toast.error(
+            "Order placed, but we couldn't email your temporary password. Use Forgot password to set one."
+          );
+        } else if (result.accountCreated) {
+          toast.success("Order placed! Your account details were emailed to you.");
+        } else {
+          toast.success("Order placed successfully!");
+        }
+        router.push(`/order-confirmation/${result.order._id}`);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
   };
 
   if (cartLoading) {
@@ -352,7 +379,22 @@ export default function CheckoutPage() {
   }
 
   if (items.length === 0) {
-    return null;
+    return (
+      <div className="min-h-[60vh] bg-[#1a1a1a] px-4 py-16 text-center">
+        <div className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#242424] p-8">
+          <h1 className="text-2xl font-bold text-white">Your cart is empty</h1>
+          <p className="mt-2 text-gray-400">
+            Add something to your cart and come back to complete your order.
+          </p>
+          <Link
+            href="/shop"
+            className="mt-6 inline-flex rounded-lg bg-purple-600 px-6 py-3 font-semibold text-white transition hover:bg-purple-700"
+          >
+            Continue shopping
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -428,12 +470,37 @@ export default function CheckoutPage() {
               <div className="flex items-center gap-3 mb-4">
                 <MapPin className="w-5 h-5 text-purple-400" />
                 <h2 className="text-xl font-bold text-white">
-                  Shipping Information
+                  Contact & Shipping
                 </h2>
               </div>
 
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      Email address *
+                    </label>
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      readOnly={Boolean(user)}
+                      className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none read-only:cursor-not-allowed read-only:opacity-70"
+                      placeholder="you@example.com"
+                    />
+                    {!user && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        We’ll create your account and email your temporary password.{" "}
+                        <Link
+                          href="/auth?redirect=/checkout"
+                          className="text-purple-400 hover:text-purple-300"
+                        >
+                          Already registered? Sign in
+                        </Link>
+                      </p>
+                    )}
+                  </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
                       Full Name *
@@ -443,8 +510,9 @@ export default function CheckoutPage() {
                       name="fullName"
                       value={shippingAddress.fullName}
                       onChange={handleAddressChange}
+                      autoComplete="name"
                       className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
-                      placeholder="John Doe"
+                      placeholder="Your full name"
                     />
                   </div>
                   <div>
@@ -456,6 +524,7 @@ export default function CheckoutPage() {
                       name="phone"
                       value={shippingAddress.phone}
                       onChange={handleAddressChange}
+                      autoComplete="tel"
                       className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
                       placeholder="+8801XXXXXXXXX"
                     />
@@ -611,6 +680,18 @@ export default function CheckoutPage() {
                       className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
                     />
                   </div>
+                  <div>
+                    <label className="block text-sm text-gray-400 mb-1">
+                      Address Line 2 (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      name="addressLine2"
+                      value={billingAddress.addressLine2}
+                      onChange={handleBillingAddressChange}
+                      className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
+                    />
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
@@ -626,12 +707,36 @@ export default function CheckoutPage() {
                     </div>
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
+                        State *
+                      </label>
+                      <input
+                        type="text"
+                        name="state"
+                        value={billingAddress.state}
+                        onChange={handleBillingAddressChange}
+                        className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-400 mb-1">
                         Postal Code *
                       </label>
                       <input
                         type="text"
                         name="postalCode"
                         value={billingAddress.postalCode}
+                        onChange={handleBillingAddressChange}
+                        className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm text-gray-400 mb-1">
+                        Country *
+                      </label>
+                      <input
+                        type="text"
+                        name="country"
+                        value={billingAddress.country}
                         onChange={handleBillingAddressChange}
                         className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
                       />
@@ -663,7 +768,7 @@ export default function CheckoutPage() {
                       name="paymentMethod"
                       value={method.id}
                       checked={paymentMethod === method.id}
-                      onChange={(e) => setPaymentMethod(e.target.value as any)}
+                      onChange={() => setPaymentMethod(method.id)}
                       className="w-4 h-4 text-purple-500"
                     />
                     <method.icon className="w-6 h-6 text-gray-400" />
@@ -693,19 +798,21 @@ export default function CheckoutPage() {
                       placeholder="Enter transaction ID"
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm text-gray-400 mb-1">
-                      Mobile Number *
-                    </label>
-                    <input
-                      type="tel"
-                      name="mobileNumber"
-                      value={paymentDetails.mobileNumber}
-                      onChange={handlePaymentDetailsChange}
-                      className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
-                      placeholder="Enter mobile number"
-                    />
-                  </div>
+                  {["bkash", "nagad", "rocket"].includes(paymentMethod) && (
+                    <div>
+                      <label className="block text-sm text-gray-400 mb-1">
+                        Mobile Number *
+                      </label>
+                      <input
+                        type="tel"
+                        name="mobileNumber"
+                        value={paymentDetails.mobileNumber}
+                        onChange={handlePaymentDetailsChange}
+                        className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
+                        placeholder="Enter mobile number"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -736,7 +843,7 @@ export default function CheckoutPage() {
               <div className="space-y-4 max-h-96 overflow-y-auto mb-4 pr-2">
                 {items.map((item) => (
                   <div
-                    key={item._id || item._id}
+                    key={item._id || item.productId}
                     className="bg-black/20 rounded-lg p-3"
                   >
                     <div className="flex gap-3">
@@ -758,17 +865,17 @@ export default function CheckoutPage() {
                           <button
                             onClick={() =>
                               handleUpdateQuantity(
-                                item._id || item._id,
+                                item._id,
                                 item.quantity - 1,
                               )
                             }
-                            disabled={updatingItemId === (item._id || item._id)}
+                            disabled={updatingItemId === item._id}
                             className="p-1 bg-gray-700 hover:bg-gray-600 rounded text-white transition disabled:opacity-50"
                           >
                             <Minus className="w-3 h-3" />
                           </button>
                           <span className="text-white text-sm min-w-[30px] text-center">
-                            {updatingItemId === (item._id || item._id) ? (
+                            {updatingItemId === item._id ? (
                               <Loader2 className="w-3 h-3 animate-spin inline" />
                             ) : (
                               item.quantity
@@ -777,20 +884,18 @@ export default function CheckoutPage() {
                           <button
                             onClick={() =>
                               handleUpdateQuantity(
-                                item._id || item._id,
+                                item._id,
                                 item.quantity + 1,
                               )
                             }
-                            disabled={updatingItemId === (item._id || item._id)}
+                            disabled={updatingItemId === item._id}
                             className="p-1 bg-gray-700 hover:bg-gray-600 rounded text-white transition disabled:opacity-50"
                           >
                             <Plus className="w-3 h-3" />
                           </button>
                           <button
-                            onClick={() =>
-                              handleRemoveItem(item._id || item._id)
-                            }
-                            disabled={updatingItemId === (item._id || item._id)}
+                            onClick={() => handleRemoveItem(item._id)}
+                            disabled={updatingItemId === item._id}
                             className="p-1 bg-red-500/20 hover:bg-red-500/30 rounded text-red-400 transition ml-2"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -846,7 +951,7 @@ export default function CheckoutPage() {
 
               <button
                 onClick={handlePlaceOrder}
-                disabled={isSubmitting || orderLoading || !token}
+                disabled={isSubmitting || orderLoading || authLoading}
                 className="w-full mt-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isSubmitting || orderLoading ? (

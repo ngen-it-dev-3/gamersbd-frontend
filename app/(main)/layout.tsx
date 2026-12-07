@@ -1,7 +1,6 @@
 import { Geist, Inter, Lato } from "next/font/google";
 import Header from "../../components/shared/Header";
 import { BackToTopButton } from "../../components/Extension/BackToTopButton";
-import PromotionModalManager from "../../components/PromotionModal/PromotionModalManager";
 import { ProductNotificationToast } from "../../components/Extension/ProductNotificationToast";
 import Footer from "../../components/shared/footer/Footer";
 import { UserAuthProvider } from "../contexts/UserAuthContext";

@@ -1,50 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
-
-interface PromoCardItem {
-  id: string;
-  brandPrimary: string;
-  brandSecondary?: string;
-  badgeText?: string;
-  title: string;
-  description: string;
-  imageUrl: string;
-  imageAlt: string;
-  href: string;
-  accent: "purple" | "blue";
-}
-
-const PROMO_ITEMS: PromoCardItem[] = [
-  {
-    id: "fortnite-among-us",
-    brandPrimary: "FORTNITE",
-    badgeText: "EPIC PACK",
-    title: "Among Us x Fortnite",
-    description:
-      "Get an Among Us-themed Fortnite Back Bling and Emote with select bundle unlocks.",
-    imageUrl:
-      "/images/images-22.jpg",
-    imageAlt: "Among Us x Fortnite promotional crossover banner",
-    href: "/shop",
-    accent: "purple",
-  },
-  {
-    id: "rogue-company",
-    brandPrimary: "ROGUE",
-    brandSecondary: "COMPANY",
-    title: "Free Unlock",
-    description:
-      "Receive a Rogue (Phantom), weapon wrap, and 20,000 XP for free on eligible packs.",
-    imageUrl:
-      "/images/images545544.jpg",
-    imageAlt: "Rogue Company free unlock promotional banner",
-    href: "/shop",
-    accent: "blue",
-  },
-];
+import { homeSettingsService } from "@/services/homeSettings.service";
+import { PromoCard } from "@/types/homeSettings.types";
 
 const ACCENT_STYLES = {
   purple: {
@@ -64,16 +24,36 @@ const ACCENT_STYLES = {
 };
 
 export default function PromotionalSectionMinimal() {
+  const [cards, setCards] = useState<PromoCard[]>([]);
+  const [title, setTitle] = useState("Featured Offers");
+  const [enabled, setEnabled] = useState(true);
+
+  useEffect(() => {
+    homeSettingsService.getSettings().then((settings) => {
+      setCards(settings.promotionalSection.cards || []);
+      setTitle(settings.promotionalSection.title || "Featured Offers");
+      setEnabled(settings.promotionalSection.enabled !== false);
+    }).catch((error) => {
+      console.error("Failed to load promotional section:", error);
+    });
+  }, []);
+
+  if (!enabled || cards.length === 0) return null;
+
   return (
     <section className="py-12 px-4 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
       <div className="max-w-7xl mx-auto">
+        <h2 className="mb-6 text-3xl font-bold text-white dark:text-gray-900">
+          {title}
+        </h2>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {PROMO_ITEMS.map((item) => {
-            const styles = ACCENT_STYLES[item.accent];
+          {cards.map((item, index) => {
+            const accent: "blue" | "purple" = item.badgeColor?.toLowerCase().includes("blue") ? "blue" : "purple";
+            const styles = ACCENT_STYLES[accent];
 
             return (
               <article
-                key={item.id}
+                key={item._id || `${item.gameTitle}-${index}`}
                 className={`group flex flex-col justify-between rounded-2xl bg-[#222226] dark:bg-gray-50 border border-white/10 dark:border-gray-200 ${styles.borderHover} p-5 sm:p-6 shadow-lg transition-colors duration-200`}
               >
                 <div>
@@ -83,33 +63,28 @@ export default function PromotionalSectionMinimal() {
                       <span
                         className={`text-2xl sm:text-3xl font-black tracking-tight font-lato ${styles.brand}`}
                       >
-                        {item.brandPrimary}
+                        {item.gameTitle}
                       </span>
-                      {item.brandSecondary && (
-                        <span className="text-base sm:text-lg font-semibold tracking-wider text-gray-400 dark:text-gray-600 uppercase">
-                          {item.brandSecondary}
-                        </span>
-                      )}
                     </div>
 
-                    {item.badgeText && (
+                    {item.badge && (
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase border ${styles.badge}`}
                       >
                         <Sparkles className="w-3 h-3" />
-                        {item.badgeText}
+                        {item.badge}
                       </span>
                     )}
                   </div>
 
                   {/* Banner Image */}
                   <Link
-                    href={item.href}
+                    href={item.linkUrl || "/shop"}
                     className="block relative aspect-video w-full rounded-xl overflow-hidden bg-gray-900 border border-white/5 dark:border-gray-200"
                   >
                     <img
-                      src={item.imageUrl}
-                      alt={item.imageAlt}
+                      src={item.image}
+                      alt={item.gameTitle || item.heading}
                       loading="lazy"
                       decoding="async"
                       className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 will-change-transform"
@@ -118,7 +93,7 @@ export default function PromotionalSectionMinimal() {
 
                   {/* Title & Description */}
                   <h3 className="text-xl sm:text-2xl font-bold font-inter text-white dark:text-gray-900 mt-5 mb-2">
-                    {item.title}
+                    {item.heading}
                   </h3>
                   <p className="text-sm sm:text-base text-gray-300 dark:text-gray-600 leading-relaxed mb-5">
                     {item.description}
@@ -128,10 +103,10 @@ export default function PromotionalSectionMinimal() {
                 {/* Action Link */}
                 <div>
                   <Link
-                    href={item.href}
+                    href={item.linkUrl || "/shop"}
                     className={`inline-flex items-center gap-1.5 text-sm font-semibold transition-all duration-200 group-hover:gap-2.5 ${styles.link}`}
                   >
-                    <span>Learn More</span>
+                    <span>{item.linkText || "Learn More"}</span>
                     <ArrowRight className="w-4 h-4" />
                   </Link>
                 </div>

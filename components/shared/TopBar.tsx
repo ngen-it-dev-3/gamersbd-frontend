@@ -3,7 +3,7 @@
 import { User, Heart, ShoppingCart } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useCart } from "../../app/contexts/CartContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
@@ -31,9 +31,6 @@ const TopBar = () => {
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
-  const [isHoveringCart, setIsHoveringCart] = useState(false);
-  const [isHoveringDrawer, setIsHoveringDrawer] = useState(false);
-  const closeTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const getUserInitials = () => {
     if (!user?.name) return "U";
@@ -81,27 +78,6 @@ const TopBar = () => {
       window.removeEventListener("wishlist-updated", handleWishlistUpdate);
     };
   }, [user, refreshWishlist]);
-
-  // Handle drawer visibility based on hover state
-  useEffect(() => {
-    if (closeTimerRef.current) {
-      clearTimeout(closeTimerRef.current);
-    }
-
-    if (isHoveringCart || isHoveringDrawer) {
-      setIsCartDrawerOpen(true);
-    } else {
-      closeTimerRef.current = setTimeout(() => {
-        setIsCartDrawerOpen(false);
-      }, 200);
-    }
-
-    return () => {
-      if (closeTimerRef.current) {
-        clearTimeout(closeTimerRef.current);
-      }
-    };
-  }, [isHoveringCart, isHoveringDrawer]);
 
   const handleCartClick = () => {
     setIsCartDrawerOpen(!isCartDrawerOpen);
@@ -210,24 +186,22 @@ const TopBar = () => {
             </Link>
 
             {/* Cart Button */}
-            <div
-              onMouseEnter={() => setIsHoveringCart(true)}
-              onMouseLeave={() => setIsHoveringCart(false)}
+            <button
+              type="button"
+              onClick={handleCartClick}
+              aria-label={`Open cart, ${cartCount} items`}
+              aria-expanded={isCartDrawerOpen}
+              className="flex items-center gap-1 pr-2 sm:pr-3 border-r border-gray-700 relative group"
             >
-              <button
-                onClick={handleCartClick}
-                className="flex items-center gap-1 pr-2 sm:pr-3 border-r border-gray-700 relative group"
-              >
-                <ShoppingCart
-                  size={18}
-                  strokeWidth={1.5}
-                  className="text-gray-400 group-hover:text-[var(--storefront-accent)] transition-colors"
-                />
-                <span className="bg-red-600 text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center absolute -top-1 -right-1">
-                  {isLoading ? "..." : cartCount > 99 ? "99+" : cartCount}
-                </span>
-              </button>
-            </div>
+              <ShoppingCart
+                size={18}
+                strokeWidth={1.5}
+                className="text-gray-400 group-hover:text-[var(--storefront-accent)] transition-colors"
+              />
+              <span className="bg-red-600 text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center absolute -top-1 -right-1">
+                {isLoading ? "..." : cartCount > 99 ? "99+" : cartCount}
+              </span>
+            </button>
 
             <div className="ml-1">
               <ThemeToggle />
@@ -237,15 +211,10 @@ const TopBar = () => {
       </div>
 
       {/* Cart Drawer */}
-      <div
-        onMouseEnter={() => setIsHoveringDrawer(true)}
-        onMouseLeave={() => setIsHoveringDrawer(false)}
-      >
-        <CartDrawer
-          isOpen={isCartDrawerOpen}
-          onClose={() => setIsCartDrawerOpen(false)}
-        />
-      </div>
+      <CartDrawer
+        isOpen={isCartDrawerOpen}
+        onClose={() => setIsCartDrawerOpen(false)}
+      />
     </>
   );
 };

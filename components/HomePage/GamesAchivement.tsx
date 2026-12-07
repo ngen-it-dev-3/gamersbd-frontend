@@ -17,6 +17,7 @@ import { toast } from "react-hot-toast";
 import { useCart } from "../../app/contexts/CartContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
+import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
 
 interface CategoryRef {
   _id?: string;
@@ -52,16 +53,6 @@ interface Product {
 }
 
 const AUTO_PLAY_INTERVAL_MS = 4000;
-
-const FALLBACK_IMAGE =
-  "data:image/svg+xml;base64," +
-  btoa(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-      <rect width="400" height="400" fill="#1f2937"/>
-      <text x="50%" y="47%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="22" font-weight="700">GAMERS BD</text>
-      <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="13">No Image</text>
-    </svg>`
-  );
 
 const detectBase64Mime = (cleanBase64: string): string => {
   if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
@@ -277,11 +268,11 @@ export default function GamesAchivement() {
 
   const resolveProductImage = useCallback(
     (product: Product, key: string): string => {
-      if (failedImages[key]) return FALLBACK_IMAGE;
+      if (failedImages[key]) return NO_IMAGE_FALLBACK;
       return (
         normalizeImageSrc(product.mainImage, apiUrl) ||
         normalizeImageSrc(product.images, apiUrl) ||
-        FALLBACK_IMAGE
+        NO_IMAGE_FALLBACK
       );
     },
     [apiUrl, failedImages]

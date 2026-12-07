@@ -6,6 +6,7 @@ import { ApexOptions } from "apexcharts";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { MoreDotIcon } from "../../icons";
+import { useTheme } from "../../context/ThemeContext";
 
 interface MonthlyData {
   month: string;
@@ -23,6 +24,7 @@ interface SalesData {
 }
 
 export default function MonthlySalesChart() {
+  const { theme } = useTheme();
   const [salesData, setSalesData] = useState<SalesData>({
     months: [],
     revenue: [],
@@ -154,7 +156,7 @@ export default function MonthlySalesChart() {
 
   // Chart configuration
   const getChartOptions = (): ApexOptions => {
-    const isDark = document.documentElement.classList.contains("dark");
+    const isDark = theme === "dark";
     
     return {
       colors: chartType === "revenue" ? ["#465fff"] : ["#10b981"],
