@@ -25,6 +25,7 @@ import { toast, Toaster } from "react-hot-toast";
 import { useCart } from "../../app/contexts/CartContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
+import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
 
 interface Product {
   _id: string;
@@ -68,15 +69,7 @@ interface Review {
   updatedAt?: string;
 }
 
-const FALLBACK_IMAGE =
-  "data:image/svg+xml;base64," +
-  btoa(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-      <rect width="400" height="400" fill="#18181b"/>
-      <text x="50%" y="47%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="22" font-weight="700">GAMERS BD</text>
-      <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="13">No Image</text>
-    </svg>`
-  );
+const FALLBACK_IMAGE = NO_IMAGE_FALLBACK;
 
 const detectBase64Mime = (cleanBase64: string): string => {
   if (cleanBase64.startsWith("/9j/")) return "image/jpeg";

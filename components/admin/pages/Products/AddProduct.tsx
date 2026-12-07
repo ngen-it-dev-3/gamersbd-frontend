@@ -31,10 +31,7 @@ interface Category {
   name: string;
   description: string | null;
   image: string | null;
-  parent: {
-    _id: string;
-    name: string;
-  } | null;
+  parent: { _id: string; name: string } | string | null;
   level: number;
   createdAt: string;
   __v: number;
@@ -330,7 +327,7 @@ export default function AddProduct() {
       if (data.success) {
         setCategories(data.data);
         // Filter parent categories (level 0)
-        const parents = data.data.filter((cat) => cat.level === 0);
+        const parents = data.data.filter((cat) => cat.level === 0 || !cat.parent);
         setParentCategories(parents);
       } else {
         setError("Failed to fetch categories");
@@ -399,9 +396,10 @@ export default function AddProduct() {
   // Update subcategories when main category changes
   useEffect(() => {
     if (formData.category) {
-      const children = categories.filter(
-        (cat) => cat.parent && cat.parent._id === formData.category,
-      );
+      const children = categories.filter((cat) => {
+        const parentId = typeof cat.parent === "string" ? cat.parent : cat.parent?._id;
+        return parentId === formData.category;
+      });
       setSubCategories(children);
       setFormData((prev) => ({ ...prev, subCategory: "" }));
     } else {

@@ -31,10 +31,7 @@ interface Category {
   name: string;
   description: string | null;
   image: string | null;
-  parent: {
-    _id: string;
-    name: string;
-  } | null;
+  parent: { _id: string; name: string } | string | null;
   level: number;
   createdAt: string;
   __v: number;
@@ -444,7 +441,10 @@ export default function EditProduct() {
             subCategory = "";
           } else if (categoryObj.level === 1 && categoryObj.parent) {
             // It's a subcategory
-            parentCategory = categoryObj.parent._id;
+            parentCategory =
+              typeof categoryObj.parent === "string"
+                ? categoryObj.parent
+                : categoryObj.parent._id;
             subCategory = categoryObj._id;
           }
         } else {
@@ -457,9 +457,10 @@ export default function EditProduct() {
 
         // Load subcategories for the parent category
         if (parentCategory) {
-          const children = currentCategories.filter(
-            (cat) => cat.parent && cat.parent._id === parentCategory,
-          );
+          const children = currentCategories.filter((cat) => {
+            const parentId = typeof cat.parent === "string" ? cat.parent : cat.parent?._id;
+            return parentId === parentCategory;
+          });
           setSubCategories(children);
         }
 
@@ -573,9 +574,10 @@ export default function EditProduct() {
   // Update subcategories when main category changes
   useEffect(() => {
     if (formData.category) {
-      const children = categories.filter(
-        (cat) => cat.parent && cat.parent._id === formData.category,
-      );
+      const children = categories.filter((cat) => {
+        const parentId = typeof cat.parent === "string" ? cat.parent : cat.parent?._id;
+        return parentId === formData.category;
+      });
       setSubCategories(children);
     } else {
       setSubCategories([]);
