@@ -17,6 +17,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
+import { API_ROOT_URL } from "@/services/apiBase";
 
 const Footer = () => {
   const theme = getStorefrontTheme(usePathname());
@@ -33,6 +34,8 @@ const Footer = () => {
   };
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [subscribeError, setSubscribeError] = useState("");
 
   const footerLinks = {
     information: [
@@ -66,11 +69,29 @@ const Footer = () => {
     },
   ];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
-    setSubscribed(true);
-    setEmail("");
+    setIsSubmitting(true);
+    setSubscribeError("");
+    try {
+      const response = await fetch(`${API_ROOT_URL}/newsletter/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Subscription failed");
+      }
+      setSubscribed(true);
+      setEmail("");
+    } catch (error) {
+      console.error("Newsletter subscription failed:", error);
+      setSubscribeError("Unable to subscribe right now. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -245,6 +266,7 @@ const Footer = () => {
                     onChange={(e) => {
                       setEmail(e.target.value);
                       if (subscribed) setSubscribed(false);
+                      if (subscribeError) setSubscribeError("");
                     }}
                     placeholder="Your email address"
                     className="w-full px-4 py-3 bg-gray-800 dark:bg-gray-200 text-white dark:text-black rounded-lg border border-gray-700 dark:border-gray-300 focus:border-[var(--storefront-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--storefront-accent)] transition-colors text-sm placeholder:text-gray-500 dark:placeholder:text-gray-500"
@@ -266,18 +288,21 @@ const Footer = () => {
 
                 <button
                   type="submit"
+                  disabled={isSubmitting}
                   className="w-full px-4 py-3 text-white font-medium rounded-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 text-sm group cursor-pointer"
                   style={{
                     backgroundColor:
                       theme.route === "/fitness" ? "#4f641d" : theme.accentStrong,
                   }}
                 >
-                  Subscribe
+                  {isSubmitting ? "Subscribing..." : subscribed ? "Subscribed" : "Subscribe"}
                   <Send className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               </form>
 
-              {subscribed ? (
+              {subscribeError ? (
+                <p className="text-xs text-red-400 font-medium">{subscribeError}</p>
+              ) : subscribed ? (
                 <p className="text-xs text-emerald-400 dark:text-emerald-600 font-medium">
                   Thanks for subscribing to GamersBD updates!
                 </p>

@@ -22,7 +22,7 @@ const LayoutContent: React.FC<{ children: React.ReactNode }> = ({
         } ${isMobileOpen ? "ml-0" : ""}`}
       >
         <AppHeader />
-        <div className="p-4 mx-auto md:p-6">
+        <div className="mx-auto">
           {children}
         </div>
       </div>

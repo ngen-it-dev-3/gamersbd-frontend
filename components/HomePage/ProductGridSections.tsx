@@ -11,6 +11,7 @@ import {
   Loader2,
   RefreshCw,
 } from "lucide-react";
+import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
 
 interface CategoryRef {
   _id?: string;
@@ -53,16 +54,6 @@ interface SectionConfig {
   sort?: (a: Product, b: Product) => number;
   limit?: number;
 }
-
-const FALLBACK_IMAGE =
-  "data:image/svg+xml;base64," +
-  btoa(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
-      <rect width="240" height="280" fill="#1f2937"/>
-      <text x="50%" y="47%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="16" font-weight="700">GAMERS BD</text>
-      <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="11">No Image</text>
-    </svg>`
-  );
 
 const detectBase64Mime = (cleanBase64: string): string => {
   if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
@@ -237,7 +228,7 @@ const ProductGridSections = () => {
       return (
         normalizeImageSrc(product.mainImage, apiUrl) ||
         normalizeImageSrc(product.images, apiUrl) ||
-        FALLBACK_IMAGE
+        NO_IMAGE_FALLBACK
       );
     },
     [apiUrl]

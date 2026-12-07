@@ -41,6 +41,7 @@ interface ApiResponse {
   success: boolean;
   count: number;
   data: Category[];
+  message?: string;
 }
 
 // Sort configuration type
@@ -104,13 +105,16 @@ const AllCategories = () => {
   const fetchCategories = async () => {
     try {
       setLoading(true);
-      const response = await fetch(`${API_ROOT_URL}/categories`);
+      setError(null);
+      const response = await fetch(`${API_ROOT_URL}/categories`, {
+        cache: "no-store",
+      });
       const data: ApiResponse = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success) {
         setCategories(data.data);
       } else {
-        setError("Failed to fetch categories");
+        setError(data.message || "Failed to fetch categories");
       }
     } catch (err) {
       setError("Error connecting to server");
@@ -269,8 +273,8 @@ const AllCategories = () => {
 
       const data = await response.json();
 
-      if (response.ok) {
-        await fetchCategories(); // Refresh from server
+      if (response.ok && data.success) {
+        await fetchCategories();
         showToast("Category updated successfully!", "success");
         setEditModal({ isOpen: false, category: null });
       } else {
@@ -278,7 +282,10 @@ const AllCategories = () => {
       }
     } catch (err) {
       console.error("Error updating category:", err);
-      showToast("Error connecting to server", "error");
+      showToast(
+        err instanceof Error ? err.message : "Error connecting to server",
+        "error",
+      );
     }
   };
 
@@ -406,7 +413,7 @@ const AllCategories = () => {
           </h3>
           <p className="text-admin-gray-600 mb-4">{error}</p>
           <button
-            onClick={() => window.location.reload()}
+            onClick={() => void fetchCategories()}
             className="px-4 py-2 bg-blue-600 text-admin-white rounded-lg hover:bg-blue-700 transition"
           >
             Try Again

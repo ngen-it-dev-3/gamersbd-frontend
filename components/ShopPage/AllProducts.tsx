@@ -20,6 +20,7 @@ import { toast, Toaster } from "react-hot-toast";
 import axios from "axios";
 import AddToCartButton from "../ui/AddToCartButton";
 import { useCart } from "../../app/contexts/CartContext";
+import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
 
 interface Category {
   _id: string;
@@ -62,16 +63,6 @@ interface Product {
 
 const BATCH_SIZE = 10;
 const MAX_PRICE_LIMIT = 100000;
-
-const FALLBACK_BASE64_IMAGE =
-  "data:image/svg+xml;base64," +
-  btoa(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-      <rect width="400" height="400" fill="#18181b"/>
-      <text x="50%" y="47%" dominant-baseline="middle" text-anchor="middle" fill="#f97316" font-family="sans-serif" font-size="22" font-weight="700">GAMERS BD</text>
-      <text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#9ca3af" font-family="sans-serif" font-size="13">No Image</text>
-    </svg>`
-  );
 
 const detectBase64Mime = (cleanBase64: string): string => {
   if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
@@ -139,7 +130,7 @@ const resolveProductImage = (product: Product, apiUrl: string): string => {
     if (resolved) return resolved;
   }
 
-  return FALLBACK_BASE64_IMAGE;
+  return NO_IMAGE_FALLBACK;
 };
 
 const collectCategoryNames = (
@@ -620,7 +611,7 @@ const ProductCard = React.memo(
               <img
                 src={imgSrc}
                 alt={product.name || "Product"}
-                onError={() => setImgSrc(FALLBACK_BASE64_IMAGE)}
+                onError={() => setImgSrc(NO_IMAGE_FALLBACK)}
                 loading="lazy"
                 decoding="async"
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 will-change-transform"

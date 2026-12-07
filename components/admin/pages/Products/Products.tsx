@@ -171,6 +171,7 @@ export default function Products() {
       const response = await fetch(
         `${API_ROOT_URL}/products?${queryParams.toString()}`,
         {
+          cache: "no-store",
           headers: {
             Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",

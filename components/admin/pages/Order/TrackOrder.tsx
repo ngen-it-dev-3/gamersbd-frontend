@@ -85,24 +85,6 @@ const TrackOrder = () => {
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
 
-  // Get auth token (optional - for logged-in users)
-  const getAuthToken = () => {
-    const sessionToken = sessionStorage.getItem("token");
-    if (sessionToken) return sessionToken;
-
-    try {
-      const authUserStr = localStorage.getItem("authUser");
-      if (authUserStr) {
-        const authUser = JSON.parse(authUserStr);
-        if (authUser.token) return authUser.token;
-      }
-    } catch (error) {
-      console.error("Error parsing authUser:", error);
-    }
-
-    return localStorage.getItem("token");
-  };
-
   const trackOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -126,46 +108,16 @@ const TrackOrder = () => {
     setSearched(true);
 
     try {
-      const token = getAuthToken();
-      const headers: HeadersInit = {
-        "Content-Type": "application/json",
-      };
-
-      if (token) {
-        headers["Authorization"] = `Bearer ${token}`;
-      }
-
-      // Fetch all orders and find by order number and email
-      const response = await fetch(
-        `${API_ROOT_URL}/orders?page=1&limit=100`,
-        { headers },
-      );
-
-      if (response.status === 401) {
-        setError("Please login to track orders");
-        setLoading(false);
-        return;
-      }
-
-      if (!response.ok) throw new Error("Failed to fetch orders");
-
+      const params = new URLSearchParams({
+        orderNumber: orderNumber.trim().toUpperCase(),
+        email: email.trim().toLowerCase(),
+      });
+      const response = await fetch(`${API_ROOT_URL}/orders/track?${params}`);
       const data = await response.json();
-      if (data.success) {
-        const foundOrder = data.orders.find(
-          (order: Order) =>
-            order.orderNumber === orderNumber.toUpperCase() &&
-            order.user?.email?.toLowerCase() === email.toLowerCase(),
-        );
-
-        if (foundOrder) {
-          setOrder(foundOrder);
-        } else {
-          setError(
-            "Order not found. Please check your order number and email.",
-          );
-        }
+      if (response.ok && data.success && data.order) {
+        setOrder(data.order);
       } else {
-        setError(data.message || "Failed to fetch order");
+        setError(data.message || "Order not found. Please check your order number and email.");
       }
     } catch (error) {
       console.error("Error tracking order:", error);
@@ -302,20 +254,20 @@ const TrackOrder = () => {
   ];
 
   return (
-    <div className="min-h-screen dark:bg-admin-gray-900 from-orange-50 to-indigo-100 py-12 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-indigo-100 dark:from-admin-gray-900 dark:to-admin-gray-900 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto">
         {/* Header with Logo */}
         <div className="text-center mb-8">
           <div className="inline-block">
             <div className="flex items-center justify-center gap-2 mb-4">
               <Package className="w-8 h-8 text-orange-600" />
-              <span className="text-2xl font-bold text-admin-white">GamersBD</span>
+              <span className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">GamersBD</span>
             </div>
           </div>
-          <h1 className="text-3xl font-bold text-admin-white mb-2">
+          <h1 className="text-3xl font-bold text-admin-gray-900 dark:text-admin-white mb-2">
             Track Your Order
           </h1>
-          <p className="text-admin-gray-600">
+          <p className="text-admin-gray-600 dark:text-admin-gray-300">
             Enter your order number and email to get real-time delivery status
           </p>
         </div>
@@ -324,7 +276,7 @@ const TrackOrder = () => {
         <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-6 mb-8">
           <form onSubmit={trackOrder} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-admin-white mb-2">
+              <label className="block text-sm font-medium text-admin-gray-900 dark:text-admin-gray-100 mb-2">
                 Order Number <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -334,7 +286,7 @@ const TrackOrder = () => {
                   value={orderNumber}
                   onChange={(e) => setOrderNumber(e.target.value)}
                   placeholder="e.g., ORD-241211-0001"
-                  className="w-full pl-10 text-admin-white pr-4 py-3 border-2 border-admin-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all"
+                  className="w-full pl-10 text-admin-gray-900 dark:text-admin-white bg-admin-white dark:bg-admin-gray-700 pr-4 py-3 border-2 border-admin-gray-200 dark:border-admin-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all"
                 />
               </div>
               <p className="text-xs text-admin-gray-500 mt-1">
@@ -343,7 +295,7 @@ const TrackOrder = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-admin-white mb-2">
+              <label className="block text-sm font-medium text-admin-gray-900 dark:text-admin-gray-100 mb-2">
                 Email Address <span className="text-red-500">*</span>
               </label>
               <div className="relative">
@@ -353,7 +305,7 @@ const TrackOrder = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="john@example.com"
-                  className="w-full pl-10 pr-4 text-admin-white py-3 border-2 border-admin-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all"
+                  className="w-full pl-10 pr-4 text-admin-gray-900 dark:text-admin-white bg-admin-white dark:bg-admin-gray-700 py-3 border-2 border-admin-gray-200 dark:border-admin-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all"
                 />
               </div>
               <p className="text-xs text-admin-gray-500 mt-1">
@@ -426,8 +378,8 @@ const TrackOrder = () => {
             </div>
 
             {/* Delivery Progress Timeline */}
-            <div className="bg-admin-white rounded-2xl shadow-xl p-6">
-              <h3 className="text-lg font-semibold text-admin-gray-900 mb-6 flex items-center gap-2">
+            <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-6">
+              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-6 flex items-center gap-2">
                 <Truck className="w-5 h-5 text-orange-600" />
                 Delivery Progress
               </h3>
@@ -504,13 +456,13 @@ const TrackOrder = () => {
             {/* Two Column Info Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* Shipping Address */}
-              <div className="bg-admin-white rounded-2xl shadow-xl p-6">
-                <h3 className="text-lg font-semibold text-admin-gray-900 mb-4 flex items-center gap-2">
+              <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-6">
+                <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-4 flex items-center gap-2">
                   <MapPinIcon className="w-5 h-5 text-orange-600" />
                   Shipping Address
                 </h3>
-                <div className="space-y-1 text-admin-gray-600">
-                  <p className="font-medium text-admin-gray-900">
+                <div className="space-y-1 text-admin-gray-600 dark:text-admin-gray-300">
+                  <p className="font-medium text-admin-gray-900 dark:text-admin-white">
                     {order.shippingAddress?.fullName}
                   </p>
                   <p>{order.shippingAddress?.addressLine1}</p>
@@ -531,8 +483,8 @@ const TrackOrder = () => {
               </div>
 
               {/* Tracking Information */}
-              <div className="bg-admin-white rounded-2xl shadow-xl p-6">
-                <h3 className="text-lg font-semibold text-admin-gray-900 mb-4 flex items-center gap-2">
+              <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-6">
+                <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-4 flex items-center gap-2">
                   <Truck className="w-5 h-5 text-orange-600" />
                   Tracking Information
                 </h3>
@@ -540,13 +492,13 @@ const TrackOrder = () => {
                   <div className="space-y-3">
                     <div>
                       <p className="text-sm text-admin-gray-500">Tracking Number</p>
-                      <p className="font-semibold text-admin-gray-900">
+                      <p className="font-semibold text-admin-gray-900 dark:text-admin-white">
                         {order.trackingNumber}
                       </p>
                     </div>
                     <div>
                       <p className="text-sm text-admin-gray-500">Carrier</p>
-                      <p className="text-admin-gray-900">{order.carrier}</p>
+                      <p className="text-admin-gray-900 dark:text-admin-white">{order.carrier}</p>
                     </div>
                     {order.trackingUrl && (
                       <a
@@ -570,23 +522,23 @@ const TrackOrder = () => {
               </div>
 
               {/* Customer Information */}
-              <div className="bg-admin-white rounded-2xl shadow-xl p-6">
-                <h3 className="text-lg font-semibold text-admin-gray-900 mb-4 flex items-center gap-2">
+              <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-6">
+                <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-4 flex items-center gap-2">
                   <User className="w-5 h-5 text-orange-600" />
                   Customer Information
                 </h3>
                 <div className="space-y-2">
                   <p className="flex items-center gap-2">
                     <User className="w-4 h-4 text-admin-gray-400" />
-                    <span className="text-admin-gray-900">{order.user?.name}</span>
+                    <span className="text-admin-gray-900 dark:text-admin-white">{order.user?.name}</span>
                   </p>
                   <p className="flex items-center gap-2">
                     <MailIcon className="w-4 h-4 text-admin-gray-400" />
-                    <span className="text-admin-gray-600">{order.user?.email}</span>
+                    <span className="text-admin-gray-600 dark:text-admin-gray-300">{order.user?.email}</span>
                   </p>
                   <p className="flex items-center gap-2">
                     <PhoneCall className="w-4 h-4 text-admin-gray-400" />
-                    <span className="text-admin-gray-600">
+                    <span className="text-admin-gray-600 dark:text-admin-gray-300">
                       {order.user?.phone || "N/A"}
                     </span>
                   </p>
@@ -594,20 +546,20 @@ const TrackOrder = () => {
               </div>
 
               {/* Payment Information */}
-              <div className="bg-admin-white rounded-2xl shadow-xl p-6">
-                <h3 className="text-lg font-semibold text-admin-gray-900 mb-4 flex items-center gap-2">
+              <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-6">
+                <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-4 flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-orange-600" />
                   Payment Information
                 </h3>
                 <div className="space-y-2">
                   <p className="flex items-center justify-between">
-                    <span className="text-admin-gray-600">Method:</span>
+                    <span className="text-admin-gray-600 dark:text-admin-gray-300">Method:</span>
                     <span className="text-admin-gray-900 capitalize">
                       {order.payment?.method?.replace(/_/g, " ")}
                     </span>
                   </p>
                   <p className="flex items-center justify-between">
-                    <span className="text-admin-gray-600">Status:</span>
+                    <span className="text-admin-gray-600 dark:text-admin-gray-300">Status:</span>
                     <span
                       className={`capitalize font-medium ${
                         order.payment?.status === "completed"
@@ -622,7 +574,7 @@ const TrackOrder = () => {
                   </p>
                   {order.payment?.transactionId && (
                     <p className="flex items-center justify-between">
-                      <span className="text-admin-gray-600">Transaction ID:</span>
+                      <span className="text-admin-gray-600 dark:text-admin-gray-300">Transaction ID:</span>
                       <span className="text-admin-gray-900 text-sm">
                         {order.payment.transactionId}
                       </span>
@@ -633,9 +585,9 @@ const TrackOrder = () => {
             </div>
 
             {/* Order Items */}
-            <div className="bg-admin-white rounded-2xl shadow-xl overflow-hidden">
+            <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl overflow-hidden">
               <div className="p-6 border-b border-admin-gray-200">
-                <h3 className="text-lg font-semibold text-admin-gray-900 flex items-center gap-2">
+                <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white flex items-center gap-2">
                   <ShoppingBag className="w-5 h-5 text-orange-600" />
                   Order Items ({order.items.length})
                 </h3>
@@ -658,7 +610,7 @@ const TrackOrder = () => {
                       )}
                     </div>
                     <div className="flex-1">
-                      <h4 className="font-semibold text-admin-gray-900">
+                      <h4 className="font-semibold text-admin-gray-900 dark:text-admin-white">
                         {item.product?.name}
                       </h4>
                       <p className="text-sm text-admin-gray-500 mt-1">
@@ -666,7 +618,7 @@ const TrackOrder = () => {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-admin-gray-900">
+                      <p className="font-bold text-admin-gray-900 dark:text-admin-white">
                         ৳{(item.priceAtTime * item.quantity).toLocaleString()}
                       </p>
                       <p className="text-sm text-admin-gray-500">
@@ -682,13 +634,13 @@ const TrackOrder = () => {
                 <div className="flex justify-end">
                   <div className="w-72 space-y-2">
                     <div className="flex justify-between text-sm">
-                      <span className="text-admin-gray-600">Subtotal:</span>
+                      <span className="text-admin-gray-600 dark:text-admin-gray-300">Subtotal:</span>
                       <span className="text-admin-gray-900">
                         ৳{order.subtotal.toLocaleString()}
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-admin-gray-600">Shipping:</span>
+                      <span className="text-admin-gray-600 dark:text-admin-gray-300">Shipping:</span>
                       <span className="text-admin-gray-900">
                         {order.shippingCost === 0
                           ? "Free"
@@ -696,7 +648,7 @@ const TrackOrder = () => {
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-admin-gray-600">Tax:</span>
+                      <span className="text-admin-gray-600 dark:text-admin-gray-300">Tax:</span>
                       <span className="text-admin-gray-900">
                         ৳{order.tax.toLocaleString()}
                       </span>
@@ -720,8 +672,8 @@ const TrackOrder = () => {
 
             {/* Order Timeline */}
             {order.statusHistory && order.statusHistory.length > 0 && (
-              <div className="bg-admin-white rounded-2xl shadow-xl p-6">
-                <h3 className="text-lg font-semibold text-admin-gray-900 mb-4 flex items-center gap-2">
+              <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-6">
+                <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-4 flex items-center gap-2">
                   <Clock className="w-5 h-5 text-orange-600" />
                   Order Timeline
                 </h3>
@@ -752,7 +704,7 @@ const TrackOrder = () => {
 
             {/* Help Section */}
             <div className="bg-orange-50 rounded-2xl p-6 text-center">
-              <h4 className="font-semibold text-admin-gray-900 mb-2">Need Help?</h4>
+              <h4 className="font-semibold text-admin-gray-900 dark:text-admin-white mb-2">Need Help?</h4>
               <p className="text-sm text-admin-gray-600 mb-4">
                 If you have any questions about your order, our support team is
                 here to help.
@@ -779,7 +731,7 @@ const TrackOrder = () => {
 
         {/* No Order Found */}
         {searched && !order && !loading && !error && (
-          <div className="bg-admin-white rounded-2xl shadow-xl p-12 text-center">
+          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-2xl shadow-xl p-12 text-center">
             <div className="w-24 h-24 bg-admin-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <Package className="w-12 h-12 text-admin-gray-400" />
             </div>

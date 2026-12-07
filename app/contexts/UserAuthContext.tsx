@@ -137,6 +137,7 @@ interface UserAuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
+  establishSession: (authToken: string, userData: User) => void;
   register: (userData: RegisterData) => Promise<void>;
   logout: () => void;
   updateUser: (userData: Partial<User>) => void;
@@ -296,6 +297,15 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const establishSession = (authToken: string, userData: User) => {
+    localStorage.removeItem('userToken');
+    localStorage.removeItem('userData');
+    sessionStorage.setItem('userToken', authToken);
+    sessionStorage.setItem('userData', JSON.stringify(userData));
+    setToken(authToken);
+    setUser(userData);
   };
 
   const register = async (userData: RegisterData) => {
@@ -503,6 +513,7 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       token, 
       isLoading,
       login, 
+      establishSession,
       register, 
       logout, 
       updateUser,

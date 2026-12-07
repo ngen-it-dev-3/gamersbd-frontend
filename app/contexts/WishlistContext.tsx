@@ -9,6 +9,7 @@ import React, {
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { useUserAuth } from "./UserAuthContext";
+import { API_ROOT_URL } from "@/services/apiBase";
 
 interface WishlistItem {
   _id: string;
@@ -46,11 +47,6 @@ interface WishlistContextType {
   addToWishlist: (productId: string, note?: string) => Promise<boolean>;
   removeFromWishlist: (itemId: string) => Promise<boolean>;
   clearWishlist: () => Promise<boolean>;
-  moveToCart: (
-    itemId: string,
-    quantity?: number,
-    platform?: string,
-  ) => Promise<boolean>;
   updateSettings: (name?: string, isPublic?: boolean) => Promise<boolean>;
   checkInWishlist: (productId: string) => boolean;
   refreshWishlist: () => Promise<void>;
@@ -76,9 +72,6 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isLoading, setIsLoading] = useState(true);
   const { user, token } = useUserAuth();
 
-  const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
-
   const refreshWishlist = useCallback(async () => {
     if (!token || !user) {
       setWishlist(null);
@@ -87,7 +80,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     try {
-      const response = await axios.get(`${API_URL}/api/wishlist`, {
+      const response = await axios.get(`${API_ROOT_URL}/wishlist`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -106,7 +99,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [token, user, API_URL]);
+  }, [token, user]);
 
   useEffect(() => {
     refreshWishlist();
@@ -124,13 +117,13 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
 
     try {
       const response = await axios.post(
-        `${API_URL}/api/wishlist/add`,
+        `${API_ROOT_URL}/wishlist/add`,
         { productId, note },
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
       if (response.data.success) {
-        setWishlist(response.data.wishlist);
+        await refreshWishlist();
         toast.success("Added to wishlist");
 
         // Dispatch custom event for real-time updates
@@ -158,14 +151,14 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
 
     try {
       const response = await axios.delete(
-        `${API_URL}/api/wishlist/remove/${itemId}`,
+        `${API_ROOT_URL}/wishlist/remove/${itemId}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         },
       );
 
       if (response.data.success) {
-        setWishlist(response.data.wishlist);
+        await refreshWishlist();
         toast.success("Removed from wishlist");
 
         // Dispatch custom event
@@ -190,12 +183,12 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
     if (!token) return false;
 
     try {
-      const response = await axios.delete(`${API_URL}/api/wishlist/clear`, {
+      const response = await axios.delete(`${API_ROOT_URL}/wishlist/clear`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       if (response.data.success) {
-        setWishlist(response.data.wishlist);
+        await refreshWishlist();
         toast.success("Wishlist cleared");
 
         // Dispatch custom event
@@ -216,32 +209,6 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const moveToCart = async (
-    itemId: string,
-    quantity: number = 1,
-    platform?: string,
-  ): Promise<boolean> => {
-    if (!token) return false;
-
-    try {
-      const response = await axios.post(
-        `${API_URL}/api/wishlist/move-to-cart/${itemId}`,
-        { quantity, platform },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-
-      if (response.data.success) {
-        setWishlist(response.data.wishlist);
-        toast.success("Moved to cart");
-        return true;
-      }
-      return false;
-    } catch (error: any) {
-      toast.error(error.response?.data?.message || "Failed to move to cart");
-      return false;
-    }
-  };
-
   const updateSettings = async (
     name?: string,
     isPublic?: boolean,
@@ -250,7 +217,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
 
     try {
       const response = await axios.put(
-        `${API_URL}/api/wishlist/settings`,
+        `${API_ROOT_URL}/wishlist/settings`,
         { name, isPublic },
         { headers: { Authorization: `Bearer ${token}` } },
       );
@@ -295,7 +262,6 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({
         addToWishlist,
         removeFromWishlist,
         clearWishlist,
-        moveToCart,
         updateSettings,
         checkInWishlist,
         refreshWishlist,

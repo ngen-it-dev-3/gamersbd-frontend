@@ -91,6 +91,7 @@ export default function HeroSection() {
   const [loading, setLoading] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [settings, setSettings] = useState<HeroSettings>(DEFAULT_SETTINGS);
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
 
   const offerProgressBarRef = useRef<HTMLDivElement | null>(null);
   const slideRafRef = useRef<number | null>(null);
@@ -99,6 +100,15 @@ export default function HeroSection() {
   const offerStartRef = useRef<number>(0);
 
   const slideCount = sliderImages.length;
+
+  const markImageUnavailable = (url: string) => {
+    setFailedImages((previous) => {
+      if (previous.has(url)) return previous;
+      const next = new Set(previous);
+      next.add(url);
+      return next;
+    });
+  };
 
   const stopSliderLoop = useCallback(() => {
     if (slideRafRef.current !== null) {
@@ -376,7 +386,8 @@ export default function HeroSection() {
                 const offset = (index - currentSlide) * 100;
                 const isCurrent = index === currentSlide;
                 const isNear = Math.abs(index - currentSlide) <= 1;
-                const hasImage = canRenderImage(slide.url);
+                const hasImage =
+                  canRenderImage(slide.url) && !failedImages.has(slide.url);
 
                 return (
                   <div
@@ -391,6 +402,7 @@ export default function HeroSection() {
                         className="w-full h-full object-cover"
                         loading={isCurrent ? "eager" : "lazy"}
                         decoding="async"
+                        onError={() => markImageUnavailable(slide.url)}
                       />
                     ) : isNear ? (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black px-6 text-center">
@@ -433,7 +445,8 @@ export default function HeroSection() {
           <div className="lg:col-span-1 flex flex-col justify-between gap-4">
             {offers.map((offer, index) => {
               const isActive = index === activeOfferIndex;
-              const hasImage = canRenderImage(offer.image);
+              const hasImage =
+                canRenderImage(offer.image) && !failedImages.has(offer.image);
 
               return (
                 <div
@@ -466,6 +479,7 @@ export default function HeroSection() {
                           className="w-full h-full object-cover"
                           loading="lazy"
                           decoding="async"
+                          onError={() => markImageUnavailable(offer.image)}
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black p-2 text-center">

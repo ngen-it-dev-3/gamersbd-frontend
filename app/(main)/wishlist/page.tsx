@@ -21,12 +21,13 @@ import { useCart } from '../../contexts/CartContext';
 import { useUserAuth } from '../../contexts/UserAuthContext';
 
 export default function WishlistPage() {
-  const { wishlist, isLoading, removeFromWishlist, clearWishlist, moveToCart, updateSettings, getShareableLink, refreshWishlist } = useWishlist();
+  const { wishlist, isLoading, removeFromWishlist, clearWishlist, updateSettings, getShareableLink, refreshWishlist } = useWishlist();
   const { addToCart } = useCart();
   const { user } = useUserAuth();
   const [isMoving, setIsMoving] = useState<string | null>(null);
   const [isRemoving, setIsRemoving] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [settings, setSettings] = useState({
     name: wishlist?.name || 'My Wishlist',
     isPublic: wishlist?.isPublic || false,
@@ -52,29 +53,19 @@ export default function WishlistPage() {
 
   const handleMoveToCart = async (itemId: string, product: any) => {
     setIsMoving(itemId);
-    const success = await moveToCart(itemId, 1, product.platform?.[0]);
+    const added = await addToCart(product, 1);
+    if (added) await removeFromWishlist(itemId);
     setIsMoving(null);
-    
-    if (success) {
-      toast.success(`${product.name} moved to cart`);
-    }
   };
 
-  const handleRemove = async (itemId: string, productName: string) => {
+  const handleRemove = async (itemId: string) => {
     setIsRemoving(itemId);
-    const success = await removeFromWishlist(itemId);
+    await removeFromWishlist(itemId);
     setIsRemoving(null);
-    
-    if (success) {
-      toast.success(`${productName} removed from wishlist`);
-    }
   };
 
   const handleClearAll = async () => {
-    if (confirm('Are you sure you want to clear your entire wishlist? This action cannot be undone.')) {
-      await clearWishlist();
-      toast.success('Wishlist cleared');
-    }
+    if (await clearWishlist()) setShowClearConfirm(false);
   };
 
   const handleUpdateSettings = async () => {
@@ -83,7 +74,6 @@ export default function WishlistPage() {
     setIsUpdating(false);
     if (success) {
       setShowSettings(false);
-      toast.success('Wishlist settings updated');
     }
   };
 
@@ -176,7 +166,7 @@ export default function WishlistPage() {
               </button>
             )}
             <button
-              onClick={handleClearAll}
+              onClick={() => setShowClearConfirm(true)}
               className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition flex items-center gap-2"
             >
               <Trash2 className="w-4 h-4" />
@@ -207,7 +197,7 @@ export default function WishlistPage() {
                 <button
                   onClick={(e) => {
                     e.preventDefault();
-                    handleRemove(item._id, item.product.name);
+                    handleRemove(item._id);
                   }}
                   disabled={isRemoving === item._id}
                   className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-red-500 rounded-full transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50"
@@ -289,6 +279,36 @@ export default function WishlistPage() {
             </div>
           ))}
         </div>
+
+        {showClearConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl border border-gray-700 bg-[#2A2A2A] p-6 shadow-2xl">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="mt-1 h-5 w-5 shrink-0 text-red-400" />
+                <div>
+                  <h2 className="text-lg font-bold text-white">Clear wishlist?</h2>
+                  <p className="mt-2 text-sm text-gray-300">
+                    This will remove every item from your wishlist. This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-6 flex justify-end gap-3">
+                <button
+                  onClick={() => setShowClearConfirm(false)}
+                  className="rounded-lg bg-gray-700 px-4 py-2 text-white transition hover:bg-gray-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleClearAll}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-white transition hover:bg-red-700"
+                >
+                  Clear all
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Settings Modal */}
         {showSettings && (

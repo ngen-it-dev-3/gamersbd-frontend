@@ -9,8 +9,11 @@ import {
 } from "@/types/admin/homeSettings.types";
 import { homeSettingsService } from "@/services/admin/homeSettings.service";
 import { uploadImage } from "@/services/imageUpload.service";
+import { useTheme } from "../../context/ThemeContext";
 
 const AdminHomePage: React.FC = () => {
+  const { theme: currentTheme, mounted: themeMounted, toggleTheme } = useTheme();
+  const isDarkMode = themeMounted && currentTheme === "dark";
   const [loading, setLoading] = useState<boolean>(true);
   const [saving, setSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +23,6 @@ const AdminHomePage: React.FC = () => {
   >("slider");
   const [initialData, setInitialData] = useState<HomeSettings | null>(null);
   const [hasChanges, setHasChanges] = useState<boolean>(false);
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
 
   const [formData, setFormData] = useState<HomeSettings>({
     hero: {
@@ -164,20 +166,6 @@ const AdminHomePage: React.FC = () => {
     if (!imagePreview?.startsWith("blob:")) return;
     return () => URL.revokeObjectURL(imagePreview);
   }, [imagePreview]);
-
-  // Check system preference for dark mode
-  useEffect(() => {
-    const isDark =
-      localStorage.getItem("theme") === "dark" ||
-      (window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches);
-    setIsDarkMode(isDark);
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = (e: MediaQueryListEvent) => setIsDarkMode(e.matches);
-    mediaQuery.addEventListener("change", handler);
-    return () => mediaQuery.removeEventListener("change", handler);
-  }, []);
 
   useEffect(() => {
     fetchHomeSettings();
@@ -1069,10 +1057,7 @@ const AdminHomePage: React.FC = () => {
 
           <div className="p-4 border-t border-admin-gray-200 dark:border-admin-gray-700">
             <button
-              onClick={() => {
-                setIsDarkMode(!isDarkMode);
-                localStorage.setItem("theme", !isDarkMode ? "dark" : "light");
-              }}
+              onClick={toggleTheme}
               className={`w-full px-4 py-2 rounded-lg ${theme.button.secondary} transition-colors flex items-center justify-center gap-2`}
             >
               {isDarkMode ? "☀️ Light Mode" : "🌙 Dark Mode"}
