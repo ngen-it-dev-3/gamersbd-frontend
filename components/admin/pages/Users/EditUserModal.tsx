@@ -4,19 +4,22 @@ import { XMarkIcon } from "@heroicons/react/24/outline";
 import Label from "../../components/form/Label";
 import Input from "../../components/form/input/InputField";
 import Button from "../../components/ui/button/Button";
+import type { UpdateUserDto } from "@/services/admin/user.service";
+import type { UserRoleOption } from "@/services/admin/role.service";
 
 interface EditUserModalProps {
   isOpen: boolean;
   user: User | null;
   onClose: () => void;
-  onSave: (userData: any) => Promise<void>;
+  onSave: (userData: UpdateUserDto) => Promise<void>;
+  roles: UserRoleOption[];
 }
 
-export default function EditUserModal({ isOpen, user, onClose, onSave }: EditUserModalProps) {
+export default function EditUserModal({ isOpen, user, onClose, onSave, roles }: EditUserModalProps) {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
-    role: "user" as "admin" | "user",
+    role: "user",
     firstName: "",
     lastName: "",
     phone: "",
@@ -136,11 +139,14 @@ export default function EditUserModal({ isOpen, user, onClose, onSave }: EditUse
                   <Label>Role</Label>
                   <select
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as "admin" | "user" })}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
                   >
-                    <option value="user">User</option>
-                    <option value="admin">Admin</option>
+                    {roles.map((role) => (
+                      <option key={role.value} value={role.value}>
+                        {role.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

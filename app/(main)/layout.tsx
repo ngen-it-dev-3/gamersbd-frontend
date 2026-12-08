@@ -8,7 +8,11 @@ import { CartProvider } from "../contexts/CartContext";
 import { WishlistProvider } from "../contexts/WishlistContext";
 import { OrderProvider } from "../contexts/OrderContext";
 import { CurrencyProvider } from "../contact/CurrencyContext";
+import { LanguageProvider } from "../contexts/languageProvider";
 import { Toaster } from "react-hot-toast";
+import TrackingConsentManager from "../../components/shared/TrackingConsentManager";
+import MaintenanceModeGate from "../../components/shared/MaintenanceModeGate";
+import { PublicSiteSettingsProvider } from "../contexts/PublicSiteSettingsProvider";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -44,37 +48,43 @@ export default function MainLayout({
           <WishlistProvider>
             <OrderProvider>
               <CurrencyProvider>
-                <Header />
-                {children}
-                <BackToTopButton />
-                <Footer />
-                <ProductNotificationToast />
-                {/* <PromotionModalManager /> */}
-                <Toaster
-                  position="bottom-right"
-                  toastOptions={{
-                    style: {
-                      background: "#2A2A2A",
-                      color: "#fff",
-                      border: "1px solid #3f3f46",
-                      borderRadius: "12px",
-                    },
-                    success: {
-                      duration: 3000,
-                      iconTheme: {
-                        primary: "#10b981",
-                        secondary: "#fff",
-                      },
-                    },
-                    error: {
-                      duration: 4000,
-                      iconTheme: {
-                        primary: "#ef4444",
-                        secondary: "#fff",
-                      },
-                    },
-                  }}
-                />
+                <LanguageProvider>
+                  <PublicSiteSettingsProvider>
+                    <MaintenanceModeGate>
+                      <Header />
+                      {children}
+                      <BackToTopButton />
+                      <Footer />
+                      <ProductNotificationToast />
+                      <TrackingConsentManager />
+                      <Toaster
+                        position="bottom-right"
+                        toastOptions={{
+                          style: {
+                            background: "#2A2A2A",
+                            color: "#fff",
+                            border: "1px solid #3f3f46",
+                            borderRadius: "12px",
+                          },
+                          success: {
+                            duration: 3000,
+                            iconTheme: {
+                              primary: "#10b981",
+                              secondary: "#fff",
+                            },
+                          },
+                          error: {
+                            duration: 4000,
+                            iconTheme: {
+                              primary: "#ef4444",
+                              secondary: "#fff",
+                            },
+                          },
+                        }}
+                      />
+                    </MaintenanceModeGate>
+                  </PublicSiteSettingsProvider>
+                </LanguageProvider>
               </CurrencyProvider>
             </OrderProvider>
           </WishlistProvider>

@@ -4,9 +4,18 @@ import React from "react";
 import Link from "next/link";
 import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Loader2 } from "lucide-react";
 import { useCart } from "../../contexts/CartContext";
+import { useCurrency } from "../../contact/CurrencyContext";
+import { useLanguage } from "../../contexts/languageContext";
 
 const CartPage = () => {
+  const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
   const { items, subtotal, updateQuantity, removeFromCart, isLoading } = useCart();
+  const hasUnavailableItems = items.some(
+    (item) =>
+      !item.inStock ||
+      (item.availableStock != null && item.quantity > item.availableStock),
+  );
 
   if (isLoading && items.length === 0) {
     return (
@@ -23,14 +32,14 @@ const CartPage = () => {
           <ShoppingBag size={48} className="text-gray-500" />
         </div>
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-white mb-2">Your cart is empty</h2>
+          <h2 className="text-2xl font-bold text-white mb-2">{t("Your cart is empty")}</h2>
           <p className="text-gray-400">Looks like you haven't added anything to your cart yet.</p>
         </div>
         <Link 
           href="/shop" 
           className="bg-amber-600 hover:bg-amber-700 text-white px-8 py-3 rounded-md font-medium transition-all"
         >
-          Browse Products
+          {t("Browse Products")}
         </Link>
       </div>
     );
@@ -38,7 +47,7 @@ const CartPage = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold text-white mb-8">Shopping Cart ({items.length})</h1>
+      <h1 className="text-3xl font-bold text-white mb-8">{t("Shopping Cart")} ({items.length})</h1>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
         {/* Main Cart Items List */}
@@ -60,7 +69,13 @@ const CartPage = () => {
               {/* Product Details */}
               <div className="flex-1 text-center sm:text-left">
                 <h3 className="text-lg font-semibold text-white mb-1">{item.name}</h3>
-                <p className="text-amber-500 font-bold text-lg">${item.price.toFixed(2)}</p>
+                {item.variantLabel && (
+                  <p className="text-sm text-gray-400">{item.variantLabel}</p>
+                )}
+                {item.unavailableReason && (
+                  <p className="mt-1 text-sm text-red-400">{item.unavailableReason}</p>
+                )}
+                <p className="text-amber-500 font-bold text-lg">{formatPrice(item.price)}</p>
               </div>
 
               {/* Quantity Controls */}
@@ -75,7 +90,8 @@ const CartPage = () => {
                 <span className="w-8 text-center font-medium text-white">{item.quantity}</span>
                 <button 
                   onClick={() => updateQuantity(item._id, item.quantity + 1)}
-                  className="p-1.5 text-gray-400 hover:text-white transition-colors"
+                  disabled={item.availableStock != null && item.quantity >= item.availableStock}
+                  className="p-1.5 text-gray-400 hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Plus size={18} />
                 </button>
@@ -96,16 +112,16 @@ const CartPage = () => {
         {/* Order Summary Sidebar */}
         <div className="lg:col-span-1">
           <div className="bg-[#1a1a1a] p-8 rounded-xl border border-gray-800 sticky top-24">
-            <h2 className="text-xl font-bold text-white mb-6">Order Summary</h2>
+            <h2 className="text-xl font-bold text-white mb-6">{t("Order Summary")}</h2>
             
             <div className="space-y-4 mb-8 border-b border-gray-800 pb-6">
               <div className="flex justify-between text-gray-400">
                 <span>Subtotal</span>
-                <span className="text-white">${subtotal.toFixed(2)}</span>
+                <span className="text-white">{formatPrice(subtotal)}</span>
               </div>
               <div className="flex justify-between text-gray-400">
-                <span>Shipping</span>
-                <span className="text-green-500 font-medium">Free</span>
+                <span>{t("Delivery")}</span>
+                <span className="text-white">{t("Calculated at checkout")}</span>
               </div>
               <div className="flex justify-between text-gray-400 text-sm">
                 <span>Taxes</span>
@@ -115,18 +131,31 @@ const CartPage = () => {
 
             <div className="flex justify-between text-xl font-bold text-white mb-8">
               <span>Total</span>
-              <span className="text-amber-500">${subtotal.toFixed(2)}</span>
+              <span className="text-amber-500">{formatPrice(subtotal)}</span>
             </div>
 
             <Link 
-              href="/checkout"
-              className="w-full bg-amber-600 hover:bg-amber-700 text-white py-4 rounded-lg font-bold flex items-center justify-center gap-3 shadow-lg shadow-amber-900/20 transform hover:-translate-y-1 transition-all active:translate-y-0"
+              href={hasUnavailableItems ? "/cart" : "/checkout"}
+              aria-disabled={hasUnavailableItems}
+              onClick={(event) => {
+                if (hasUnavailableItems) event.preventDefault();
+              }}
+              className={`w-full py-4 rounded-lg font-bold flex items-center justify-center gap-3 shadow-lg transition-all ${
+                hasUnavailableItems
+                  ? "cursor-not-allowed bg-gray-700 text-gray-400"
+                  : "bg-amber-600 text-white shadow-amber-900/20 hover:-translate-y-1 hover:bg-amber-700 active:translate-y-0"
+              }`}
             >
-              Secure Checkout <ArrowRight size={20} />
+              {t("Secure checkout")} <ArrowRight size={20} />
             </Link>
+            {hasUnavailableItems && (
+              <p className="mt-3 text-center text-sm text-red-400">
+                Remove unavailable items or reduce quantities before checkout.
+              </p>
+            )}
             
             <p className="mt-4 text-center text-xs text-gray-500">
-              Prices include all applicable taxes and fees.
+              Final delivery fees and taxes are calculated securely at checkout.
             </p>
           </div>
         </div>

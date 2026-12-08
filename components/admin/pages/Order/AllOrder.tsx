@@ -1,5 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
+import { useAuth } from "../../context/AuthContext";
+import {
+  getOrderErrorAction,
+  getOrderRequestError,
+  ORDER_SESSION_REQUIRED_ERROR,
+} from "./orderAccessErrors";
 import { 
   Search,  
   Eye,  
@@ -58,7 +64,18 @@ interface Order {
   };
 }
 
+interface OrderSummaryStats {
+  totalOrders: number;
+  byStatus: {
+    pending: number;
+    processing: number;
+    delivered: number;
+  };
+  totalRevenue: number;
+}
+
 const AllOrder = () => {
+  const { token: adminToken, isLoading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,100 +87,71 @@ const AllOrder = () => {
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+  const [stats, setStats] = useState<OrderSummaryStats>({
+    totalOrders: 0,
+    byStatus: { pending: 0, processing: 0, delivered: 0 },
+    totalRevenue: 0,
+  });
 
-  // Get token from both localStorage and sessionStorage
-  const getAuthToken = () => {
-    const sessionToken = sessionStorage.getItem("token");
-    if (sessionToken) return sessionToken;
-    
-    try {
-      const authUserStr = localStorage.getItem("authUser");
-      if (authUserStr) {
-        const authUser = JSON.parse(authUserStr);
-        if (authUser.token) return authUser.token;
-      }
-    } catch (error) {
-      console.error("Error parsing authUser:", error);
-    }
-    
-    return localStorage.getItem("token");
-  };
-
-  const getUserRole = () => {
-    const sessionUserStr = sessionStorage.getItem("user");
-    if (sessionUserStr) {
-      try {
-        const sessionUser = JSON.parse(sessionUserStr);
-        return sessionUser.role;
-      } catch (error) {}
-    }
-    
-    try {
-      const authUserStr = localStorage.getItem("authUser");
-      if (authUserStr) {
-        const authUser = JSON.parse(authUserStr);
-        return authUser.user?.role;
-      }
-    } catch (error) {}
-    
-    return null;
-  };
-
-  const fetchOrders = async () => {
-    const token = getAuthToken();
-    const role = getUserRole();
-
-    if (!token) {
-      setError("No authentication token found. Please login again.");
-      setLoading(false);
-      return;
-    }
-
-    if (role !== "admin") {
-      setError("Access denied. Admin privileges required.");
+  const fetchOrders = useCallback(async () => {
+    if (!adminToken) {
+      setError(ORDER_SESSION_REQUIRED_ERROR);
       setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
-      const response = await fetch(
-        `${API_ROOT_URL}/orders?page=1&limit=100`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
+      setError(null);
+      const headers = {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      };
+      const [ordersResponse, statsResponse] = await Promise.all([
+        fetch(`${API_ROOT_URL}/orders?page=1&limit=100`, { headers }),
+        fetch(`${API_ROOT_URL}/orders/stats/summary`, { headers }),
+      ]);
 
-      if (response.status === 401) {
-        setError("Session expired. Please login again.");
-        setLoading(false);
+      const failedResponse = [ordersResponse, statsResponse].find(
+        (response) => response.status === 401 || response.status === 403,
+      );
+      if (failedResponse) {
+        setError(getOrderRequestError(failedResponse.status));
         return;
       }
 
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-
-      const data = await response.json();
-      if (data.success) {
-        setOrders(data.orders || []);
-        setFilteredOrders(data.orders || []);
-      } else {
-        setError(data.message || "Failed to fetch orders");
+      if (!ordersResponse.ok) {
+        throw new Error(getOrderRequestError(ordersResponse.status));
       }
+      if (!statsResponse.ok) {
+        throw new Error(getOrderRequestError(statsResponse.status));
+      }
+
+      const [ordersData, statsData] = await Promise.all([
+        ordersResponse.json(),
+        statsResponse.json(),
+      ]);
+      if (!ordersData.success || !statsData.success) {
+        throw new Error(
+          ordersData.message ||
+            statsData.message ||
+            "Failed to load order data",
+        );
+      }
+      setOrders(ordersData.orders || []);
+      setFilteredOrders(ordersData.orders || []);
+      setStats(statsData.stats);
     } catch (error) {
       console.error("Error fetching orders:", error);
-      setError("Failed to load orders. Please try again.");
+      setError(error instanceof Error ? error.message : "Failed to load orders. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [adminToken]);
 
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    if (!authLoading) void fetchOrders();
+  }, [authLoading, fetchOrders]);
 
   // Apply filters and sorting
   useEffect(() => {
@@ -246,7 +234,7 @@ const AllOrder = () => {
   };
 
   const downloadInvoice = async (orderId: string) => {
-    const token = getAuthToken();
+    const token = adminToken;
     if (!token) return;
 
     try {
@@ -277,14 +265,6 @@ const AllOrder = () => {
   const currentOrders = filteredOrders.slice(indexOfFirstItem, indexOfLastItem);
   const totalPages = Math.ceil(filteredOrders.length / itemsPerPage);
 
-  const stats = {
-    total: orders.length,
-    revenue: orders.reduce((sum, order) => sum + (order.total || 0), 0),
-    pending: orders.filter(o => o.status === "pending").length,
-    delivered: orders.filter(o => o.status === "delivered").length,
-    processing: orders.filter(o => o.status === "processing").length,
-  };
-
   if (loading) {
     return (
       <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-admin-gray-50 to-admin-gray-100">
@@ -297,19 +277,30 @@ const AllOrder = () => {
   }
 
   if (error) {
+    const errorAction = getOrderErrorAction(error);
     return (
       <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-admin-gray-50 to-admin-gray-100 p-6">
         <div className="bg-admin-white rounded-2xl shadow-xl p-8 max-w-md text-center">
           <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <AlertCircle className="w-10 h-10 text-red-600" />
           </div>
-          <h2 className="text-2xl font-bold text-admin-gray-900 mb-2">Authentication Error</h2>
+          <h2 className="text-2xl font-bold text-admin-gray-900 mb-2">
+            {errorAction === "sign-in" ? "Authentication Error" : "Unable to Load Orders"}
+          </h2>
           <p className="text-admin-gray-600 mb-6">{error}</p>
           <button
-            onClick={() => window.location.href = "/admin/signin"}
+            onClick={() => {
+              if (errorAction === "sign-in") window.location.href = "/admin/signin";
+              else if (errorAction === "dashboard") window.location.href = "/admin";
+              else void fetchOrders();
+            }}
             className="px-6 py-3 bg-gradient-to-r from-orange-600 to-red-600 text-admin-white rounded-xl hover:from-orange-700 hover:to-red-700 transition-all"
           >
-            Go to Login
+            {errorAction === "sign-in"
+              ? "Go to Login"
+              : errorAction === "dashboard"
+                ? "Back to Dashboard"
+                : "Try Again"}
           </button>
         </div>
       </div>
@@ -331,7 +322,7 @@ const AllOrder = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Total Orders</p>
-                <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">{stats.total}</p>
+                <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">{stats.totalOrders}</p>
               </div>
               <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
                 <ShoppingBag className="w-6 h-6 text-orange-600" />
@@ -342,7 +333,7 @@ const AllOrder = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Total Revenue</p>
-                <p className="text-2xl font-bold text-green-600">৳{stats.revenue.toLocaleString()}</p>
+                <p className="text-2xl font-bold text-green-600">৳{stats.totalRevenue.toLocaleString()}</p>
               </div>
               <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
                 <DollarSign className="w-6 h-6 text-green-600" />
@@ -353,7 +344,7 @@ const AllOrder = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Pending</p>
-                <p className="text-2xl font-bold text-yellow-600">{stats.pending}</p>
+                <p className="text-2xl font-bold text-yellow-600">{stats.byStatus.pending}</p>
               </div>
               <div className="w-12 h-12 bg-yellow-100 rounded-xl flex items-center justify-center">
                 <Clock className="w-6 h-6 text-yellow-600" />
@@ -364,7 +355,7 @@ const AllOrder = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Processing</p>
-                <p className="text-2xl font-bold text-purple-600">{stats.processing}</p>
+                <p className="text-2xl font-bold text-purple-600">{stats.byStatus.processing}</p>
               </div>
               <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
                 <Package className="w-6 h-6 text-purple-600" />
@@ -375,7 +366,7 @@ const AllOrder = () => {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-admin-gray-500 text-sm mb-1">Delivered</p>
-                <p className="text-2xl font-bold text-green-600">{stats.delivered}</p>
+                <p className="text-2xl font-bold text-green-600">{stats.byStatus.delivered}</p>
               </div>
               <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
                 <CheckCircle className="w-6 h-6 text-green-600" />
@@ -465,7 +456,9 @@ const AllOrder = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-bold text-admin-gray-900 dark:text-admin-white">৳{order.total.toLocaleString()}</div>
-                        <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">{order.items?.length || 0} items</div>
+                        <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
+                          {order.items?.reduce((sum, item) => sum + item.quantity, 0) || 0} units
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {getStatusBadge(order.status)}

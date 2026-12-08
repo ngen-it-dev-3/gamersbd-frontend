@@ -4,14 +4,16 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ShoppingCart, Heart, Eye, Star, Flame, Zap } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useCurrency } from "../../app/contact/CurrencyContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { useCart } from "../../app/contexts/CartContext";
+import { useLanguage } from "../../app/contexts/languageContext";
 
-interface Product {
+export interface ProductCardProduct {
   _id: string;
   name: string;
   price: number;
@@ -32,16 +34,19 @@ interface Product {
   offerBadge?: string | null;
   offerBadgeColor?: string | null;
   isDealActive?: boolean;
+  variants?: Array<{ isActive?: boolean }>;
 }
 
 interface ProductCardProps {
-  product: Product;
+  product: ProductCardProduct;
   categorySlug: string;
   viewMode: "grid" | "list";
 }
 
 const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
+  const router = useRouter();
   const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
   const { user } = useUserAuth();
   const { addToCart: addProductToCart } = useCart();
   const { wishlist, addToWishlist, removeFromWishlist, checkInWishlist } =
@@ -75,6 +80,11 @@ const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
   const addToCart = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+
+    if (product.variants?.some((variant) => variant.isActive !== false)) {
+      router.push(`/product/${product._id}`);
+      return;
+    }
 
     try {
       await addProductToCart(product, 1);
@@ -261,7 +271,11 @@ const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
           >
             <ShoppingCart className="w-4 h-4" />
             <span className="text-sm">
-              {product.inStock ? "Add to Cart" : "Out of Stock"}
+              {product.inStock
+                ? product.variants?.some((variant) => variant.isActive !== false)
+                  ? t("Choose options")
+                  : t("Add to Cart")
+                : t("Out of Stock")}
             </span>
           </button>
         </div>

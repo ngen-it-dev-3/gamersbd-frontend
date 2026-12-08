@@ -1,6 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { toast } from "react-hot-toast";
+import { useAuth } from "../../context/AuthContext";
+import {
+  getOrderErrorAction,
+  getOrderRequestError,
+  ORDER_SESSION_REQUIRED_ERROR,
+} from "./orderAccessErrors";
 import { 
   Search, 
   Eye, 
@@ -15,7 +21,9 @@ import {
   CreditCard,
   MapPin,
   ThumbsUp,
-  Loader2
+  Loader2,
+  Pencil,
+  Save,
 } from "lucide-react";
 
 interface Order {
@@ -27,6 +35,7 @@ interface Order {
     phone: string;
   };
   items: Array<{
+    _id: string;
     product: {
       name: string;
       price: number;
@@ -45,6 +54,7 @@ interface Order {
     method: string;
     status: string;
     transactionId?: string;
+    bkashPaymentId?: string;
   };
   createdAt: string;
   shippingAddress?: {
@@ -59,6 +69,9 @@ interface Order {
 }
 
 const AllPendingOrders = () => {
+  const { token: adminToken, user, isLoading: authLoading } = useAuth();
+  const canManageOrders =
+    user?.role === "admin" || user?.permissions?.includes("orders:manage") === true;
   const [orders, setOrders] = useState<Order[]>([]);
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,85 +87,37 @@ const AllPendingOrders = () => {
     orderId: string;
     action: "approve" | "reject" | "confirm-payment";
   } | null>(null);
+  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [editedQuantities, setEditedQuantities] = useState<Record<string, number>>({});
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
-  // Get token
-  const getAuthToken = () => {
-    const sessionToken = sessionStorage.getItem("token");
-    if (sessionToken) return sessionToken;
-    
-    try {
-      const authUserStr = localStorage.getItem("authUser");
-      if (authUserStr) {
-        const authUser = JSON.parse(authUserStr);
-        if (authUser.token) return authUser.token;
-      }
-    } catch (error) {
-      console.error("Error parsing authUser:", error);
-    }
-    
-    return localStorage.getItem("token");
-  };
-
-  const getUserRole = () => {
-    const sessionUserStr = sessionStorage.getItem("user");
-    if (sessionUserStr) {
-      try {
-        const sessionUser = JSON.parse(sessionUserStr);
-        return sessionUser.role;
-      } catch (error) {
-        console.error("Error parsing session user role:", error);
-      }
-    }
-    
-    try {
-      const authUserStr = localStorage.getItem("authUser");
-      if (authUserStr) {
-        const authUser = JSON.parse(authUserStr);
-        return authUser.user?.role;
-      }
-    } catch (error) {
-      console.error("Error parsing auth user role:", error);
-    }
-    
-    return null;
-  };
-
-  const fetchOrders = async () => {
-    const token = getAuthToken();
-    const role = getUserRole();
-
-    if (!token) {
-      setError("No authentication token found. Please login again.");
-      setLoading(false);
-      return;
-    }
-
-    if (role !== "admin") {
-      setError("Access denied. Admin privileges required.");
+  const fetchOrders = useCallback(async () => {
+    if (!adminToken) {
+      setError(ORDER_SESSION_REQUIRED_ERROR);
       setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
+      setError(null);
       const response = await fetch(
         `${API_ROOT_URL}/orders?status=pending&page=1&limit=100`,
         {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${adminToken}`,
             "Content-Type": "application/json",
           },
         }
       );
 
-      if (response.status === 401) {
-        setError("Session expired. Please login again.");
-        setLoading(false);
+      if (response.status === 401 || response.status === 403) {
+        setError(getOrderRequestError(response.status));
         return;
       }
 
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      if (!response.ok) throw new Error(getOrderRequestError(response.status));
 
       const data = await response.json();
       if (data.success) {
@@ -162,13 +127,13 @@ const AllPendingOrders = () => {
             `${API_ROOT_URL}/orders?status=pending&page=${page}&limit=100`,
             {
               headers: {
-                Authorization: `Bearer ${token}`,
+                Authorization: `Bearer ${adminToken}`,
                 "Content-Type": "application/json",
               },
             },
           );
           if (!pageResponse.ok) {
-            throw new Error(`Failed to load pending orders page ${page}`);
+            throw new Error(getOrderRequestError(pageResponse.status));
           }
           const pageData = await pageResponse.json();
           if (!pageData.success) {
@@ -183,15 +148,15 @@ const AllPendingOrders = () => {
       }
     } catch (error) {
       console.error("Error fetching orders:", error);
-      setError("Failed to load orders. Please try again.");
+      setError(error instanceof Error ? error.message : "Failed to load orders. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [adminToken]);
 
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    if (!authLoading) void fetchOrders();
+  }, [authLoading, fetchOrders]);
 
   // Apply filters
   useEffect(() => {
@@ -217,8 +182,9 @@ const AllPendingOrders = () => {
 
   // Approve order (confirm)
   const approveOrder = async (orderId: string) => {
+    if (!adminToken) return;
     setProcessingAction(orderId);
-    const token = getAuthToken();
+    const token = adminToken;
     
     try {
       const response = await fetch(
@@ -254,10 +220,11 @@ const AllPendingOrders = () => {
     }
   };
 
-  // Reject/Cancel order
+  // Cancel and archive the order while preserving its history.
   const rejectOrder = async (orderId: string) => {
+    if (!adminToken) return;
     setProcessingAction(orderId);
-    const token = getAuthToken();
+    const token = adminToken;
     
     try {
       const response = await fetch(
@@ -270,7 +237,7 @@ const AllPendingOrders = () => {
           },
           body: JSON.stringify({ 
             status: "cancelled", 
-            note: "Order rejected by admin" 
+            note: "Order cancelled and archived by admin" 
           }),
         }
       );
@@ -282,7 +249,7 @@ const AllPendingOrders = () => {
         setOrders(prev => prev.filter(order => order._id !== orderId));
         setFilteredOrders(prev => prev.filter(order => order._id !== orderId));
         setShowDetailsModal(false);
-        toast.success("Order rejected successfully");
+        toast.success("Order cancelled and archived");
       }
     } catch (error) {
       console.error("Error rejecting order:", error);
@@ -292,10 +259,65 @@ const AllPendingOrders = () => {
     }
   };
 
+  const openOrderEditor = (order: Order) => {
+    setEditingOrder(order);
+    setEditedQuantities(
+      Object.fromEntries(order.items.map((item) => [item._id, item.quantity])),
+    );
+  };
+
+  const saveOrderItems = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!adminToken || !editingOrder) return;
+
+    setIsSavingEdit(true);
+    try {
+      const response = await fetch(`${API_ROOT_URL}/orders/${editingOrder._id}`, {
+        method: "PUT",
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          items: editingOrder.items.map((item) => ({
+            itemId: item._id,
+            quantity: editedQuantities[item._id],
+          })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Failed to update order");
+      }
+
+      const updatedOrder: Order = data.order;
+      setOrders((previous) =>
+        previous.map((order) =>
+          order._id === updatedOrder._id ? updatedOrder : order,
+        ),
+      );
+      setFilteredOrders((previous) =>
+        previous.map((order) =>
+          order._id === updatedOrder._id ? updatedOrder : order,
+        ),
+      );
+      setEditingOrder(null);
+      toast.success("Order items and totals updated");
+    } catch (error) {
+      console.error("Error updating pending order:", error);
+      toast.error(
+        error instanceof Error ? error.message : "Failed to update order",
+      );
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
   // Update payment status to completed
   const confirmPayment = async (orderId: string) => {
+    if (!adminToken) return;
     setProcessingAction(orderId);
-    const token = getAuthToken();
+    const token = adminToken;
     
     try {
       const response = await fetch(
@@ -341,7 +363,7 @@ const AllPendingOrders = () => {
   };
 
   const downloadInvoice = async (orderId: string) => {
-    const token = getAuthToken();
+    const token = adminToken;
     if (!token) return;
 
     try {
@@ -410,6 +432,7 @@ const AllPendingOrders = () => {
   }
 
   if (error) {
+    const errorAction = getOrderErrorAction(error);
     return (
       <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-admin-gray-50 to-admin-gray-100 p-6">
         <div className="bg-admin-white rounded-2xl shadow-xl p-8 max-w-md text-center">
@@ -419,10 +442,18 @@ const AllPendingOrders = () => {
           <h2 className="text-2xl font-bold text-admin-gray-900 mb-2">Error</h2>
           <p className="text-admin-gray-600 mb-6">{error}</p>
           <button
-            onClick={() => window.location.href = "/admin/signin"}
+            onClick={() => {
+              if (errorAction === "sign-in") window.location.href = "/admin/signin";
+              else if (errorAction === "dashboard") window.location.href = "/admin";
+              else void fetchOrders();
+            }}
             className="px-6 py-3 bg-gradient-to-r from-orange-600 to-red-600 text-admin-white rounded-xl hover:from-orange-700 hover:to-red-700 transition-all"
           >
-            Go to Login
+            {errorAction === "sign-in"
+              ? "Go to Login"
+              : errorAction === "dashboard"
+                ? "Back to Dashboard"
+                : "Try Again"}
           </button>
         </div>
       </div>
@@ -550,7 +581,9 @@ const AllPendingOrders = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-bold text-admin-gray-900 dark:text-admin-white">৳{order.total.toLocaleString()}</div>
-                        <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">{order.items?.length || 0} items</div>
+                        <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
+                          {order.items?.reduce((sum, item) => sum + item.quantity, 0) || 0} units
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm text-admin-gray-900 dark:text-admin-white capitalize">
@@ -577,8 +610,24 @@ const AllPendingOrders = () => {
                             <Eye className="w-4 h-4" />
                           </button>
 
+                          {canManageOrders &&
+                            order.payment?.status !== "completed" &&
+                            !(
+                              order.payment?.method === "bkash" &&
+                              order.payment?.bkashPaymentId
+                            ) && (
+                              <button
+                                onClick={() => openOrderEditor(order)}
+                                disabled={processingAction === order._id}
+                                className="rounded-lg p-1.5 text-indigo-600 transition hover:bg-indigo-50 disabled:opacity-50 dark:hover:bg-indigo-900/30"
+                                title="Edit order quantities"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                            )}
+
                           {/* Confirm Payment (if payment pending) */}
-                          {order.payment?.status === "pending" && (
+                          {canManageOrders && order.payment?.status === "pending" && (
                             <button
                               onClick={() => setActionConfirmation({ orderId: order._id, action: "confirm-payment" })}
                               disabled={processingAction === order._id}
@@ -594,28 +643,44 @@ const AllPendingOrders = () => {
                           )}
 
                           {/* Approve Order */}
-                          <button
-                            onClick={() => setActionConfirmation({ orderId: order._id, action: "approve" })}
-                            disabled={processingAction === order._id}
-                            className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition disabled:opacity-50"
-                            title="Approve Order"
-                          >
-                            {processingAction === order._id ? (
-                              <Loader2 className="w-4 h-4 animate-spin" />
-                            ) : (
-                              <CheckCircle className="w-4 h-4" />
-                            )}
-                          </button>
+                          {canManageOrders && (
+                            <button
+                              onClick={() => setActionConfirmation({ orderId: order._id, action: "approve" })}
+                              disabled={processingAction === order._id}
+                              className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition disabled:opacity-50"
+                              title="Approve Order"
+                            >
+                              {processingAction === order._id ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <CheckCircle className="w-4 h-4" />
+                              )}
+                            </button>
+                          )}
 
-                          {/* Reject Order */}
-                          <button
-                            onClick={() => setActionConfirmation({ orderId: order._id, action: "reject" })}
-                            disabled={processingAction === order._id}
-                            className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition disabled:opacity-50"
-                            title="Reject Order"
-                          >
-                            <XCircle className="w-4 h-4" />
-                          </button>
+                          {/* Cancel and archive order */}
+                          {canManageOrders && (
+                            <button
+                              onClick={() => setActionConfirmation({ orderId: order._id, action: "reject" })}
+                              disabled={
+                                processingAction === order._id ||
+                                order.payment?.status === "completed" ||
+                                (order.payment?.method === "bkash" &&
+                                  Boolean(order.payment?.bkashPaymentId))
+                              }
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition disabled:opacity-50"
+                              title={
+                                order.payment?.status === "completed"
+                                  ? "Completed payments must be refunded before cancellation"
+                                  : order.payment?.method === "bkash" &&
+                                      order.payment?.bkashPaymentId
+                                    ? "Cannot cancel while a bKash payment is in progress"
+                                    : "Delete / Archive order"
+                              }
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </button>
+                          )}
 
                           {/* Download Invoice */}
                           <button
@@ -771,25 +836,118 @@ const AllPendingOrders = () => {
                   >
                     Cancel
                   </button>
-                  <button
-                    onClick={() => setActionConfirmation({ orderId: selectedOrder._id, action: "approve" })}
-                    disabled={processingAction === selectedOrder._id}
-                    className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 text-admin-white rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    <CheckCircle className="w-4 h-4" />
-                    Approve Order
-                  </button>
-                  <button
-                    onClick={() => setActionConfirmation({ orderId: selectedOrder._id, action: "reject" })}
-                    disabled={processingAction === selectedOrder._id}
-                    className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-admin-white rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
-                  >
-                    <XCircle className="w-4 h-4" />
-                    Reject Order
-                  </button>
+                  {canManageOrders && (
+                    <>
+                      <button
+                        onClick={() => setActionConfirmation({ orderId: selectedOrder._id, action: "approve" })}
+                        disabled={processingAction === selectedOrder._id}
+                        className="flex-1 px-4 py-2 bg-green-600 hover:bg-green-700 text-admin-white rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        <CheckCircle className="w-4 h-4" />
+                        Approve Order
+                      </button>
+                      <button
+                        onClick={() => setActionConfirmation({ orderId: selectedOrder._id, action: "reject" })}
+                        disabled={processingAction === selectedOrder._id}
+                        className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-admin-white rounded-lg transition flex items-center justify-center gap-2 disabled:opacity-50"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        Delete / Archive
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {editingOrder && (
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-admin-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-admin-gray-200 bg-admin-white text-admin-gray-900 shadow-2xl dark:border-admin-gray-700 dark:bg-admin-gray-800 dark:text-admin-gray-100">
+            <div className="flex items-start justify-between border-b border-admin-gray-200 px-6 py-4 dark:border-admin-gray-700">
+              <div>
+                <h3 className="text-xl font-bold text-admin-gray-900 dark:text-admin-white">
+                  Edit order {editingOrder.orderNumber}
+                </h3>
+                <p className="mt-1 text-sm text-admin-gray-600 dark:text-admin-gray-300">
+                  Unit prices stay unchanged. Stock, tax, shipping, discount, and total are recalculated.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingOrder(null)}
+                disabled={isSavingEdit}
+                className="rounded-lg p-1 text-admin-gray-500 hover:bg-admin-gray-100 dark:text-admin-gray-300 dark:hover:bg-admin-gray-700"
+                aria-label="Close order editor"
+              >
+                <XCircle className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={saveOrderItems}>
+              <div className="max-h-[60vh] space-y-3 overflow-y-auto p-6">
+                {editingOrder.items.map((item) => (
+                  <label
+                    key={item._id}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-admin-gray-200 p-4 dark:border-admin-gray-700"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-admin-gray-900 dark:text-admin-white">
+                        {item.product?.name || "Product"}
+                      </span>
+                      <span className="block text-sm text-admin-gray-500 dark:text-admin-gray-400">
+                        {item.platform || "Standard"} · ৳{item.priceAtTime.toLocaleString()} each
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2 text-sm text-admin-gray-600 dark:text-admin-gray-300">
+                      Quantity
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        required
+                        value={editedQuantities[item._id] ?? item.quantity}
+                        onChange={(event) =>
+                          setEditedQuantities((previous) => ({
+                            ...previous,
+                            [item._id]: Number(event.target.value),
+                          }))
+                        }
+                        className="w-20 rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-1.5 text-center text-admin-gray-900 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                      />
+                    </span>
+                  </label>
+                ))}
+                <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
+                  Set quantity to 0 to remove that item. An order must keep at least one item.
+                </p>
+              </div>
+              <div className="flex justify-end gap-3 border-t border-admin-gray-200 px-6 py-4 dark:border-admin-gray-700">
+                <button
+                  type="button"
+                  onClick={() => setEditingOrder(null)}
+                  disabled={isSavingEdit}
+                  className="rounded-lg bg-admin-gray-100 px-4 py-2 text-admin-gray-700 hover:bg-admin-gray-200 disabled:opacity-50 dark:bg-admin-gray-700 dark:text-admin-gray-100 dark:hover:bg-admin-gray-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    isSavingEdit ||
+                    !Object.values(editedQuantities).some((quantity) => quantity > 0)
+                  }
+                  className="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSavingEdit ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Save className="h-4 w-4" />
+                  )}
+                  Save changes
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -800,14 +958,14 @@ const AllPendingOrders = () => {
               {actionConfirmation.action === "approve"
                 ? "Approve order?"
                 : actionConfirmation.action === "reject"
-                  ? "Reject order?"
+                  ? "Delete / archive order?"
                   : "Confirm payment?"}
             </h3>
             <p className="mt-2 text-sm text-admin-gray-600 dark:text-admin-gray-300">
               {actionConfirmation.action === "approve"
                 ? "This order will be confirmed and removed from pending orders."
                 : actionConfirmation.action === "reject"
-                  ? "This order will be cancelled and removed from pending orders."
+                  ? "This order will be marked cancelled and kept in order history. Reserved stock and coupon usage will be released."
                   : "The payment status for this order will be marked as completed."}
             </p>
             <div className="mt-6 flex justify-end gap-3">
@@ -834,7 +992,7 @@ const AllPendingOrders = () => {
                 {actionConfirmation.action === "approve"
                   ? "Approve"
                   : actionConfirmation.action === "reject"
-                    ? "Reject"
+                    ? "Delete / Archive"
                     : "Confirm Payment"}
               </button>
             </div>

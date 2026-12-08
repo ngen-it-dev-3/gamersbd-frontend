@@ -32,6 +32,12 @@ export interface SiteSettings {
   currency: string;
   currencySymbol: string;
   shippingInfo: string;
+  contactPageContent: string;
+  supportContent: string;
+  returnPolicy: string;
+  privacyPolicy: string;
+  termsOfService: string;
+  buyingGuideContent: string;
   maintenanceMode: boolean;
   maintenanceMessage: string;
   googleAnalyticsId: string;
@@ -43,9 +49,22 @@ export interface SiteSettings {
   updatedAt: string;
 }
 
+export function withoutCustomerPageContent(
+  settings: Partial<SiteSettings>,
+): Partial<SiteSettings> {
+  const result = { ...settings };
+  delete result.contactPageContent;
+  delete result.supportContent;
+  delete result.returnPolicy;
+  delete result.privacyPolicy;
+  delete result.termsOfService;
+  delete result.buyingGuideContent;
+  return result;
+}
+
 const handleResponse = async (response: Response) => {
   const data = await response.json();
-  if (!response.ok) {
+  if (!response.ok || data.success === false) {
     throw new Error(data.message || "Request failed");
   }
   return data;

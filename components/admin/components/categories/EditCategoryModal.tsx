@@ -1,10 +1,25 @@
 import React, { useState, useEffect, useRef } from "react";
-import { XMarkIcon, PhotoIcon } from "@heroicons/react/24/outline";
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  PhotoIcon,
+  PlusIcon,
+  TrashIcon,
+  XMarkIcon,
+} from "@heroicons/react/24/outline";
 import { uploadImage } from "@/services/imageUpload.service";
+import {
+  categoryLandingPages,
+  defaultLandingSections,
+  getDefaultLandingSections,
+  getLandingVariantForCategory,
+} from "@/data/category-landings";
+import type { LandingSection, LandingSectionType } from "@/data/category-landings/types";
 
 interface Category {
   _id: string;
   name: string;
+  slug?: string;
   description: string | null;
   image: string | null;
   imageAlt?: string | null;
@@ -19,9 +34,22 @@ interface Category {
   featured?: boolean;
   metaTitle?: string;
   metaDescription?: string;
+  landingPage?: {
+    sectionsConfigured?: boolean;
+    eyebrow?: string;
+    title?: string;
+    highlight?: string;
+    description?: string;
+    heroNote?: string;
+    guideEyebrow?: string;
+    guideTitle?: string;
+    guideDescription?: string;
+    themeColor?: string;
+    sections?: LandingSection[];
+  };
   isActive?: boolean;
-  createdAt: string;
-  __v: number;
+  createdAt?: string;
+  __v?: number;
 }
 
 interface EditCategoryModalProps {
@@ -31,6 +59,49 @@ interface EditCategoryModalProps {
   onSave: (updatedData: any) => Promise<void>;
   categories: Category[];
 }
+
+type LandingCopyField =
+  | "eyebrow"
+  | "title"
+  | "highlight"
+  | "description"
+  | "heroNote"
+  | "guideEyebrow"
+  | "guideTitle"
+  | "guideDescription";
+
+const landingSectionTypes: Array<{ value: LandingSectionType; label: string }> = [
+  { value: "trending", label: "Trending products" },
+  { value: "subcategories", label: "Subcategory cards" },
+  { value: "catalog", label: "Product catalog with filters" },
+  { value: "collections", label: "Curated collections" },
+  { value: "top-rated", label: "Top-rated products" },
+  { value: "guide", label: "Editorial guide banner" },
+  { value: "value-props", label: "Service / value strip" },
+  { value: "product-strip", label: "Additional product shelf" },
+  { value: "category-grid", label: "Additional category grid" },
+  { value: "editorial", label: "Image and text feature" },
+  { value: "text", label: "Text / call to action" },
+];
+
+const CORE_LANDING_SECTION_IDS = new Set([
+  "trending",
+  "subcategories",
+  "catalog",
+  "collections",
+  "top-rated",
+  "guide",
+  "value-props",
+]);
+const CORE_LANDING_SECTION_TYPES = new Set([
+  "trending",
+  "subcategories",
+  "catalog",
+  "collections",
+  "top-rated",
+  "guide",
+  "value-props",
+]);
 
 const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
   isOpen,
@@ -49,6 +120,18 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
     icon: "",
     metaTitle: "",
     metaDescription: "",
+    landingPage: {
+      eyebrow: "",
+      title: "",
+      highlight: "",
+      description: "",
+      heroNote: "",
+      guideEyebrow: "",
+      guideTitle: "",
+      guideDescription: "",
+      themeColor: "",
+      sections: defaultLandingSections.map((section) => ({ ...section })),
+    },
     order: 0,
     featured: false,
     isActive: true,
@@ -64,8 +147,81 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
+  const updateLandingSection = (index: number, patch: Partial<LandingSection>) => {
+    setFormData((previous) => ({
+      ...previous,
+      landingPage: {
+        ...previous.landingPage,
+        sections: previous.landingPage.sections.map((section, sectionIndex) =>
+          sectionIndex === index ? { ...section, ...patch } : section,
+        ),
+      },
+    }));
+  };
+
+  const moveLandingSection = (index: number, offset: -1 | 1) => {
+    setFormData((previous) => {
+      const sections = [...previous.landingPage.sections];
+      const target = index + offset;
+      if (target < 0 || target >= sections.length) return previous;
+      [sections[index], sections[target]] = [sections[target], sections[index]];
+      return {
+        ...previous,
+        landingPage: {
+          ...previous.landingPage,
+          sections: sections.map((section, sectionIndex) => ({
+            ...section,
+            order: sectionIndex + 1,
+          })),
+        },
+      };
+    });
+  };
+
+  const addLandingSection = () => {
+    setFormData((previous) => {
+      const sections = previous.landingPage.sections;
+      if (sections.length >= 20) return previous;
+      return {
+        ...previous,
+        landingPage: {
+          ...previous.landingPage,
+          sections: [
+            ...sections,
+            {
+              id: `section-${Date.now()}`,
+              type: "product-strip",
+              enabled: true,
+              order: sections.length + 1,
+              eyebrow: "",
+              title: "New product shelf",
+              description: "",
+              image: "",
+              buttonText: "",
+              buttonUrl: "",
+              productLimit: 4,
+            },
+          ],
+        },
+      };
+    });
+  };
+
+  const removeLandingSection = (index: number) => {
+    setFormData((previous) => ({
+      ...previous,
+      landingPage: {
+        ...previous.landingPage,
+        sections: previous.landingPage.sections
+          .filter((_, sectionIndex) => sectionIndex !== index)
+          .map((section, sectionIndex) => ({ ...section, order: sectionIndex + 1 })),
+      },
+    }));
+  };
+
   useEffect(() => {
     if (category) {
+      const landingVariant = getLandingVariantForCategory(category.slug);
       setFormData({
         name: category.name || "",
         description: category.description || "",
@@ -76,6 +232,25 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
         icon: category.icon || "",
         metaTitle: category.metaTitle || "",
         metaDescription: category.metaDescription || "",
+        landingPage: {
+          eyebrow: category.landingPage?.eyebrow || "",
+          title: category.landingPage?.title || "",
+          highlight: category.landingPage?.highlight || "",
+          description: category.landingPage?.description || "",
+          heroNote: category.landingPage?.heroNote || "",
+          guideEyebrow: category.landingPage?.guideEyebrow || "",
+          guideTitle: category.landingPage?.guideTitle || "",
+          guideDescription: category.landingPage?.guideDescription || "",
+          themeColor:
+            category.landingPage?.themeColor ||
+            (landingVariant ? categoryLandingPages[landingVariant].themeColor : "#e87831"),
+          sections: category.landingPage?.sectionsConfigured &&
+            (category.landingPage.sections?.length || 0) > 0
+            ? category.landingPage.sections?.map((section) => ({ ...section })) || []
+            : landingVariant
+              ? getDefaultLandingSections(landingVariant)
+              : defaultLandingSections.map((section) => ({ ...section })),
+        },
         order: category.order || 0,
         featured: category.featured || false,
         isActive: category.isActive !== undefined ? category.isActive : true,
@@ -184,6 +359,7 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
       icon: formData.icon || null,
       metaTitle: formData.metaTitle || null,
       metaDescription: formData.metaDescription || null,
+      landingPage: formData.landingPage,
       order: parseInt(formData.order.toString()) || 0,
       featured: formData.featured,
       isActive: formData.isActive,
@@ -497,6 +673,290 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
                     />
                   </div>
                 </div>
+
+                {category.level === 0 && (
+                  <div className="border-b border-admin-gray-200 dark:border-admin-gray-700 pb-4">
+                    <h4 className="text-md font-semibold text-admin-gray-900 dark:text-admin-white mb-1">
+                      Storefront Landing Page
+                    </h4>
+                    <p className="mb-3 text-xs text-admin-gray-500 dark:text-admin-gray-400">
+                      These fields control the matching Gaming, Sports, Kids, or
+                      Fitness landing page. Leave a field blank to use its default.
+                    </p>
+                    <div className="space-y-3">
+                      <div>
+                        <label
+                          htmlFor="landing-theme-color"
+                          className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300"
+                        >
+                          Landing page base color
+                        </label>
+                        <div className="flex items-center gap-3">
+                          <input
+                            id="landing-theme-color"
+                            type="color"
+                            value={formData.landingPage.themeColor || "#e87831"}
+                            onChange={(event) =>
+                              setFormData((previous) => ({
+                                ...previous,
+                                landingPage: {
+                                  ...previous.landingPage,
+                                  themeColor: event.target.value,
+                                },
+                              }))
+                            }
+                            className="h-10 w-14 cursor-pointer rounded border border-admin-gray-300 bg-transparent p-1 dark:border-admin-gray-600"
+                          />
+                          <span className="font-mono text-sm uppercase text-admin-gray-600 dark:text-admin-gray-300">
+                            {formData.landingPage.themeColor || "#e87831"}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-admin-gray-500 dark:text-admin-gray-400">
+                          This color updates the landing page accents, panels, and hero background.
+                        </p>
+                      </div>
+                      {[
+                        { key: "eyebrow", label: "Hero eyebrow", maxLength: 80 },
+                        { key: "title", label: "Hero title", maxLength: 100 },
+                        { key: "highlight", label: "Hero highlighted text", maxLength: 100 },
+                        {
+                          key: "description",
+                          label: "Hero description",
+                          maxLength: 500,
+                          multiline: true,
+                        },
+                        { key: "heroNote", label: "Hero note", maxLength: 160 },
+                        {
+                          key: "guideEyebrow",
+                          label: "Guide eyebrow",
+                          maxLength: 80,
+                        },
+                        { key: "guideTitle", label: "Guide title", maxLength: 160 },
+                        {
+                          key: "guideDescription",
+                          label: "Guide description",
+                          maxLength: 500,
+                          multiline: true,
+                        },
+                      ].map((field) => (
+                        <div key={field.key}>
+                          <label
+                            htmlFor={`landing-${field.key}`}
+                            className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300"
+                          >
+                            {field.label}
+                          </label>
+                          {field.multiline ? (
+                            <textarea
+                              id={`landing-${field.key}`}
+                              value={
+                                formData.landingPage[
+                                  field.key as LandingCopyField
+                                ]
+                              }
+                              maxLength={field.maxLength}
+                              rows={2}
+                              onChange={(event) =>
+                                setFormData((previous) => ({
+                                  ...previous,
+                                  landingPage: {
+                                    ...previous.landingPage,
+                                    [field.key]: event.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                            />
+                          ) : (
+                            <input
+                              id={`landing-${field.key}`}
+                              value={
+                                formData.landingPage[
+                                  field.key as LandingCopyField
+                                ]
+                              }
+                              maxLength={field.maxLength}
+                              onChange={(event) =>
+                                setFormData((previous) => ({
+                                  ...previous,
+                                  landingPage: {
+                                    ...previous.landingPage,
+                                    [field.key]: event.target.value,
+                                  },
+                                }))
+                              }
+                              className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                            />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-6 border-t border-admin-gray-200 pt-4 dark:border-admin-gray-700">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <div>
+                          <h5 className="text-sm font-semibold text-admin-gray-900 dark:text-admin-white">
+                            Landing page sections
+                          </h5>
+                          <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
+                            Edit, hide, reorder, or add sections. Up to 20 sections per landing page.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={addLandingSection}
+                          disabled={formData.landingPage.sections.length >= 20}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                        >
+                          <PlusIcon className="h-4 w-4" />
+                          Add section
+                        </button>
+                      </div>
+                      <div className="space-y-3">
+                        {formData.landingPage.sections.map((section, index) => (
+                          <div
+                            key={section.id}
+                            className="rounded-lg border border-admin-gray-200 p-3 dark:border-admin-gray-700"
+                          >
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                              <label className="flex items-center gap-2 text-sm font-medium text-admin-gray-800 dark:text-admin-gray-200">
+                                <input
+                                  type="checkbox"
+                                  checked={section.enabled}
+                                  onChange={(event) => updateLandingSection(index, { enabled: event.target.checked })}
+                                  className="h-4 w-4 rounded border-admin-gray-300 text-blue-600"
+                                />
+                                Show this section
+                              </label>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  aria-label={`Move section ${index + 1} up`}
+                                  onClick={() => moveLandingSection(index, -1)}
+                                  disabled={index === 0}
+                                  className="rounded p-1 text-admin-gray-600 hover:bg-admin-gray-100 disabled:opacity-40 dark:text-admin-gray-300 dark:hover:bg-admin-gray-700"
+                                >
+                                  <ChevronUpIcon className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Move section ${index + 1} down`}
+                                  onClick={() => moveLandingSection(index, 1)}
+                                  disabled={index === formData.landingPage.sections.length - 1}
+                                  className="rounded p-1 text-admin-gray-600 hover:bg-admin-gray-100 disabled:opacity-40 dark:text-admin-gray-300 dark:hover:bg-admin-gray-700"
+                                >
+                                  <ChevronDownIcon className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Remove section ${section.title || index + 1}`}
+                                  onClick={() => removeLandingSection(index)}
+                                  className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                >
+                                  <TrashIcon className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
+                                Section type
+                                <select
+                                  value={section.type}
+                                  onChange={(event) => updateLandingSection(index, { type: event.target.value as LandingSectionType })}
+                                  disabled={CORE_LANDING_SECTION_IDS.has(section.id)}
+                                  title={CORE_LANDING_SECTION_IDS.has(section.id) ? "Core section type is fixed." : undefined}
+                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                >
+                                  {landingSectionTypes
+                                    .filter((option) =>
+                                      CORE_LANDING_SECTION_IDS.has(section.id)
+                                        ? option.value === section.type
+                                        : !CORE_LANDING_SECTION_TYPES.has(option.value),
+                                    )
+                                    .map((option) => (
+                                    <option key={option.value} value={option.value}>{option.label}</option>
+                                    ))}
+                                </select>
+                              </label>
+                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
+                                Eyebrow
+                                <input
+                                  value={section.eyebrow}
+                                  maxLength={80}
+                                  onChange={(event) => updateLandingSection(index, { eyebrow: event.target.value })}
+                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                />
+                              </label>
+                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
+                                Heading
+                                <input
+                                  value={section.title}
+                                  maxLength={160}
+                                  onChange={(event) => updateLandingSection(index, { title: event.target.value })}
+                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                />
+                              </label>
+                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
+                                Image URL (optional)
+                                <input
+                                  value={section.image}
+                                  maxLength={2048}
+                                  onChange={(event) => updateLandingSection(index, { image: event.target.value })}
+                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                />
+                              </label>
+                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300 sm:col-span-2">
+                                Description
+                                <textarea
+                                  value={section.description}
+                                  maxLength={1000}
+                                  rows={2}
+                                  onChange={(event) => updateLandingSection(index, { description: event.target.value })}
+                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                />
+                              </label>
+                              {section.type !== "catalog" && section.type !== "subcategories" && section.type !== "collections" && section.type !== "top-rated" && (
+                                <>
+                                  <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
+                                    Button label
+                                    <input
+                                      value={section.buttonText}
+                                      maxLength={80}
+                                      onChange={(event) => updateLandingSection(index, { buttonText: event.target.value })}
+                                      className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                    />
+                                  </label>
+                                  <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
+                                    Button URL
+                                    <input
+                                      value={section.buttonUrl}
+                                      maxLength={2048}
+                                      onChange={(event) => updateLandingSection(index, { buttonUrl: event.target.value })}
+                                      placeholder="/shop or https://example.com"
+                                      className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                    />
+                                  </label>
+                                </>
+                              )}
+                              {["trending", "product-strip", "top-rated"].includes(section.type) && (
+                                <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
+                                  Product count
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={24}
+                                    value={section.productLimit || 4}
+                                    onChange={(event) => updateLandingSection(index, { productLimit: Number(event.target.value) || 1 })}
+                                    className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
+                                  />
+                                </label>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* SEO Settings Section */}
                 <div className="border-b border-admin-gray-200 dark:border-admin-gray-700 pb-4">

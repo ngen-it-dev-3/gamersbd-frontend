@@ -140,16 +140,16 @@ export default function ProductQuickView({
               {isSaved ? "Saved" : "Save pick"}
             </button>
             <Link
-              href="/shop"
+              href={`/product/${product.id}`}
               onClick={onClose}
               className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-white transition hover:brightness-110"
               style={{ backgroundColor: theme.accentStrong }}
             >
-              Browse the store <ArrowRight className="h-4 w-4" />
+              View product <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <p className="mt-4 text-[11px]" style={{ color: theme.mutedText }}>
-            Curated preview pricing. Visit the store for current availability.
+            Price and stock are loaded from the live product catalog.
           </p>
         </div>
       </section>

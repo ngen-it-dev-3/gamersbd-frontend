@@ -8,10 +8,13 @@ import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useCart } from "../../app/contexts/CartContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { CartDrawer } from "../Cart/CartDrawer";
+import PwaManager from "./PwaManager";
 import { usePathname } from "next/navigation";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
+import { useLanguage } from "../../app/contexts/languageContext";
 
 const TopBar = () => {
+  const { language, setLanguage, t } = useLanguage();
   const theme = getStorefrontTheme(usePathname());
   const routeThemeStyle =
     theme.route === "/"
@@ -99,25 +102,25 @@ const TopBar = () => {
               href="/shop"
               className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
-              Store
+              {t("Store")}
             </Link>
             <Link
               href="/track-order"
               className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
-              Track Order
+              {t("Track Order")}
             </Link>
             <Link
               href="/about"
               className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
-              About GB
+              {t("About GB")}
             </Link>
             <Link
               href="/contact"
               className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
-              Contact
+              {t("Contact")}
             </Link>
           </div>
 
@@ -129,7 +132,7 @@ const TopBar = () => {
                   href="/auth"
                   className="hover:text-[var(--storefront-accent)] whitespace-nowrap"
                 >
-                  Sign in
+                  {t("Sign in")}
                 </Link>
               </div>
             ) : (
@@ -157,6 +160,8 @@ const TopBar = () => {
                 </Link>
               </div>
             )}
+
+            <PwaManager />
 
             {/* Wishlist Link with proper count */}
             <Link
@@ -203,6 +208,16 @@ const TopBar = () => {
               </span>
             </button>
 
+            <div className="ml-1">
+              <button
+                type="button"
+                onClick={() => setLanguage(language === "en" ? "bn" : "en")}
+                aria-label={language === "en" ? "Switch language to Bangla" : "Switch language to English"}
+                className="rounded border border-gray-600 px-2 py-1 text-xs font-semibold hover:border-[var(--storefront-accent)]"
+              >
+                {language === "en" ? "বাংলা" : "English"}
+              </button>
+            </div>
             <div className="ml-1">
               <ThemeToggle />
             </div>

@@ -8,10 +8,22 @@ export interface Category {
   name: string;
   description: string;
   image: string | null;
+  bannerImage?: string | null;
+  imageAlt?: string;
   parent: string | null; // Changed from object to string ID
   level: number;
   order?: number;
   slug?: string;
+  landingPage?: {
+    eyebrow?: string;
+    title?: string;
+    highlight?: string;
+    description?: string;
+    heroNote?: string;
+    guideEyebrow?: string;
+    guideTitle?: string;
+    guideDescription?: string;
+  };
   isActive?: boolean;
   createdAt?: string;
 }

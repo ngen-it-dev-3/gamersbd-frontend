@@ -452,7 +452,7 @@ export default function Products() {
                       key={product._id}
                       className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors"
                     >
-                      <td className="px-6 py-4 text-center text-admin-white">{index + 1}</td>
+                      <td className="px-6 py-4 text-center text-admin-gray-600 dark:text-admin-gray-300">{index + 1}</td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 rounded-lg bg-admin-gray-100 dark:bg-admin-gray-700 overflow-hidden flex-shrink-0">

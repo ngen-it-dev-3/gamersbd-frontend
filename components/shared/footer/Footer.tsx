@@ -18,8 +18,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
 import { API_ROOT_URL } from "@/services/apiBase";
+import { useLanguage } from "../../../app/contexts/languageContext";
+import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
+import type { IconType } from "react-icons";
+import {
+  FaDiscord,
+  FaLinkedinIn,
+  FaTwitter,
+  FaTwitch,
+} from "react-icons/fa";
 
 const Footer = () => {
+  const { t } = useLanguage();
+  const { settings } = usePublicSiteSettings();
   const theme = getStorefrontTheme(usePathname());
   const routeThemed = theme.route !== "/";
   const routeStyle = {
@@ -43,31 +54,59 @@ const Footer = () => {
       { label: "New Products", href: "/shop" },
       { label: "Blogs", href: "/news" },
       { label: "About Us", href: "/about" },
+      { label: "Contact Information", href: "/info/contact" },
       { label: "FAQs", href: "/faq" },
+      { label: "Buying Guides", href: "/info/buying-guides" },
+      { label: "Shipping Information", href: "/info/shipping" },
+      { label: "Return Policy", href: "/info/returns" },
+      { label: "Privacy Policy", href: "/info/privacy" },
+      { label: "Terms & Conditions", href: "/info/terms" },
     ],
     services: [
       { label: "My Account", href: "/dashboard" },
+      { label: "Notification Settings", href: "/account/notifications" },
       { label: "Login/Register", href: "/auth" },
       { label: "My Orders", href: "/dashboard/orders" },
       { label: "Order Tracking", href: "/track-order" },
-      { label: "Support", href: "/contact" },
+      { label: "Support", href: "/info/support" },
     ],
   };
 
-  const socialLinks = [
-    {
-      icon: Facebook,
-      href: "https://facebook.com/gamersbd",
-      label: "Facebook",
-    },
-    { icon: Youtube, href: "https://youtube.com/gamersbd", label: "Youtube" },
-    { icon: Mail, href: "mailto:gamersbd.world@gmail.com", label: "Email" },
-    {
-      icon: InstagramIcon,
-      href: "https://instagram.com/gamersbd",
-      label: "Instagram",
-    },
+  const configuredSocialLinks: Array<{
+    icon: IconType;
+    label: string;
+    value: string;
+  }> = [
+    { icon: Facebook, label: "Facebook", value: settings?.socialLinks?.facebook || "" },
+    { icon: FaTwitter, label: "Twitter", value: settings?.socialLinks?.twitter || "" },
+    { icon: InstagramIcon, label: "Instagram", value: settings?.socialLinks?.instagram || "" },
+    { icon: Youtube, label: "YouTube", value: settings?.socialLinks?.youtube || "" },
+    { icon: FaLinkedinIn, label: "LinkedIn", value: settings?.socialLinks?.linkedin || "" },
+    { icon: FaDiscord, label: "Discord", value: settings?.socialLinks?.discord || "" },
+    { icon: FaTwitch, label: "Twitch", value: settings?.socialLinks?.twitch || "" },
   ];
+  const socialLinks = configuredSocialLinks.flatMap((social) => {
+    const value = social.value.trim();
+    if (!value) return [];
+    const href = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    try {
+      const parsed = new URL(href);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return [];
+      return [{ icon: social.icon, href: parsed.href, label: social.label }];
+    } catch {
+      return [];
+    }
+  });
+  const contactEmail = settings?.contactEmail?.trim() || "";
+  const contactAddress =
+    settings?.contactAddress?.trim() ||
+    "Mahfuza Tower (5th Floor), 36 - 37, Probal Housing, Ring Road, Adabor, Mohammadpur, Dhaka 1207";
+  const contactPhone = settings?.contactPhone?.trim() || "";
+  const telephoneHref =
+    /^\+?[0-9]{7,15}$/.test(contactPhone.replace(/[\s()-]/g, "")) &&
+    !/x/i.test(contactPhone)
+      ? `tel:${contactPhone.replace(/[\s()-]/g, "")}`
+      : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +145,15 @@ const Footer = () => {
             {/* Column 1: Logo & Contact */}
             <div className="space-y-6">
               <Link href="/" className="inline-block">
-                {routeThemed ? (
+                {settings?.siteLogo ? (
+                  <img
+                    src={settings.siteLogo}
+                    alt={settings.siteName || "GamersBD"}
+                    width={160}
+                    height={45}
+                    className="h-auto max-h-12 w-auto max-w-[160px] object-contain"
+                  />
+                ) : routeThemed ? (
                   <Image
                     src={
                       theme.headerLogo === "light"
@@ -145,37 +192,43 @@ const Footer = () => {
                 >
                   <MapPin className="w-5 h-5 mt-0.5 flex-shrink-0 text-[var(--storefront-accent)]" />
                   <p className="text-sm">
-                    11C, Haque Chamber, 89/2, Panthapath, Dhaka-1215
+                    {contactAddress}
                   </p>
                 </div>
 
-                <div
-                  className="flex items-center gap-3 text-gray-400 dark:text-gray-600"
-                  style={routeThemed ? { color: theme.footerMuted } : undefined}
-                >
-                  <Mail className="w-5 h-5 flex-shrink-0 text-[var(--storefront-accent)]" />
-                  <a
-                    href="mailto:gamersbd.world@gmail.com"
-                    className="text-sm hover:text-[var(--storefront-accent)] transition-colors"
+                {contactEmail && (
+                  <div
+                    className="flex items-center gap-3 text-gray-400 dark:text-gray-600"
+                    style={routeThemed ? { color: theme.footerMuted } : undefined}
                   >
-                    gamersbd.world@gmail.com
-                  </a>
-                </div>
-
-                <div
-                  className="flex items-center gap-3 text-gray-400 dark:text-gray-600"
-                  style={routeThemed ? { color: theme.footerMuted } : undefined}
-                >
-                  <Phone className="w-5 h-5 flex-shrink-0 text-[var(--storefront-accent)]" />
-                  <div className="flex flex-wrap gap-2 text-sm">
+                    <Mail className="w-5 h-5 flex-shrink-0 text-[var(--storefront-accent)]" />
                     <a
-                      href="tel:+880291100348"
-                      className="hover:text-[var(--storefront-accent)] transition-colors"
+                      href={`mailto:${contactEmail}`}
+                      className="text-sm hover:text-[var(--storefront-accent)] transition-colors"
                     >
-                      +88 02 91100348
+                      {contactEmail}
                     </a>
                   </div>
-                </div>
+                )}
+
+                {contactPhone && (
+                  <div
+                    className="flex items-center gap-3 text-gray-400 dark:text-gray-600"
+                    style={routeThemed ? { color: theme.footerMuted } : undefined}
+                  >
+                    <Phone className="w-5 h-5 flex-shrink-0 text-[var(--storefront-accent)]" />
+                    {telephoneHref ? (
+                      <a
+                        href={telephoneHref}
+                        className="text-sm hover:text-[var(--storefront-accent)] transition-colors"
+                      >
+                        {contactPhone}
+                      </a>
+                    ) : (
+                      <span className="text-sm">{contactPhone}</span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Social Links */}
@@ -212,7 +265,7 @@ const Footer = () => {
                       style={routeThemed ? { color: theme.footerMuted } : undefined}
                     >
                       <ChevronRight className="w-3 h-3 text-[var(--storefront-accent)] opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-all" />
-                      {link.label}
+                      {t(link.label)}
                     </Link>
                   </li>
                 ))}
@@ -225,7 +278,7 @@ const Footer = () => {
                 className="text-white dark:text-black text-lg font-semibold uppercase tracking-wider mb-4 pb-3 border-b border-gray-800 dark:border-gray-300 relative after:content-[''] after:absolute after:bottom-[-1px] after:left-0 after:w-12 after:h-0.5 after:bg-[var(--storefront-accent)]"
                 style={routeThemed ? { color: theme.footerText, borderColor: theme.footerBorder } : undefined}
               >
-                Services
+                {t("Services")}
               </h3>
               <ul className="space-y-3">
                 {footerLinks.services.map((link) => (
@@ -236,7 +289,7 @@ const Footer = () => {
                       style={routeThemed ? { color: theme.footerMuted } : undefined}
                     >
                       <ChevronRight className="w-3 h-3 text-[var(--storefront-accent)] opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-all" />
-                      {link.label}
+                      {t(link.label)}
                     </Link>
                   </li>
                 ))}
@@ -249,13 +302,12 @@ const Footer = () => {
                 className="text-white dark:text-black text-lg font-semibold uppercase tracking-wider mb-4 pb-3 border-b border-gray-800 dark:border-gray-300 relative after:content-[''] after:absolute after:bottom-[-1px] after:left-0 after:w-12 after:h-0.5 after:bg-[var(--storefront-accent)]"
                 style={routeThemed ? { color: theme.footerText, borderColor: theme.footerBorder } : undefined}
               >
-                Newsletter
+                {t("Newsletter")}
               </h3>
 
               <p               className="text-sm text-gray-400 dark:text-gray-600 leading-relaxed"
               style={routeThemed ? { color: theme.footerMuted } : undefined}>
-                Subscribe to get updates on new games, exclusive offers, and
-                more!
+                {t("Subscribe to get updates on new games, exclusive offers, and more!")}
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-3">
@@ -268,7 +320,7 @@ const Footer = () => {
                       if (subscribed) setSubscribed(false);
                       if (subscribeError) setSubscribeError("");
                     }}
-                    placeholder="Your email address"
+                    placeholder={t("Your email address")}
                     className="w-full px-4 py-3 bg-gray-800 dark:bg-gray-200 text-white dark:text-black rounded-lg border border-gray-700 dark:border-gray-300 focus:border-[var(--storefront-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--storefront-accent)] transition-colors text-sm placeholder:text-gray-500 dark:placeholder:text-gray-500"
                     style={
                       routeThemed
@@ -295,7 +347,11 @@ const Footer = () => {
                       theme.route === "/fitness" ? "#4f641d" : theme.accentStrong,
                   }}
                 >
-                  {isSubmitting ? "Subscribing..." : subscribed ? "Subscribed" : "Subscribe"}
+                  {isSubmitting
+                    ? t("Subscribing...")
+                    : subscribed
+                      ? t("Subscribed")
+                      : t("Subscribe")}
                   <Send className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </button>
               </form>

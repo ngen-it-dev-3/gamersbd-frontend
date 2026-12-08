@@ -83,7 +83,7 @@ export default function CategoryProductCard({
             className="text-[10px] font-black uppercase tracking-[0.15em]"
             style={{ color: theme.accentStrong }}
           >
-            {product.subcategoryId.replace(/-/g, " ")}
+            {product.subcategoryName || product.subcategoryId.replace(/-/g, " ")}
           </span>
           <span className="inline-flex items-center gap-1 text-xs font-semibold">
             <Star

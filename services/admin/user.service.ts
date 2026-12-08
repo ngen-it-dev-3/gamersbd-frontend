@@ -22,7 +22,7 @@ export interface User {
   _id: string;
   name: string;
   email: string;
-  role: "admin" | "user";
+  role: string;
   firstName?: string;
   lastName?: string;
   phone?: string;
@@ -38,7 +38,7 @@ export interface CreateUserDto {
   name: string;
   email: string;
   password: string;
-  role: "admin" | "user";
+  role: string;
   firstName?: string;
   lastName?: string;
   phone?: string;
@@ -47,7 +47,7 @@ export interface CreateUserDto {
 export interface UpdateUserDto {
   name?: string;
   email?: string;
-  role?: "admin" | "user";
+  role?: User["role"];
   firstName?: string;
   lastName?: string;
   phone?: string;
@@ -65,8 +65,6 @@ export const userService = {
         throw new Error("No authentication token provided");
       }
 
-      console.log("Fetching users with token:", token.substring(0, 20) + "...");
-      
       const response = await fetch(`${API_URL}/users`, {
         method: "GET",
         headers: {
@@ -76,7 +74,6 @@ export const userService = {
       });
 
       const data = await response.json();
-      console.log("API Response:", { status: response.status, data });
 
       if (!response.ok) {
         // Handle specific HTTP status codes
@@ -93,9 +90,8 @@ export const userService = {
       }
 
       // Check if data has the expected structure
-      if (!data || !data.data) {
-        console.warn("Unexpected API response structure:", data);
-        return [];
+      if (!data || !Array.isArray(data.data)) {
+        throw new Error("The users API returned an invalid response.");
       }
 
       return data.data;
@@ -137,7 +133,7 @@ export const userService = {
     try {
       if (!token) throw new Error("No authentication token provided");
 
-      const response = await fetch(`${API_URL}/auth/register`, {
+      const response = await fetch(`${API_URL}/users`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -169,8 +165,6 @@ export const userService = {
       if (!token) throw new Error("No authentication token provided");
       if (!id) throw new Error("User ID is required");
 
-      console.log(`Attempting to update user ${id} with data:`, userData);
-
       // First try with PUT method
       try {
         const putResponse = await fetch(`${API_URL}/users/${id}`, {
@@ -185,16 +179,11 @@ export const userService = {
         const putData = await putResponse.json();
         
         if (putResponse.ok) {
-          console.log("PUT request successful:", putData);
           return putData.data;
         }
 
-        console.log("PUT request failed with status:", putResponse.status);
-        
         // If PUT fails with 404, try PATCH
         if (putResponse.status === 404) {
-          console.log("PUT method not supported, trying PATCH...");
-          
           const patchResponse = await fetch(`${API_URL}/users/${id}`, {
             method: "PATCH",
             headers: {
@@ -207,14 +196,11 @@ export const userService = {
           const patchData = await patchResponse.json();
           
           if (patchResponse.ok) {
-            console.log("PATCH request successful:", patchData);
             return patchData.data;
           }
           
           // If PATCH also fails with 404, try alternative routes
           if (patchResponse.status === 404) {
-            console.log("PATCH method not supported, trying alternative routes...");
-            
             // Try with different route patterns
             const alternativeRoutes = [
               `${API_URL}/user/${id}`,           // Singular
@@ -224,8 +210,6 @@ export const userService = {
             ];
 
             for (const route of alternativeRoutes) {
-              console.log(`Trying alternative route: ${route}`);
-              
               const altResponse = await fetch(route, {
                 method: "PUT",
                 headers: {
@@ -237,7 +221,6 @@ export const userService = {
 
               if (altResponse.ok) {
                 const altData = await altResponse.json();
-                console.log("Alternative route successful:", route);
                 return altData.data;
               }
             }
@@ -249,12 +232,10 @@ export const userService = {
         throw new Error(putData.message || `Failed to update user (Status: ${putResponse.status})`);
         
       } catch (error) {
-        console.error("All update attempts failed:", error);
         throw error;
       }
 
     } catch (error) {
-      console.error("Error in updateUser:", error);
       throw error;
     }
   },
@@ -264,8 +245,6 @@ export const userService = {
     try {
       if (!token) throw new Error("No authentication token provided");
       if (!id) throw new Error("User ID is required");
-
-      console.log(`Attempting to delete user ${id}`);
 
       // Try DELETE with standard route
       const response = await fetch(`${API_URL}/users/${id}`, {
@@ -282,8 +261,6 @@ export const userService = {
 
       // If DELETE fails, try with different methods
       if (response.status === 404) {
-        console.log("DELETE method not supported, trying alternative routes...");
-        
         const alternativeRoutes = [
           `${API_URL}/user/${id}`,
           `${API_URL}/admin/users/${id}`,
@@ -291,8 +268,6 @@ export const userService = {
         ];
 
         for (const route of alternativeRoutes) {
-          console.log(`Trying alternative route: ${route}`);
-          
           const altResponse = await fetch(route, {
             method: "DELETE",
             headers: {
@@ -312,7 +287,6 @@ export const userService = {
       throw new Error(data.message || "Failed to delete user");
       
     } catch (error) {
-      console.error("Error in deleteUser:", error);
       throw error;
     }
   },

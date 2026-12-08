@@ -18,9 +18,10 @@ import {
   Phone,
 } from "lucide-react";
 import { useCart } from "../../contexts/CartContext";
-import { useOrder } from "../../contexts/OrderContext";
+import { useOrder, type CouponQuote } from "../../contexts/OrderContext";
 import { useUserAuth } from "../../contexts/UserAuthContext";
 import { toast } from "react-hot-toast";
+import { useLanguage } from "../../contexts/languageContext";
 
 // Currency configuration
 const EXCHANGE_RATE = 110;
@@ -60,8 +61,14 @@ export default function CheckoutPage() {
     updateQuantity,
     removeFromCart,
   } = useCart();
-  const { createOrder, isLoading: orderLoading } = useOrder();
+  const {
+    createOrder,
+    startBkashPayment,
+    validateCoupon,
+    isLoading: orderLoading,
+  } = useOrder();
   const { user, isLoading: authLoading } = useUserAuth();
+  const { t } = useLanguage();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>(
@@ -101,6 +108,9 @@ export default function CheckoutPage() {
     useState(true);
   const [billingAddress, setBillingAddress] = useState({ ...shippingAddress });
   const [notes, setNotes] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [couponQuote, setCouponQuote] = useState<CouponQuote | null>(null);
+  const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
 
   // Payment methods with proper ids
   const paymentMethods: PaymentMethodType[] = [
@@ -157,10 +167,15 @@ export default function CheckoutPage() {
   };
 
   // Calculate totals with conversion
-  const subtotalInBDT = subtotal;
-  const shippingCostInBDT = subtotalInBDT > 10000 ? 0 : 100;
-  const taxInBDT = Math.round(subtotalInBDT * 0.1 * 100) / 100;
-  const totalInBDT = subtotalInBDT + shippingCostInBDT + taxInBDT;
+  const subtotalInBDT = couponQuote?.subtotal ?? subtotal;
+  const shippingCostInBDT =
+    couponQuote?.shippingCost ?? (subtotalInBDT > 10000 ? 0 : 100);
+  const taxInBDT =
+    couponQuote?.tax ?? Math.round(subtotalInBDT * 0.1 * 100) / 100;
+  const discountInBDT = couponQuote?.discount ?? 0;
+  const totalInBDT =
+    couponQuote?.total ??
+    subtotalInBDT + shippingCostInBDT + taxInBDT - discountInBDT;
 
   // Save currency preference
   useEffect(() => {
@@ -190,6 +205,7 @@ export default function CheckoutPage() {
     setUpdatingItemId(null);
 
     if (success) {
+      setCouponQuote(null);
       toast.success("Quantity updated");
     } else {
       toast.error("Failed to update quantity");
@@ -203,6 +219,7 @@ export default function CheckoutPage() {
     setUpdatingItemId(null);
 
     if (success) {
+      setCouponQuote(null);
       toast.success("Item removed from cart");
     } else {
       toast.error("Failed to remove item");
@@ -259,9 +276,10 @@ export default function CheckoutPage() {
 
   const validatePayment = () => {
     if (paymentMethod === "cash_on_delivery") return null;
+    if (paymentMethod === "bkash") return null;
 
     if (!paymentDetails.transactionId.trim()) return "Transaction ID is required";
-    const mobileMethods = ["bkash", "nagad", "rocket"];
+    const mobileMethods = ["nagad", "rocket"];
     if (mobileMethods.includes(paymentMethod)) {
       if (!paymentDetails.mobileNumber) return "Mobile number is required";
     }
@@ -269,9 +287,50 @@ export default function CheckoutPage() {
     return null;
   };
 
+  const handleApplyCoupon = async () => {
+    if (!couponInput.trim()) {
+      toast.error("Enter a coupon code");
+      return;
+    }
+    setIsApplyingCoupon(true);
+    try {
+      const quote = await validateCoupon(
+        couponInput.trim(),
+        items.map((item) => ({
+          product: item.productId,
+          variantId: item.variantId,
+          quantity: item.quantity,
+        })),
+      );
+      if (quote) {
+        setCouponQuote(quote);
+        toast.success(`Coupon ${quote.code} applied`);
+      }
+    } finally {
+      setIsApplyingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setCouponQuote(null);
+    setCouponInput("");
+  };
+
   const handlePlaceOrder = async () => {
     if (authLoading) {
       toast.error("Please wait while we prepare checkout");
+      return;
+    }
+    const unavailableItem = items.find(
+      (item) =>
+        !item.inStock ||
+        (item.availableStock != null && item.quantity > item.availableStock),
+    );
+    if (unavailableItem) {
+      toast.error(
+        unavailableItem.unavailableReason ||
+          `${unavailableItem.name} is no longer available in the requested quantity.`,
+      );
       return;
     }
 
@@ -300,6 +359,7 @@ export default function CheckoutPage() {
     // Prepare cart items for order - FIXED: Use _id or id
     const orderItems = items.map((item) => ({
       product: item.productId,
+      variantId: item.variantId,
       quantity: item.quantity,
       platform: item.platform || "PC",
     }));
@@ -308,6 +368,7 @@ export default function CheckoutPage() {
     const orderData = {
       name: shippingAddress.fullName.trim(),
       ...(!user ? { email: email.trim().toLowerCase() } : {}),
+      ...(couponQuote ? { couponCode: couponQuote.code } : {}),
       items: orderItems,
       shippingAddress: {
         fullName: shippingAddress.fullName,
@@ -354,6 +415,18 @@ export default function CheckoutPage() {
       const result = await createOrder(orderData);
       if (result) {
         clearGuestCart();
+        if (paymentMethod === "bkash") {
+          const redirectUrl = await startBkashPayment(
+            result.order._id,
+            result.authToken,
+          );
+          if (redirectUrl) {
+            window.location.assign(redirectUrl);
+          } else {
+            router.push(`/order-confirmation/${result.order._id}?paymentStatus=pending`);
+          }
+          return;
+        }
         if (result.accountCreated && result.credentialsEmailSent === false) {
           toast.error(
             "Order placed, but we couldn't email your temporary password. Use Forgot password to set one."
@@ -407,12 +480,12 @@ export default function CheckoutPage() {
             className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-4"
           >
             <ChevronLeft className="w-4 h-4" />
-            Back to Cart
+            {t("Back to Cart")}
           </Link>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-white">Checkout</h1>
-              <p className="text-gray-400 mt-1">Complete your order</p>
+              <h1 className="text-3xl font-bold text-white">{t("Checkout")}</h1>
+              <p className="text-gray-400 mt-1">{t("Complete your order")}</p>
             </div>
 
             {/* Currency Dropdown */}
@@ -470,7 +543,7 @@ export default function CheckoutPage() {
               <div className="flex items-center gap-3 mb-4">
                 <MapPin className="w-5 h-5 text-purple-400" />
                 <h2 className="text-xl font-bold text-white">
-                  Contact & Shipping
+                  {t("Contact & Shipping")}
                 </h2>
               </div>
 
@@ -478,7 +551,7 @@ export default function CheckoutPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Email address *
+                      {t("Email address *")}
                     </label>
                     <input
                       type="email"
@@ -496,14 +569,14 @@ export default function CheckoutPage() {
                           href="/auth?redirect=/checkout"
                           className="text-purple-400 hover:text-purple-300"
                         >
-                          Already registered? Sign in
+                          {t("Already registered? Sign in")}
                         </Link>
                       </p>
                     )}
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Full Name *
+                      {t("Full Name *")}
                     </label>
                     <input
                       type="text"
@@ -517,7 +590,7 @@ export default function CheckoutPage() {
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Phone Number *
+                      {t("Phone Number *")}
                     </label>
                     <input
                       type="tel"
@@ -533,7 +606,7 @@ export default function CheckoutPage() {
 
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    Address Line 1 *
+                    {t("Address Line 1 *")}
                   </label>
                   <input
                     type="text"
@@ -547,7 +620,7 @@ export default function CheckoutPage() {
 
                 <div>
                   <label className="block text-sm text-gray-400 mb-1">
-                    Address Line 2 (Optional)
+                    {t("Address Line 2 (Optional)")}
                   </label>
                   <input
                     type="text"
@@ -562,7 +635,7 @@ export default function CheckoutPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      City *
+                      {t("City *")}
                     </label>
                     <input
                       type="text"
@@ -575,7 +648,7 @@ export default function CheckoutPage() {
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      State *
+                      {t("State *")}
                     </label>
                     <input
                       type="text"
@@ -591,7 +664,7 @@ export default function CheckoutPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Postal Code *
+                      {t("Postal Code *")}
                     </label>
                     <input
                       type="text"
@@ -604,7 +677,7 @@ export default function CheckoutPage() {
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Country *
+                      {t("Country *")}
                     </label>
                     <input
                       type="text"
@@ -624,7 +697,7 @@ export default function CheckoutPage() {
               <div className="flex items-center gap-3 mb-4">
                 <Phone className="w-5 h-5 text-purple-400" />
                 <h2 className="text-xl font-bold text-white">
-                  Billing Information
+                  {t("Billing Information")}
                 </h2>
               </div>
 
@@ -637,7 +710,7 @@ export default function CheckoutPage() {
                   }
                   className="w-4 h-4 rounded border-gray-600 text-purple-500 focus:ring-purple-500"
                 />
-                <span className="text-gray-300">Same as shipping address</span>
+                <span className="text-gray-300">{t("Same as shipping address")}</span>
               </label>
 
               {!useBillingSameAsShipping && (
@@ -645,7 +718,7 @@ export default function CheckoutPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
-                        Full Name *
+                        {t("Full Name *")}
                       </label>
                       <input
                         type="text"
@@ -657,7 +730,7 @@ export default function CheckoutPage() {
                     </div>
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
-                        Phone Number *
+                        {t("Phone Number *")}
                       </label>
                       <input
                         type="tel"
@@ -670,7 +743,7 @@ export default function CheckoutPage() {
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Address Line 1 *
+                      {t("Address Line 1 *")}
                     </label>
                     <input
                       type="text"
@@ -682,7 +755,7 @@ export default function CheckoutPage() {
                   </div>
                   <div>
                     <label className="block text-sm text-gray-400 mb-1">
-                      Address Line 2 (Optional)
+                      {t("Address Line 2 (Optional)")}
                     </label>
                     <input
                       type="text"
@@ -695,7 +768,7 @@ export default function CheckoutPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
-                        City *
+                        {t("City *")}
                       </label>
                       <input
                         type="text"
@@ -707,7 +780,7 @@ export default function CheckoutPage() {
                     </div>
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
-                        State *
+                        {t("State *")}
                       </label>
                       <input
                         type="text"
@@ -719,7 +792,7 @@ export default function CheckoutPage() {
                     </div>
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
-                        Postal Code *
+                        {t("Postal Code *")}
                       </label>
                       <input
                         type="text"
@@ -731,7 +804,7 @@ export default function CheckoutPage() {
                     </div>
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
-                        Country *
+                        {t("Country *")}
                       </label>
                       <input
                         type="text"
@@ -750,7 +823,7 @@ export default function CheckoutPage() {
             <div className="bg-[#2A2A2A] rounded-xl p-6">
               <div className="flex items-center gap-3 mb-4">
                 <CardIcon className="w-5 h-5 text-purple-400" />
-                <h2 className="text-xl font-bold text-white">Payment Method</h2>
+                <h2 className="text-xl font-bold text-white">{t("Payment Method")}</h2>
               </div>
 
               <div className="space-y-3">
@@ -773,9 +846,9 @@ export default function CheckoutPage() {
                     />
                     <method.icon className="w-6 h-6 text-gray-400" />
                     <div className="flex-1">
-                      <p className="text-white font-medium">{method.name}</p>
+                      <p className="text-white font-medium">{t(method.name)}</p>
                       <p className="text-sm text-gray-500">
-                        {method.description}
+                        {t(method.description)}
                       </p>
                     </div>
                   </label>
@@ -785,7 +858,7 @@ export default function CheckoutPage() {
               {/* Payment Details for Online Methods */}
               {paymentMethod !== "cash_on_delivery" && (
                 <div className="mt-4 space-y-3">
-                  <div>
+                  {paymentMethod !== "bkash" && <div>
                     <label className="block text-sm text-gray-400 mb-1">
                       Transaction ID *
                     </label>
@@ -797,8 +870,8 @@ export default function CheckoutPage() {
                       className="w-full px-4 py-2 bg-black/30 border border-gray-700 rounded-lg text-white focus:border-purple-500 outline-none"
                       placeholder="Enter transaction ID"
                     />
-                  </div>
-                  {["bkash", "nagad", "rocket"].includes(paymentMethod) && (
+                  </div>}
+                  {["nagad", "rocket"].includes(paymentMethod) && (
                     <div>
                       <label className="block text-sm text-gray-400 mb-1">
                         Mobile Number *
@@ -813,6 +886,11 @@ export default function CheckoutPage() {
                       />
                     </div>
                   )}
+                  {paymentMethod === "bkash" && (
+                    <p className="text-sm text-gray-400">
+                      You’ll be redirected to the secure bKash sandbox to complete payment.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
@@ -820,7 +898,7 @@ export default function CheckoutPage() {
             {/* Order Notes */}
             <div className="bg-[#2A2A2A] rounded-xl p-6">
               <h2 className="text-xl font-bold text-white mb-4">
-                Order Notes (Optional)
+                {t("Order Notes (Optional)")}
               </h2>
               <textarea
                 value={notes}
@@ -836,7 +914,7 @@ export default function CheckoutPage() {
           <div className="lg:col-span-1">
             <div className="bg-[#2A2A2A] rounded-xl p-6 sticky top-4">
               <h2 className="text-xl font-bold text-white mb-4">
-                Order Summary
+                {t("Order Summary")}
               </h2>
 
               {/* Items List */}
@@ -859,6 +937,9 @@ export default function CheckoutPage() {
                         <p className="text-purple-400 font-semibold text-sm mt-1">
                           {formatPrice(item.price)}
                         </p>
+                        {item.variantLabel && (
+                          <p className="mt-1 text-xs text-gray-400">{item.variantLabel}</p>
+                        )}
 
                         {/* Quantity Controls */}
                         <div className="flex items-center gap-2 mt-2">
@@ -913,26 +994,75 @@ export default function CheckoutPage() {
               </div>
 
               {/* Totals */}
+              <div className="mb-4 border-t border-gray-700 pt-4">
+                <label
+                  htmlFor="checkout-coupon"
+                  className="mb-2 block text-sm font-medium text-gray-300"
+                >
+                  {t("Coupon code")}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="checkout-coupon"
+                    value={couponInput}
+                    onChange={(event) => setCouponInput(event.target.value)}
+                    disabled={Boolean(couponQuote)}
+                    className="min-w-0 flex-1 rounded-lg border border-gray-700 bg-black/30 px-3 py-2 text-white outline-none focus:border-purple-500 disabled:opacity-70"
+                    placeholder="Enter code"
+                  />
+                  {couponQuote ? (
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="rounded-lg border border-gray-600 px-3 py-2 text-sm text-gray-200 hover:bg-white/10"
+                    >
+                      {t("Remove coupon")}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleApplyCoupon}
+                      disabled={isApplyingCoupon}
+                      className="rounded-lg bg-purple-600 px-3 py-2 text-sm font-medium text-white hover:bg-purple-700 disabled:opacity-50"
+                    >
+                      {isApplyingCoupon ? "Checking…" : t("Apply Coupon")}
+                    </button>
+                  )}
+                </div>
+                {couponQuote && (
+                  <p className="mt-2 text-sm text-green-400">
+                    {couponQuote.code} applied successfully
+                  </p>
+                )}
+              </div>
+
+              {/* Totals */}
               <div className="border-t border-gray-700 pt-4 space-y-2">
                 <div className="flex justify-between text-gray-400">
-                  <span>Subtotal</span>
+                  <span>{t("Subtotal")}</span>
                   <span>{formatPrice(subtotalInBDT)}</span>
                 </div>
                 <div className="flex justify-between text-gray-400">
-                  <span>Shipping</span>
+                  <span>{t("Shipping")}</span>
                   <span>
                     {shippingCostInBDT === 0
-                      ? "Free"
+                      ? t("Free")
                       : formatPrice(shippingCostInBDT)}
                   </span>
                 </div>
                 <div className="flex justify-between text-gray-400">
-                  <span>Tax (10%)</span>
+                  <span>{t("Tax (10%)")}</span>
                   <span>{formatPrice(taxInBDT)}</span>
                 </div>
+                {discountInBDT > 0 && (
+                  <div className="flex justify-between text-green-400">
+                    <span>{t("Coupon discount")}</span>
+                    <span>-{formatPrice(discountInBDT)}</span>
+                  </div>
+                )}
                 <div className="border-t border-gray-700 pt-2 mt-2">
                   <div className="flex justify-between text-white font-bold text-lg">
-                    <span>Total</span>
+                    <span>{t("Total")}</span>
                     <span className="text-purple-400">
                       {formatPrice(totalInBDT)}
                     </span>
@@ -957,18 +1087,24 @@ export default function CheckoutPage() {
                 {isSubmitting || orderLoading ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    Processing...
+                    {t("Processing...")}
                   </>
                 ) : (
                   <>
                     <CardIcon className="w-5 h-5" />
-                    Place Order
+                    {t("Place Order")}
                   </>
                 )}
               </button>
 
               <p className="text-xs text-gray-500 text-center mt-4">
-                By placing this order, you agree to our Terms and Conditions
+                By placing this order, you agree to our{" "}
+                <Link
+                  href="/info/terms"
+                  className="text-purple-400 underline hover:text-purple-300"
+                >
+                  Terms & Conditions
+                </Link>
               </p>
             </div>
           </div>

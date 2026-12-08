@@ -16,6 +16,10 @@ export interface CartItem {
   inStock?: boolean;
   platform?: string;
   originalPrice?: number;
+  variantId?: string;
+  variantLabel?: string;
+  availableStock?: number;
+  unavailableReason?: string;
 }
 
 export interface CartContextType {
@@ -82,7 +86,20 @@ export const CartProvider = ({
 
     return cartData.items.map((item: any) => {
       const product = item.product || {};
-      const price = product.discountPrice || product.price || 0;
+      const variant = item.variant || product.variants?.find(
+        (candidate: any) => String(candidate._id) === String(item.variantId),
+      );
+      const basePrice = variant?.price ?? product.price ?? 0;
+      const availableStock = Number(variant?.stock ?? product.stock) || 0;
+      const discountPrice = variant?.discountPrice ?? (
+        variant?.price == null ? product.discountPrice : undefined
+      );
+      const calculatedPrice =
+        discountPrice > 0 && discountPrice < basePrice
+          ? discountPrice
+          : basePrice;
+      const finalPrice = Number(product.finalPrice);
+      const price = Number.isFinite(finalPrice) ? finalPrice : calculatedPrice;
 
       return {
         _id: item._id,
@@ -90,11 +107,19 @@ export const CartProvider = ({
         name: product.name || 'Unknown Product',
         price: price,
         quantity: item.quantity,
-        image: product.images?.[0] || product.mainImage || '/placeholder.png',
+        image: variant?.image || product.images?.[0] || product.mainImage || '/placeholder.png',
         slug: product.slug,
-        inStock: (product.stock || 0) > 0,
+        inStock: availableStock > 0,
         platform: item.platform || 'PS5',
-        originalPrice: product.price || price,
+        originalPrice: variant?.price ?? product.price ?? price,
+        variantId: item.variantId ? String(item.variantId) : variant?._id,
+        variantLabel:
+          variant?.label ||
+          variant?.attributes?.map((attribute: { name: string; value: string }) =>
+            `${attribute.name}: ${attribute.value}`,
+          ).join(" / "),
+        availableStock,
+        unavailableReason: item.unavailableReason,
       };
     });
   }, []);
@@ -172,7 +197,8 @@ export const CartProvider = ({
             { 
               productId: item.productId, 
               quantity: item.quantity,
-              platform: item.platform || "PS5" 
+              platform: item.platform || "PS5",
+              variantId: item.variantId,
             },
             { headers: { 'Authorization': `Bearer ${token}` } }
           );
@@ -230,6 +256,20 @@ export const CartProvider = ({
         ? product.platform[0] || "PS5"
         : product.platform || "PS5";
       if (!isLoggedIn()) {
+        const existingItem = items.find(
+          (item) =>
+            item.productId === productId &&
+            item.variantId === product.variantId,
+        );
+        const availableStock = Number(product.stock);
+        if (
+          Number.isFinite(availableStock) &&
+          availableStock >= 0 &&
+          (existingItem?.quantity || 0) + quantity > availableStock
+        ) {
+          toast.error(`Only ${availableStock} items are available`);
+          return false;
+        }
         // Guest mode
         const newItem: CartItem = {
           _id: `${productId}_${Date.now()}`,
@@ -240,10 +280,17 @@ export const CartProvider = ({
           image: product.image || product.images?.[0] || product.mainImage,
           inStock: true,
           platform,
+          variantId: product.variantId,
+          variantLabel: product.variantLabel,
+          availableStock: product.stock,
         };
 
         setItems(prevItems => {
-          const existingIndex = prevItems.findIndex(item => item.productId === productId);
+          const existingIndex = prevItems.findIndex(
+            (item) =>
+              item.productId === productId &&
+              item.variantId === product.variantId,
+          );
           let updatedItems;
 
           if (existingIndex >= 0) {
@@ -268,7 +315,7 @@ export const CartProvider = ({
       const token = getAuthToken();
       const response = await axios.post(
         `${baseUrl}/api/cart/add`,
-        { productId, quantity, platform },
+        { productId, quantity, platform, variantId: product.variantId },
         { headers: { 'Authorization': `Bearer ${token}` } }
       );
 
@@ -291,7 +338,7 @@ export const CartProvider = ({
         return next;
       });
     }
-  }, [isLoggedIn, getAuthToken, baseUrl, transformCartItems, saveGuestCart]);
+  }, [isLoggedIn, getAuthToken, baseUrl, transformCartItems, saveGuestCart, items]);
 
   // Check if a product is currently being added
   const isAddingProduct = useCallback((productId: string) => {
@@ -306,6 +353,11 @@ export const CartProvider = ({
 
     try {
       if (!isLoggedIn()) {
+        const itemBeingUpdated = items.find((item) => item._id === itemId);
+        if (itemBeingUpdated?.availableStock && quantity > itemBeingUpdated.availableStock) {
+          toast.error(`Only ${itemBeingUpdated.availableStock} items are available`);
+          return false;
+        }
         setItems(prevItems => {
           const updatedItems = prevItems.map(item =>
             item._id === itemId ? { ...item, quantity } : item
@@ -334,7 +386,7 @@ export const CartProvider = ({
       toast.error("Failed to update quantity");
       return false;
     }
-  }, [isLoggedIn, getAuthToken, baseUrl, transformCartItems, saveGuestCart]);
+  }, [isLoggedIn, getAuthToken, baseUrl, transformCartItems, saveGuestCart, items]);
 
   // Remove from cart
   const removeFromCart = useCallback(async (itemId: string): Promise<boolean> => {
