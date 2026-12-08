@@ -1,5 +1,5 @@
 // pages/UserManagement/UserManagement.tsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAuth } from "../../context/AuthContext";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
@@ -11,19 +11,22 @@ import AddUserModal from "./AddUserModal";
 import EditUserModal from "./EditUserModal";
 import DeleteUserModal from "./DeleteUserModal";
 import { useRouter } from "next/navigation";
+import {
+  getUserRoleOptions,
+  roleService,
+  type AdminRole,
+} from "@/services/admin/role.service";
 
 export default function UserManagement() {
-  const { token: contextToken } = useAuth();
+  const { token, isLoading: authLoading } = useAuth();
   const router = useRouter();
-  
-  // Use token from context or fallback to sessionStorage
-  const [token, setToken] = useState<string | null>(null);
-  
   const [users, setUsers] = useState<User[]>([]);
+  const [customRoles, setCustomRoles] = useState<AdminRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"all" | "admin" | "user">("all");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const roleOptions = getUserRoleOptions(customRoles);
 
   // Modal states
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -42,25 +45,13 @@ export default function UserManagement() {
     type: "success",
   });
 
-  // Initialize token from context or sessionStorage
   useEffect(() => {
-    const storedToken = contextToken || sessionStorage.getItem('token');
-    const storedUser = sessionStorage.getItem('user');
-    
-    console.log("Token initialization:", {
-      contextToken: contextToken ? "present" : "null",
-      storedToken: storedToken ? "present" : "null",
-      storedUser: storedUser ? "present" : "null"
-    });
-
-    if (storedToken) {
-      setToken(storedToken);
-    } else {
-      // No token found, redirect to login
+    if (authLoading) return;
+    if (!token) {
       setError("No authentication token found. Please login again.");
-      setTimeout(() => router.push('/admin/signin'), 3000);
+      setLoading(false);
     }
-  }, [contextToken, router]);
+  }, [authLoading, token]);
 
   const showToast = (message: string, type: "success" | "error") => {
     setToast({ show: true, message, type });
@@ -70,21 +61,20 @@ export default function UserManagement() {
   };
 
   // Fetch users
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     if (!token) {
-      console.log("No token available for fetching users");
       return;
     }
 
     try {
       setLoading(true);
       setError(null);
-      
-      console.log("Fetching users with token...");
-      const data = await userService.getAllUsers(token);
-      console.log("Users fetched successfully:", data);
-      
+      const [data, roles] = await Promise.all([
+        userService.getAllUsers(token),
+        roleService.list(token),
+      ]);
       setUsers(data);
+      setCustomRoles(roles);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to load users";
       console.error("Error fetching users:", err);
@@ -99,13 +89,11 @@ export default function UserManagement() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, router]);
 
   useEffect(() => {
-    if (token) {
-      fetchUsers();
-    }
-  }, [token]);
+    if (!authLoading && token) void fetchUsers();
+  }, [authLoading, fetchUsers, token]);
 
   // Filter users based on search and role
   const filteredUsers = users.filter((user) => {
@@ -349,13 +337,21 @@ export default function UserManagement() {
               <select
                 value={roleFilter}
                 onChange={(e) =>
-                  setRoleFilter(e.target.value as typeof roleFilter)
+                  setRoleFilter(                  e.target.value)
                 }
                 className="px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
               >
                 <option value="all">All Roles</option>
                 <option value="admin">Admins</option>
+                <option value="product_editor">Product Editors</option>
+                <option value="marketing">Marketing</option>
+                <option value="support">Support</option>
+                <option value="editor">Legacy Editor</option>
+                <option value="moderator">Legacy Moderator</option>
                 <option value="user">Users</option>
+                {customRoles.map((role) => (
+                  <option key={role._id} value={role.slug}>{role.name}</option>
+                ))}
               </select>
 
               {/* Add User Button */}
@@ -434,7 +430,7 @@ export default function UserManagement() {
                               : "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
                           }`}
                         >
-                          {user.role}
+                          {roleOptions.find((role) => role.value === user.role)?.label || user.role}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
@@ -498,6 +494,7 @@ export default function UserManagement() {
         isOpen={addModalOpen}
         onClose={() => setAddModalOpen(false)}
         onSave={handleAddUser}
+        roles={roleOptions}
       />
 
       <EditUserModal
@@ -508,6 +505,7 @@ export default function UserManagement() {
           setSelectedUser(null);
         }}
         onSave={handleEditUser}
+        roles={roleOptions}
       />
 
       <DeleteUserModal

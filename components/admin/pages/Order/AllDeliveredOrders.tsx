@@ -1,5 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
+import { useAuth } from "../../context/AuthContext";
+import {
+  getOrderErrorAction,
+  getOrderRequestError,
+  ORDER_SESSION_REQUIRED_ERROR,
+} from "./orderAccessErrors";
 import { 
   Search, 
   Eye, 
@@ -66,6 +72,7 @@ interface Order {
 }
 
 const AllDeliveredOrders = () => {
+  const { token: adminToken, isLoading: authLoading } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,87 +84,49 @@ const AllDeliveredOrders = () => {
   const [itemsPerPage] = useState(10);
   const [sortBy, setSortBy] = useState("newest");
 
-  // Get token
-  const getAuthToken = () => {
-    const sessionToken = sessionStorage.getItem("token");
-    if (sessionToken) return sessionToken;
-    
-    try {
-      const authUserStr = localStorage.getItem("authUser");
-      if (authUserStr) {
-        const authUser = JSON.parse(authUserStr);
-        if (authUser.token) return authUser.token;
-      }
-    } catch (error) {
-      console.error("Error parsing authUser:", error);
-    }
-    
-    return localStorage.getItem("token");
-  };
-
-  const getUserRole = () => {
-    const sessionUserStr = sessionStorage.getItem("user");
-    if (sessionUserStr) {
-      try {
-        const sessionUser = JSON.parse(sessionUserStr);
-        return sessionUser.role;
-      } catch (error) {}
-    }
-    
-    try {
-      const authUserStr = localStorage.getItem("authUser");
-      if (authUserStr) {
-        const authUser = JSON.parse(authUserStr);
-        return authUser.user?.role;
-      }
-    } catch (error) {}
-    
-    return null;
-  };
-
-  const fetchOrders = async () => {
-    const token = getAuthToken();
-    const role = getUserRole();
-
-    if (!token) {
-      setError("No authentication token found. Please login again.");
-      setLoading(false);
-      return;
-    }
-
-    if (role !== "admin") {
-      setError("Access denied. Admin privileges required.");
+  const fetchOrders = useCallback(async () => {
+    if (!adminToken) {
+      setError(ORDER_SESSION_REQUIRED_ERROR);
       setLoading(false);
       return;
     }
 
     try {
       setLoading(true);
+      setError(null);
+      const headers = {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      };
       const response = await fetch(
-        `${API_ROOT_URL}/orders?page=1&limit=100`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
+        `${API_ROOT_URL}/orders?status=delivered&page=1&limit=100`,
+        { method: "GET", headers },
       );
 
-      if (response.status === 401) {
-        setError("Session expired. Please login again.");
-        setLoading(false);
+      if (response.status === 401 || response.status === 403) {
+        setError(getOrderRequestError(response.status));
         return;
       }
 
-      if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+      if (!response.ok) throw new Error(getOrderRequestError(response.status));
 
       const data = await response.json();
       if (data.success) {
-        // Filter for delivered orders only
-        const deliveredOrders = (data.orders || []).filter(
-          (order: Order) => order.status === "delivered"
-        );
+        const deliveredOrders: Order[] = data.orders || [];
+        for (let page = 2; page <= (data.pages || 1); page += 1) {
+          const pageResponse = await fetch(
+            `${API_ROOT_URL}/orders?status=delivered&page=${page}&limit=100`,
+            { headers },
+          );
+          if (!pageResponse.ok) {
+            throw new Error(getOrderRequestError(pageResponse.status));
+          }
+          const pageData = await pageResponse.json();
+          if (!pageData.success) {
+            throw new Error(pageData.message || `Failed to load page ${page}`);
+          }
+          deliveredOrders.push(...(pageData.orders || []));
+        }
         setOrders(deliveredOrders);
         setFilteredOrders(deliveredOrders);
       } else {
@@ -165,15 +134,15 @@ const AllDeliveredOrders = () => {
       }
     } catch (error) {
       console.error("Error fetching orders:", error);
-      setError("Failed to load orders. Please try again.");
+      setError(error instanceof Error ? error.message : "Failed to load orders. Please try again.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [adminToken]);
 
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    if (!authLoading) void fetchOrders();
+  }, [authLoading, fetchOrders]);
 
   // Apply filters and sorting
   useEffect(() => {
@@ -182,9 +151,9 @@ const AllDeliveredOrders = () => {
     // Search filter
     if (searchTerm) {
       result = result.filter(order =>
-        order.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        order.user.email.toLowerCase().includes(searchTerm.toLowerCase())
+        (order.orderNumber || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        order.user?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        order.user?.email?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
@@ -209,7 +178,7 @@ const AllDeliveredOrders = () => {
   }, [searchTerm, sortBy, orders]);
 
   const downloadInvoice = async (orderId: string) => {
-    const token = getAuthToken();
+    const token = adminToken;
     if (!token) return;
 
     try {
@@ -254,8 +223,16 @@ const AllDeliveredOrders = () => {
   };
 
   // ✅ FIXED: Calculate stats correctly without self-reference
-  const totalRevenue = orders.reduce((sum, order) => sum + (order.total || 0), 0);
-  const totalItems = orders.reduce((sum, order) => sum + (order.items?.length || 0), 0);
+  const totalRevenue = orders.reduce(
+    (sum, order) =>
+      sum + (order.payment?.status === "completed" ? order.total || 0 : 0),
+    0,
+  );
+  const totalItems = orders.reduce(
+    (sum, order) =>
+      sum + (order.items?.reduce((itemSum, item) => itemSum + item.quantity, 0) || 0),
+    0,
+  );
   const avgOrderValue = orders.length > 0 ? totalRevenue / orders.length : 0;
   const paymentCompleted = orders.filter(o => o.payment?.status === "completed").length;
 
@@ -285,19 +262,30 @@ const AllDeliveredOrders = () => {
   }
 
   if (error) {
+    const errorAction = getOrderErrorAction(error);
     return (
       <div className="flex justify-center items-center min-h-screen bg-gradient-to-br from-admin-gray-50 to-admin-gray-100 p-6">
         <div className="bg-admin-white rounded-2xl shadow-xl p-8 max-w-md text-center">
           <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <AlertCircle className="w-10 h-10 text-red-600" />
           </div>
-          <h2 className="text-2xl font-bold text-admin-gray-900 mb-2">Error</h2>
+          <h2 className="text-2xl font-bold text-admin-gray-900 mb-2">
+            {errorAction === "sign-in" ? "Authentication Error" : "Unable to Load Orders"}
+          </h2>
           <p className="text-admin-gray-600 mb-6">{error}</p>
           <button
-            onClick={() => window.location.href = "/admin/signin"}
+            onClick={() => {
+              if (errorAction === "sign-in") window.location.href = "/admin/signin";
+              else if (errorAction === "dashboard") window.location.href = "/admin";
+              else void fetchOrders();
+            }}
             className="px-6 py-3 bg-gradient-to-r from-green-600 to-teal-600 text-admin-white rounded-xl hover:from-green-700 hover:to-teal-700 transition-all"
           >
-            Go to Login
+            {errorAction === "sign-in"
+              ? "Go to Login"
+              : errorAction === "dashboard"
+                ? "Back to Dashboard"
+                : "Try Again"}
           </button>
         </div>
       </div>
@@ -441,7 +429,9 @@ const AllDeliveredOrders = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-bold text-admin-gray-900">৳{order.total.toLocaleString()}</div>
-                        <div className="text-xs text-admin-gray-500">{order.items?.length || 0} items</div>
+                        <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
+                          {order.items?.reduce((sum, item) => sum + item.quantity, 0) || 0} units
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm text-admin-gray-900 capitalize">
@@ -527,21 +517,21 @@ const AllDeliveredOrders = () => {
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="fixed inset-0 bg-admin-black bg-opacity-50 backdrop-blur-sm" onClick={() => setShowDetailsModal(false)} />
           <div className="relative min-h-screen flex items-center justify-center p-4">
-            <div className="relative bg-admin-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="sticky top-0 bg-admin-white border-b border-admin-gray-200 px-6 py-4 flex justify-between items-center">
-                <h3 className="text-xl font-bold text-admin-gray-900">Order Details - {selectedOrder.orderNumber}</h3>
-                <button onClick={() => setShowDetailsModal(false)} className="text-admin-gray-400 hover:text-admin-gray-600">
+            <div className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-admin-white text-admin-gray-900 shadow-2xl dark:bg-admin-gray-800 dark:text-admin-gray-100">
+              <div className="sticky top-0 flex items-center justify-between border-b border-admin-gray-200 bg-admin-white px-6 py-4 dark:border-admin-gray-700 dark:bg-admin-gray-800">
+                <h3 className="text-xl font-bold text-admin-gray-900 dark:text-admin-white">Order Details - {selectedOrder.orderNumber}</h3>
+                <button onClick={() => setShowDetailsModal(false)} className="text-admin-gray-400 hover:text-admin-gray-600 dark:hover:text-admin-gray-200">
                   <XCircle className="w-6 h-6" />
                 </button>
               </div>
               <div className="p-6">
                 {/* Success Banner */}
-                <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-xl">
+                <div className="mb-6 rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20">
                   <div className="flex items-center gap-3">
-                    <CheckCircle className="w-6 h-6 text-green-600" />
+                    <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
                     <div>
-                      <h4 className="font-semibold text-admin-gray-900">Order Successfully Delivered</h4>
-                      <p className="text-sm text-admin-gray-600">
+                      <h4 className="font-semibold text-admin-gray-900 dark:text-admin-white">Order Successfully Delivered</h4>
+                      <p className="text-sm text-admin-gray-600 dark:text-admin-gray-300">
                         Delivered on: {selectedOrder.deliveredAt ? formatDate(selectedOrder.deliveredAt) : formatDate(selectedOrder.createdAt)}
                       </p>
                     </div>
@@ -549,16 +539,16 @@ const AllDeliveredOrders = () => {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div className="bg-admin-gray-50 rounded-xl p-4">
-                    <h4 className="font-semibold text-admin-gray-900 mb-3 flex items-center gap-2">
+                  <div className="rounded-xl bg-admin-gray-50 p-4 dark:bg-admin-gray-700">
+                    <h4 className="mb-3 flex items-center gap-2 font-semibold text-admin-gray-900 dark:text-admin-white">
                       <Users className="w-4 h-4" /> Customer Information
                     </h4>
                     <p className="text-sm"><strong>Name:</strong> {selectedOrder.user?.name}</p>
                     <p className="text-sm"><strong>Email:</strong> {selectedOrder.user?.email}</p>
                     <p className="text-sm"><strong>Phone:</strong> {selectedOrder.user?.phone || 'N/A'}</p>
                   </div>
-                  <div className="bg-admin-gray-50 rounded-xl p-4">
-                    <h4 className="font-semibold text-admin-gray-900 mb-3 flex items-center gap-2">
+                  <div className="rounded-xl bg-admin-gray-50 p-4 dark:bg-admin-gray-700">
+                    <h4 className="mb-3 flex items-center gap-2 font-semibold text-admin-gray-900 dark:text-admin-white">
                       <CreditCard className="w-4 h-4" /> Payment Information
                     </h4>
                     <p className="text-sm"><strong>Method:</strong> {selectedOrder.payment?.method?.replace(/_/g, ' ')}</p>
@@ -574,8 +564,8 @@ const AllDeliveredOrders = () => {
                 </div>
 
                 {selectedOrder.shippingAddress && (
-                  <div className="bg-admin-gray-50 rounded-xl p-4 mb-6">
-                    <h4 className="font-semibold text-admin-gray-900 mb-3 flex items-center gap-2">
+                  <div className="mb-6 rounded-xl bg-admin-gray-50 p-4 dark:bg-admin-gray-700">
+                    <h4 className="mb-3 flex items-center gap-2 font-semibold text-admin-gray-900 dark:text-admin-white">
                       <MapPin className="w-4 h-4" /> Shipping Address
                     </h4>
                     <p className="text-sm">{selectedOrder.shippingAddress.fullName}</p>
@@ -588,8 +578,8 @@ const AllDeliveredOrders = () => {
 
                 {/* Tracking Info */}
                 {selectedOrder.trackingNumber && (
-                  <div className="mb-6 p-4 bg-blue-50 rounded-xl">
-                    <h4 className="font-semibold text-admin-gray-900 mb-2 flex items-center gap-2">
+                  <div className="mb-6 rounded-xl bg-blue-50 p-4 dark:bg-blue-900/20">
+                    <h4 className="mb-2 flex items-center gap-2 font-semibold text-admin-gray-900 dark:text-admin-white">
                       <Truck className="w-4 h-4" /> Tracking Information
                     </h4>
                     <p className="text-sm"><strong>Tracking Number:</strong> {selectedOrder.trackingNumber}</p>
@@ -600,19 +590,19 @@ const AllDeliveredOrders = () => {
                 {/* Order Timeline */}
                 {selectedOrder.statusHistory && selectedOrder.statusHistory.length > 0 && (
                   <div className="mb-6">
-                    <h4 className="font-semibold text-admin-gray-900 mb-3 flex items-center gap-2">
+                    <h4 className="mb-3 flex items-center gap-2 font-semibold text-admin-gray-900 dark:text-admin-white">
                       <Clock className="w-4 h-4" /> Order Timeline
                     </h4>
                     <div className="space-y-3">
                       {selectedOrder.statusHistory.map((history, idx) => (
                         <div key={idx} className="flex gap-3 text-sm">
-                          <div className="w-24 text-admin-gray-500">
+                          <div className="w-24 text-admin-gray-500 dark:text-admin-gray-400">
                             {formatDate(history.updatedAt)}
                           </div>
                           <div className="flex-1">
                             <span className="font-medium capitalize">{history.status}</span>
                             {history.note && (
-                              <p className="text-admin-gray-500 text-xs mt-1">{history.note}</p>
+                              <p className="mt-1 text-xs text-admin-gray-500 dark:text-admin-gray-400">{history.note}</p>
                             )}
                           </div>
                         </div>
@@ -621,21 +611,21 @@ const AllDeliveredOrders = () => {
                   </div>
                 )}
 
-                <h4 className="font-semibold text-admin-gray-900 mb-3">Order Items</h4>
-                <div className="border rounded-xl overflow-hidden mb-6">
-                  <table className="min-w-full divide-y divide-admin-gray-200">
-                    <thead className="bg-admin-gray-50">
+                <h4 className="mb-3 font-semibold text-admin-gray-900 dark:text-admin-white">Order Items</h4>
+                <div className="mb-6 overflow-hidden rounded-xl border border-admin-gray-200 dark:border-admin-gray-700">
+                  <table className="min-w-full divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
+                    <thead className="bg-admin-gray-50 dark:bg-admin-gray-700">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-admin-gray-500">Product</th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-admin-gray-500">Platform</th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-admin-gray-500">Quantity</th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-admin-gray-500">Price</th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-admin-gray-500">Total</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-300">Product</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-300">Platform</th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-admin-gray-500 dark:text-admin-gray-300">Quantity</th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-admin-gray-500 dark:text-admin-gray-300">Price</th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-admin-gray-500 dark:text-admin-gray-300">Total</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-admin-gray-200">
+                    <tbody className="divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
                       {selectedOrder.items.map((item, idx) => (
-                        <tr key={idx}>
+                        <tr key={idx} className="text-admin-gray-800 dark:text-admin-gray-100">
                           <td className="px-4 py-3 text-sm">{item.product?.name}</td>
                           <td className="px-4 py-3 text-sm">{item.platform}</td>
                           <td className="px-4 py-3 text-sm text-right">{item.quantity}</td>
@@ -650,18 +640,18 @@ const AllDeliveredOrders = () => {
                 <div className="flex justify-end">
                   <div className="w-64">
                     <div className="flex justify-between py-2">
-                      <span className="text-sm text-admin-gray-600">Subtotal:</span>
+                      <span className="text-sm text-admin-gray-600 dark:text-admin-gray-300">Subtotal:</span>
                       <span className="text-sm font-medium">৳{selectedOrder.subtotal.toLocaleString()}</span>
                     </div>
                     <div className="flex justify-between py-2">
-                      <span className="text-sm text-admin-gray-600">Shipping:</span>
+                      <span className="text-sm text-admin-gray-600 dark:text-admin-gray-300">Shipping:</span>
                       <span className="text-sm font-medium">{selectedOrder.shippingCost === 0 ? 'Free' : `৳${selectedOrder.shippingCost.toLocaleString()}`}</span>
                     </div>
                     <div className="flex justify-between py-2">
-                      <span className="text-sm text-admin-gray-600">Tax:</span>
+                      <span className="text-sm text-admin-gray-600 dark:text-admin-gray-300">Tax:</span>
                       <span className="text-sm font-medium">৳{selectedOrder.tax.toLocaleString()}</span>
                     </div>
-                    <div className="flex justify-between py-2 border-t border-admin-gray-200 mt-2 pt-2">
+                    <div className="mt-2 flex justify-between border-t border-admin-gray-200 py-2 pt-2 dark:border-admin-gray-700">
                       <span className="font-semibold">Total:</span>
                       <span className="font-bold text-lg text-green-600">৳{selectedOrder.total.toLocaleString()}</span>
                     </div>

@@ -5,8 +5,6 @@ import {
   FaSave,
   FaGlobe,
   FaEnvelope,
-  FaPhone,
-  FaMapMarkerAlt,
   FaFacebook,
   FaTwitter,
   FaInstagram,
@@ -23,21 +21,33 @@ import {
   FaDollarSign,
   FaCode,
   FaCog,
-  FaImage,
 } from "react-icons/fa";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
 import Button from "../../components/ui/button/Button";
 import Label from "../../components/form/Label";
 import Input from "../../components/form/input/InputField";
-import { siteSettingService, SiteSettings } from "@/services/admin/siteSetting.service";
+import {
+  siteSettingService,
+  SiteSettings,
+  withoutCustomerPageContent,
+} from "@/services/admin/siteSetting.service";
 import { useAuth } from "../../context/AuthContext";
 import { toast } from "react-hot-toast";
 import { uploadImage } from "@/services/imageUpload.service";
 
+const defaultSocialLinks: SiteSettings["socialLinks"] = {
+  facebook: "",
+  twitter: "",
+  instagram: "",
+  youtube: "",
+  linkedin: "",
+  discord: "",
+  twitch: "",
+};
+
 const SiteSettingsPage = () => {
   const { token } = useAuth();
-  const [settings, setSettings] = useState<SiteSettings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("general");
@@ -60,15 +70,7 @@ const SiteSettingsPage = () => {
     contactEmail: "",
     contactPhone: "",
     contactAddress: "",
-    socialLinks: {
-      facebook: "",
-      twitter: "",
-      instagram: "",
-      youtube: "",
-      linkedin: "",
-      discord: "",
-      twitch: "",
-    },
+    socialLinks: defaultSocialLinks,
     metaTitle: "",
     metaDescription: "",
     metaKeywords: [],
@@ -129,7 +131,6 @@ const SiteSettingsPage = () => {
     try {
       setLoading(true);
       const data = await siteSettingService.getSettings();
-      setSettings(data);
       setFormData(data);
     } catch (error) {
       console.error("Error fetching settings:", error);
@@ -152,13 +153,25 @@ const SiteSettingsPage = () => {
 
     if (name.includes(".")) {
       const [parent, child] = name.split(".");
-      setFormData((prev) => ({
-        ...prev,
-        [parent]: {
-          ...(prev[parent as keyof SiteSettings] as any),
-          [child]: type === "checkbox" ? checked : value,
-        },
-      }));
+      const socialLinkKeys = [
+        "facebook",
+        "twitter",
+        "instagram",
+        "youtube",
+        "linkedin",
+        "discord",
+        "twitch",
+      ] as const;
+      const socialLinkKey = socialLinkKeys.find((key) => key === child);
+      if (parent === "socialLinks" && socialLinkKey) {
+        setFormData((prev) => ({
+          ...prev,
+          socialLinks: {
+            ...(prev.socialLinks || defaultSocialLinks),
+            [socialLinkKey]: type === "checkbox" ? String(checked) : value,
+          },
+        }));
+      }
     } else {
       setFormData((prev) => ({
         ...prev,
@@ -182,13 +195,15 @@ const SiteSettingsPage = () => {
 
     setSaving(true);
     try {
-      const updatedSettings = await siteSettingService.updateSettings(formData, token);
-      setSettings(updatedSettings);
+      const updatedSettings = await siteSettingService.updateSettings(
+        withoutCustomerPageContent(formData),
+        token,
+      );
       setFormData(updatedSettings);
       toast.success("Settings saved successfully!");
-    } catch (error: any) {
+    } catch (error) {
       console.error("Error saving settings:", error);
-      toast.error(error.message || "Failed to save settings");
+      toast.error(error instanceof Error ? error.message : "Failed to save settings");
     } finally {
       setSaving(false);
     }
@@ -201,7 +216,6 @@ const SiteSettingsPage = () => {
 
     try {
       const defaultSettings = await siteSettingService.resetSettings(token);
-      setSettings(defaultSettings);
       setFormData(defaultSettings);
       toast.success("Settings reset to default");
     } catch (error) {

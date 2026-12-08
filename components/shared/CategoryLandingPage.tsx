@@ -14,19 +14,21 @@ import {
   Truck,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
-import { storefrontThemes } from "@/config/storefrontThemes";
+import { getCategoryLandingTheme } from "@/config/storefrontThemes";
 import {
   categoryLandingPages,
+  getDefaultLandingSections,
   type LandingVariant,
 } from "@/data/category-landings";
-import type { LandingProduct } from "@/data/category-landings/types";
+import type {
+  CategoryLandingData,
+  LandingProduct,
+} from "@/data/category-landings/types";
+import { getCategoryLandingPage } from "@/services/categoryLandingService";
 import CategoryProductCard from "./category-landing/CategoryProductCard";
 import ProductQuickView from "./category-landing/ProductQuickView";
 
 const SAVED_PICKS_KEY = "gamersbd-category-landing-saved";
-const allLandingProductIds = Object.values(categoryLandingPages).flatMap(
-  (landing) => landing.products.map((product) => product.id),
-);
 
 const kidsAgeGroups = [
   { id: "2-4", label: "2–4 yrs", min: 2, max: 4 },
@@ -58,6 +60,16 @@ const valueProps = [
   },
 ];
 
+const CORE_LANDING_SECTION_IDS = new Set([
+  "trending",
+  "subcategories",
+  "catalog",
+  "collections",
+  "top-rated",
+  "guide",
+  "value-props",
+]);
+
 function formatPrice(value: number): string {
   return new Intl.NumberFormat("en-BD", {
     style: "currency",
@@ -66,13 +78,32 @@ function formatPrice(value: number): string {
   }).format(value);
 }
 
+function emptyLandingData(variant: LandingVariant): CategoryLandingData {
+  return {
+    ...categoryLandingPages[variant],
+    products: [],
+    subcategories: [],
+    collections: [],
+    sections: getDefaultLandingSections(variant),
+    pagination: { page: 1, limit: 24, total: 0, pages: 1 },
+  };
+}
+
 export default function CategoryLandingPage({
   variant,
 }: {
   variant: LandingVariant;
 }) {
-  const data = categoryLandingPages[variant];
-  const theme = storefrontThemes[data.route];
+  const [data, setData] = useState<CategoryLandingData>(() =>
+    emptyLandingData(variant),
+  );
+  const [loadStatus, setLoadStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const theme = getCategoryLandingTheme(data.route, data.themeColor);
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [selectedSubcategory, setSelectedSubcategory] = useState("all");
   const [selectedAgeGroup, setSelectedAgeGroup] = useState("all");
@@ -90,7 +121,30 @@ export default function CategoryLandingPage({
     setSortBy("featured");
     setSearch("");
     setQuickViewProduct(null);
+    setCurrentPage(1);
   }, [variant]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(emptyLandingData(variant));
+    setLoadStatus("loading");
+    setLoadError("");
+
+    getCategoryLandingPage(variant, controller.signal, currentPage)
+      .then((landingData) => {
+        setData(landingData);
+        setLoadStatus("ready");
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setLoadError(
+          error instanceof Error ? error.message : "Could not load this category.",
+        );
+        setLoadStatus("ready");
+      });
+
+    return () => controller.abort();
+  }, [variant, loadAttempt, currentPage]);
 
   useEffect(() => {
     try {
@@ -100,7 +154,7 @@ export default function CategoryLandingPage({
       if (Array.isArray(parsed)) {
         setSavedProductIds(
           parsed.filter((productId): productId is string =>
-            allLandingProductIds.includes(productId),
+            typeof productId === "string",
           ),
         );
       }
@@ -110,27 +164,31 @@ export default function CategoryLandingPage({
     }
   }, []);
 
-  const productById = useMemo(
-    () => new Map(data.products.map((product) => [product.id, product])),
-    [data.products],
+  const heroProducts = data.products.slice(0, 3);
+  const sectionsById = useMemo(
+    () => new Map(data.sections.map((section) => [section.id, section])),
+    [data.sections],
   );
-  const heroProducts = data.heroProductIds
-    .map((id) => productById.get(id))
-    .filter((product): product is LandingProduct => Boolean(product));
-  const trendingProducts = data.trendingProductIds
-    .map((id) => productById.get(id))
-    .filter((product): product is LandingProduct => Boolean(product));
-  const topPicks = data.topPickProductIds
-    .map((id) => productById.get(id))
-    .filter((product): product is LandingProduct => Boolean(product));
+  const getSection = (id: string) => sectionsById.get(id);
+  const trendingProducts = data.products.slice(
+    0,
+    getSection("trending")?.productLimit || 4,
+  );
+  const topPicks = [...data.products]
+    .sort((a, b) => b.rating - a.rating)
+    .slice(0, getSection("top-rated")?.productLimit || 3);
   const activeHeroProduct = heroProducts[activeHeroIndex] || heroProducts[0];
   const isKids = variant === "kids";
+  const additionalSections = data.sections
+    .filter((section) => section.enabled && !CORE_LANDING_SECTION_IDS.has(section.id))
+    .sort((first, second) => first.order - second.order);
 
   const visibleProducts = useMemo(() => {
     let filtered = data.products.filter((product) => {
       const matchesSubcategory =
         selectedSubcategory === "all" ||
-        product.subcategoryId === selectedSubcategory;
+        product.subcategoryId === selectedSubcategory ||
+        product.categoryPath?.includes(selectedSubcategory) === true;
       const selectedAge = kidsAgeGroups.find(
         (group) => group.id === selectedAgeGroup,
       );
@@ -216,16 +274,58 @@ export default function CategoryLandingPage({
     setSortBy("featured");
   };
 
+  if (loadStatus === "loading") {
+    return (
+      <main
+        className="flex min-h-[60vh] items-center justify-center px-5 py-16"
+        style={{ backgroundColor: theme.pageSurface, color: theme.pageText }}
+      >
+        <div className="max-w-lg text-center">
+          <div
+            className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-current border-r-transparent"
+            aria-label="Loading category products"
+          />
+          <p className="mt-4 text-sm">Loading category page…</p>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main
-      className="min-h-screen transition-colors duration-500"
+      className="flex min-h-screen flex-col transition-colors duration-500"
       style={{ backgroundColor: theme.pageSurface, color: theme.pageText }}
     >
+      {loadError && (
+        <div
+          role="status"
+          className="mx-auto mt-5 flex w-[min(100%-2rem,80rem)] flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm"
+          style={{
+            borderColor: `${theme.accent}55`,
+            backgroundColor: theme.panelSurface,
+            color: theme.pageText,
+          }}
+        >
+          <p>
+            Showing the default {theme.label} page. Live category data could not
+            be loaded: {loadError}
+          </p>
+          <button
+            type="button"
+            onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            className="shrink-0 rounded-full px-4 py-2 text-xs font-bold text-white"
+            style={{ backgroundColor: theme.accentStrong }}
+          >
+            Retry live data
+          </button>
+        </div>
+      )}
       {/* 1. Hero spotlight */}
       <section
         className="relative isolate overflow-hidden"
         style={{
           background: `radial-gradient(ellipse at 75% 15%, ${theme.accent}40, transparent 34%), linear-gradient(120deg, ${theme.heroStart}, ${theme.heroEnd})`,
+          order: 0,
         }}
       >
         <div
@@ -295,7 +395,7 @@ export default function CategoryLandingPage({
             </div>
           </div>
 
-          {activeHeroProduct && (
+          {activeHeroProduct ? (
             <div className="relative mx-auto w-full max-w-[620px]">
               <div className="relative aspect-[1.16/1] overflow-hidden rounded-[2rem] border border-white/15 bg-black/20 shadow-2xl">
                 <Image
@@ -384,12 +484,34 @@ export default function CategoryLandingPage({
                 ))}
               </div>
             </div>
+          ) : (
+            <div className="relative mx-auto aspect-[1.16/1] w-full max-w-[620px] overflow-hidden rounded-[2rem] border border-white/15 bg-black/20 shadow-2xl">
+              <Image
+                src={data.guideImage}
+                alt={`${theme.label} collection`}
+                fill
+                unoptimized
+                priority
+                sizes="(max-width: 1024px) 100vw, 55vw"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
+                <p className="text-xs font-black tracking-[0.2em]" style={{ color: theme.accent }}>
+                  MADE FOR YOUR NEXT {theme.label.toUpperCase()}
+                </p>
+                <p className="mt-2 text-2xl font-black text-white sm:text-3xl">
+                  Discover something great.
+                </p>
+              </div>
+            </div>
           )}
         </div>
       </section>
 
       {/* 2. Trending storefront strip */}
-      <section className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10">
+      {getSection("trending")?.enabled && (
+      <section className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10" style={{ order: getSection("trending")?.order ?? 1 }}>
         <div className="mx-auto max-w-7xl">
           <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -397,11 +519,16 @@ export default function CategoryLandingPage({
                 className="text-[10px] font-black tracking-[0.2em]"
                 style={{ color: theme.accentStrong }}
               >
-                TRENDING IN {theme.label.toUpperCase()}
+                {getSection("trending")?.eyebrow || `TRENDING IN ${theme.label.toUpperCase()}`}
               </p>
               <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-                The spotlight picks
+                {getSection("trending")?.title || "The spotlight picks"}
               </h2>
+              {getSection("trending")?.description && (
+                <p className="mt-2 text-sm" style={{ color: theme.mutedText }}>
+                  {getSection("trending")?.description}
+                </p>
+              )}
             </div>
             <span
               className="rounded-full px-3 py-1.5 text-xs font-bold"
@@ -421,14 +548,32 @@ export default function CategoryLandingPage({
                 onQuickView={setQuickViewProduct}
               />
             ))}
+            {trendingProducts.length === 0 && (
+              <div
+                className="relative min-h-56 overflow-hidden rounded-2xl border sm:col-span-2 lg:col-span-4"
+                style={{ borderColor: `${theme.accent}40` }}
+              >
+                <Image src={getSection("trending")?.image || data.guideImage} alt="" fill unoptimized sizes="100vw" className="object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-transparent" />
+                <div className="relative z-10 flex min-h-56 max-w-xl flex-col items-start justify-center p-6 sm:p-9">
+                  <h3 className="text-2xl font-black text-white">New picks are on the way</h3>
+                  <p className="mt-2 text-sm text-white/75">Browse the store while we get this collection ready.</p>
+                  <Link href="/shop" className="mt-4 rounded-full px-4 py-2 text-xs font-bold text-white" style={{ backgroundColor: theme.accentStrong }}>
+                    Browse the shop
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
+      )}
 
       {/* 3. Shop by subcategory */}
+      {getSection("subcategories")?.enabled && (
       <section
         className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10"
-        style={{ backgroundColor: theme.panelSurface }}
+        style={{ backgroundColor: theme.panelSurface, order: getSection("subcategories")?.order ?? 2 }}
       >
         <div className="mx-auto max-w-7xl">
           <div className="mb-8 max-w-2xl">
@@ -436,19 +581,21 @@ export default function CategoryLandingPage({
               className="text-[10px] font-black tracking-[0.2em]"
               style={{ color: theme.accentStrong }}
             >
-              FIND YOUR LANE
+              {getSection("subcategories")?.eyebrow || "FIND YOUR LANE"}
             </p>
             <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-              Shop by subcategory
+              {getSection("subcategories")?.title || "Shop by subcategory"}
             </h2>
             <p className="mt-3 text-sm leading-6" style={{ color: theme.mutedText }}>
-              Start with what you are into. We’ll narrow the picks to match.
+              {getSection("subcategories")?.description || "Start with what you are into. We’ll narrow the picks to match."}
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {data.subcategories.map((subcategory, index) => {
               const count = data.products.filter(
-                (product) => product.subcategoryId === subcategory.id,
+                (product) =>
+                  product.subcategoryId === subcategory.id ||
+                  product.categoryPath?.includes(subcategory.id) === true,
               ).length;
               return (
                 <button
@@ -457,14 +604,16 @@ export default function CategoryLandingPage({
                   onClick={() => selectSubcategory(subcategory.id)}
                   className="group relative flex min-h-64 items-end overflow-hidden rounded-2xl border border-white/10 text-left text-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl sm:min-h-72"
                 >
-                  <Image
-                    src={subcategory.image}
-                    alt=""
-                    fill
-                    unoptimized
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                    className="object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
+                  {subcategory.image && (
+                    <Image
+                      src={subcategory.image}
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
                   <span
                     className="absolute left-4 top-4 rounded-full px-3 py-1.5 text-[10px] font-black tracking-[0.15em] text-white"
@@ -490,14 +639,32 @@ export default function CategoryLandingPage({
                 </button>
               );
             })}
+            {data.subcategories.length === 0 && (
+              <Link
+                href="/shop"
+                className="group relative flex min-h-64 items-end overflow-hidden rounded-2xl text-white sm:col-span-2 sm:min-h-72 lg:col-span-4"
+              >
+                <Image src={getSection("subcategories")?.image || data.guideImage} alt="" fill unoptimized sizes="100vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-transparent" />
+                <span className="relative z-10 max-w-xl p-6 sm:p-9">
+                  <span className="text-xs font-black tracking-[0.18em]" style={{ color: theme.accent }}>EXPLORE {theme.label.toUpperCase()}</span>
+                  <span className="mt-2 block text-2xl font-black sm:text-3xl">Find your place to start</span>
+                  <span className="mt-2 block text-sm text-white/75">We’re preparing category collections. Explore everything available in the shop.</span>
+                  <span className="mt-4 inline-flex items-center gap-2 text-sm font-bold">Browse the shop <ArrowRight className="h-4 w-4" /></span>
+                </span>
+              </Link>
+            )}
           </div>
         </div>
       </section>
+      )}
 
       {/* 4. Interactive product catalog, including kids' age groups */}
+      {getSection("catalog")?.enabled && (
       <section
         id="landing-products"
         className="scroll-mt-24 px-5 py-14 sm:px-8 sm:py-16 lg:px-10"
+        style={{ order: getSection("catalog")?.order ?? 3 }}
       >
         <div className="mx-auto max-w-7xl">
           <div className="flex flex-col justify-between gap-5 border-b pb-6 sm:flex-row sm:items-end"
@@ -508,13 +675,13 @@ export default function CategoryLandingPage({
                 className="text-[10px] font-black tracking-[0.2em]"
                 style={{ color: theme.accentStrong }}
               >
-                THE FULL EDIT
+                {getSection("catalog")?.eyebrow || "THE FULL EDIT"}
               </p>
               <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-                Explore the collection
+                {getSection("catalog")?.title || "Explore the collection"}
               </h2>
               <p className="mt-2 max-w-2xl text-sm" style={{ color: theme.mutedText }}>
-                Curated product previews with category filters, ratings, and clear pricing.
+                {getSection("catalog")?.description || "Curated product previews with category filters, ratings, and clear pricing."}
               </p>
             </div>
             <Link
@@ -614,7 +781,7 @@ export default function CategoryLandingPage({
               </label>
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-xs font-semibold" style={{ color: theme.mutedText }}>
-                  Showing {visibleProducts.length} of {data.products.length}
+                  Showing {visibleProducts.length} on this page · {data.pagination.total} total
                   {savedProductIds.length > 0
                     ? ` · ${savedProductIds.length} saved on this device`
                     : ""}
@@ -667,27 +834,70 @@ export default function CategoryLandingPage({
                 borderColor: `${theme.accent}40`,
               }}
             >
-              <h3 className="text-xl font-black">No picks match those filters</h3>
+              <div className="mx-auto mb-5 relative h-36 w-full max-w-sm overflow-hidden rounded-xl">
+                <Image src={getSection("catalog")?.image || data.guideImage} alt="" fill unoptimized sizes="400px" className="object-cover" />
+              </div>
+              <h3 className="text-xl font-black">
+                {data.pagination.total === 0 ? "Products are being added" : "No picks match those filters"}
+              </h3>
               <p className="mt-2 text-sm" style={{ color: theme.mutedText }}>
-                Try another category, age group, or search term.
+                {data.pagination.total === 0
+                  ? `The ${theme.label} catalog is getting ready. Browse the full shop in the meantime.`
+                  : "Try another category, age group, or search term."}
               </p>
+              {data.pagination.total === 0 ? (
+                <Link href="/shop" className="mt-5 inline-flex rounded-full px-5 py-2.5 text-sm font-bold text-white" style={{ backgroundColor: theme.accentStrong }}>
+                  Browse the shop
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="mt-5 rounded-full px-5 py-2.5 text-sm font-bold text-white"
+                  style={{ backgroundColor: theme.accentStrong }}
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
+          {data.pagination.pages > 1 && (
+            <nav
+              aria-label="Product pages"
+              className="mt-8 flex items-center justify-center gap-4"
+            >
               <button
                 type="button"
-                onClick={clearFilters}
-                className="mt-5 rounded-full px-5 py-2.5 text-sm font-bold text-white"
-                style={{ backgroundColor: theme.accentStrong }}
+                onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                disabled={data.pagination.page <= 1}
+                className="rounded-full border px-4 py-2 text-sm font-bold disabled:opacity-40"
+                style={{ borderColor: `${theme.accent}55`, color: theme.pageText }}
               >
-                Clear filters
+                Previous
               </button>
-            </div>
+              <span className="text-sm font-semibold" aria-live="polite">
+                Page {data.pagination.page} of {data.pagination.pages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((page) => Math.min(data.pagination.pages, page + 1))}
+                disabled={data.pagination.page >= data.pagination.pages}
+                className="rounded-full border px-4 py-2 text-sm font-bold disabled:opacity-40"
+                style={{ borderColor: `${theme.accent}55`, color: theme.pageText }}
+              >
+                Next
+              </button>
+            </nav>
           )}
         </div>
       </section>
+      )}
 
       {/* 5. Curated collections */}
+      {getSection("collections")?.enabled && (
       <section
         className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10"
-        style={{ backgroundColor: theme.panelSurface }}
+        style={{ backgroundColor: theme.panelSurface, order: getSection("collections")?.order ?? 4 }}
       >
         <div className="mx-auto max-w-7xl">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -696,14 +906,14 @@ export default function CategoryLandingPage({
                 className="text-[10px] font-black tracking-[0.2em]"
                 style={{ color: theme.accentStrong }}
               >
-                MADE FOR YOUR MOMENT
+                {getSection("collections")?.eyebrow || "MADE FOR YOUR MOMENT"}
               </p>
               <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-                Curated collections
+                {getSection("collections")?.title || "Curated collections"}
               </h2>
             </div>
             <span className="text-sm" style={{ color: theme.mutedText }}>
-              Find a place to start
+              {getSection("collections")?.description || "Find a place to start"}
             </span>
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
@@ -714,14 +924,16 @@ export default function CategoryLandingPage({
                 onClick={() => selectSubcategory(collection.subcategoryId)}
                 className="group relative flex min-h-72 items-end overflow-hidden rounded-2xl text-left text-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl sm:min-h-80"
               >
-                <Image
-                  src={collection.image}
-                  alt=""
-                  fill
-                  unoptimized
-                  sizes="(max-width: 1024px) 100vw, 33vw"
-                  className="object-cover transition-transform duration-700 group-hover:scale-105"
-                />
+                {collection.image && (
+                  <Image
+                    src={collection.image}
+                    alt=""
+                    fill
+                    unoptimized
+                    sizes="(max-width: 1024px) 100vw, 33vw"
+                    className="object-cover transition-transform duration-700 group-hover:scale-105"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
                 <span className="relative z-10 p-6 sm:p-7">
                   <span
@@ -743,23 +955,45 @@ export default function CategoryLandingPage({
                 </span>
               </button>
             ))}
+            {data.collections.length === 0 && (
+              <Link
+                href="/shop"
+                className="group relative flex min-h-72 items-end overflow-hidden rounded-2xl text-white shadow-sm transition hover:-translate-y-1 hover:shadow-xl sm:min-h-80 lg:col-span-3"
+              >
+                <Image src={getSection("collections")?.image || data.guideImage} alt="" fill unoptimized sizes="100vw" className="object-cover transition-transform duration-700 group-hover:scale-105" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/45 to-transparent" />
+                <span className="relative z-10 max-w-xl p-6 sm:p-8">
+                  <span className="text-[10px] font-black tracking-[0.2em]" style={{ color: theme.accent }}>CURATED FOR YOU</span>
+                  <span className="mt-2 block text-2xl font-black sm:text-3xl">Discover the {theme.label} collection</span>
+                  <span className="mt-2 block text-sm text-white/75">Category collections will appear here as products are added.</span>
+                  <span className="mt-5 inline-flex items-center gap-2 text-xs font-bold">Explore the shop <ArrowRight className="h-4 w-4" /></span>
+                </span>
+              </Link>
+            )}
           </div>
         </div>
       </section>
+      )}
 
       {/* 6. Top-rated spotlight */}
-      <section className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10">
+      {getSection("top-rated")?.enabled && (
+      <section className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10" style={{ order: getSection("top-rated")?.order ?? 5 }}>
         <div className="mx-auto max-w-7xl">
           <div className="mb-8">
             <p
               className="text-[10px] font-black tracking-[0.2em]"
               style={{ color: theme.accentStrong }}
             >
-              COMMUNITY FAVORITES
+              {getSection("top-rated")?.eyebrow || "COMMUNITY FAVORITES"}
             </p>
             <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">
-              Top-rated picks
+              {getSection("top-rated")?.title || "Top-rated picks"}
             </h2>
+            {getSection("top-rated")?.description && (
+              <p className="mt-2 text-sm" style={{ color: theme.mutedText }}>
+                {getSection("top-rated")?.description}
+              </p>
+            )}
           </div>
           <div className="grid gap-3 lg:grid-cols-3">
             {topPicks.map((product, index) => (
@@ -807,12 +1041,25 @@ export default function CategoryLandingPage({
                 <ArrowRight className="mr-1 h-4 w-4 shrink-0 transition-transform group-hover:translate-x-1" style={{ color: theme.accentStrong }} />
               </button>
             ))}
+            {topPicks.length === 0 && (
+              <div className="relative flex min-h-52 items-end overflow-hidden rounded-2xl border p-6 sm:col-span-2 lg:col-span-3" style={{ borderColor: `${theme.accent}35` }}>
+                <Image src={getSection("top-rated")?.image || data.guideImage} alt="" fill unoptimized sizes="100vw" className="object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/85 to-black/35" />
+                <div className="relative z-10 max-w-lg text-white">
+                  <p className="text-xs font-black tracking-[0.16em]" style={{ color: theme.accent }}>COMMUNITY FAVORITES</p>
+                  <h3 className="mt-2 text-2xl font-black">Top-rated picks coming soon</h3>
+                  <p className="mt-2 text-sm text-white/75">Once products and reviews are available, the community’s favorites will show up here.</p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </section>
+      )}
 
       {/* 7. Editorial guide banner */}
-      <section className="px-5 py-5 sm:px-8 lg:px-10">
+      {getSection("guide")?.enabled && (
+      <section className="px-5 py-5 sm:px-8 lg:px-10" style={{ order: getSection("guide")?.order ?? 6 }}>
         <div className="relative mx-auto grid max-w-7xl overflow-hidden rounded-[2rem] text-white lg:grid-cols-[1fr_0.85fr]">
           <div
             className="relative z-10 flex flex-col items-start justify-center p-7 sm:p-10 lg:p-14"
@@ -821,26 +1068,32 @@ export default function CategoryLandingPage({
             }}
           >
             <p className="text-[10px] font-black tracking-[0.2em]" style={{ color: theme.accent }}>
-              {data.guideEyebrow}
+              {getSection("guide")?.eyebrow || data.guideEyebrow}
             </p>
             <h2 className="mt-4 max-w-xl text-3xl font-black leading-tight sm:text-4xl">
-              {data.guideTitle}
+              {getSection("guide")?.title || data.guideTitle}
             </h2>
             <p className="mt-4 max-w-xl text-sm leading-6 text-white/70">
-              {data.guideDescription}
+              {getSection("guide")?.description || data.guideDescription}
             </p>
             <button
               type="button"
-              onClick={() => selectSubcategory(data.subcategories[0].id)}
+              onClick={() => {
+                if (data.subcategories[0]) {
+                  selectSubcategory(data.subcategories[0].id);
+                } else {
+                  scrollToProducts();
+                }
+              }}
               className="mt-7 inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition hover:brightness-110"
               style={{ backgroundColor: theme.accent, color: "#111" }}
             >
-              Explore the guide <ArrowRight className="h-4 w-4" />
+              {getSection("guide")?.buttonText || "Explore the guide"} <ArrowRight className="h-4 w-4" />
             </button>
           </div>
           <div className="relative min-h-64 lg:min-h-[390px]">
             <Image
-              src={data.guideImage}
+              src={getSection("guide")?.image || data.guideImage}
               alt={`${theme.label} collection guide`}
               fill
               unoptimized
@@ -855,9 +1108,14 @@ export default function CategoryLandingPage({
           </div>
         </div>
       </section>
+      )}
 
       {/* 8. Store value and service strip */}
-      <section className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10">
+      {getSection("value-props")?.enabled && (
+      <section
+        className="px-5 py-14 sm:px-8 sm:py-16 lg:px-10"
+        style={{ order: getSection("value-props")?.order ?? 7 }}
+      >
         <div
           className="mx-auto max-w-7xl rounded-[2rem] border p-6 sm:p-9 lg:p-10"
           style={{
@@ -871,20 +1129,38 @@ export default function CategoryLandingPage({
                 className="text-[10px] font-black tracking-[0.2em]"
                 style={{ color: theme.accentStrong }}
               >
-                GOOD TO KNOW
+                {getSection("value-props")?.eyebrow || "GOOD TO KNOW"}
               </p>
               <h2 className="mt-2 text-2xl font-black sm:text-3xl">
-                A better way to find your next pick
+                {getSection("value-props")?.title || "A better way to find your next pick"}
               </h2>
+              {getSection("value-props")?.description && (
+                <p className="mt-2 text-sm" style={{ color: theme.mutedText }}>
+                  {getSection("value-props")?.description}
+                </p>
+              )}
             </div>
             <Link
-              href="/contact"
+              href={getSection("value-props")?.buttonUrl || "/contact"}
               className="inline-flex items-center gap-2 text-sm font-bold"
               style={{ color: theme.accentStrong }}
             >
-              Talk to our team <ArrowRight className="h-4 w-4" />
+              {getSection("value-props")?.buttonText || "Talk to our team"} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
+          {getSection("value-props")?.image && (
+            <div className="relative mb-8 h-36 overflow-hidden rounded-2xl sm:h-48">
+              <Image
+                src={getSection("value-props")?.image || data.guideImage}
+                alt=""
+                fill
+                unoptimized
+                sizes="100vw"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-transparent" />
+            </div>
+          )}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {valueProps.map(({ icon: Icon, title, description }) => (
               <div key={title} className="flex gap-3">
@@ -920,6 +1196,102 @@ export default function CategoryLandingPage({
           </div>
         </div>
       </section>
+      )}
+
+      {additionalSections.map((section) => (
+        <section
+          key={section.id}
+          className="w-full px-5 py-12 sm:px-8 lg:px-10"
+          style={{ order: section.order, backgroundColor: theme.panelSurface }}
+        >
+          <div className="mx-auto max-w-7xl">
+            {section.eyebrow && (
+              <p className="text-[10px] font-black tracking-[0.2em]" style={{ color: theme.accentStrong }}>
+                {section.eyebrow}
+              </p>
+            )}
+            {section.title && (
+              <h2 className="mt-2 text-3xl font-black tracking-tight">{section.title}</h2>
+            )}
+            {section.description && (
+              <p className="mt-2 max-w-3xl text-sm leading-6" style={{ color: theme.mutedText }}>
+                {section.description}
+              </p>
+            )}
+            {section.type === "product-strip" && (
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {data.products.slice(0, section.productLimit || 4).map((product) => (
+                  <CategoryProductCard
+                    key={`${section.id}-${product.id}`}
+                    product={product}
+                    theme={theme}
+                    isSaved={savedProductIds.includes(product.id)}
+                    onToggleSaved={toggleSaved}
+                    onQuickView={setQuickViewProduct}
+                  />
+                ))}
+              </div>
+            )}
+            {section.type === "category-grid" && (
+              <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {data.subcategories.map((subcategory) => (
+                  <button
+                    key={`${section.id}-${subcategory.id}`}
+                    type="button"
+                    onClick={() => selectSubcategory(subcategory.id)}
+                    className="rounded-2xl border p-5 text-left transition hover:-translate-y-0.5"
+                    style={{ backgroundColor: theme.cardSurface, borderColor: `${theme.accent}40` }}
+                  >
+                    {subcategory.image && (
+                      <span className="relative mb-3 block h-36 overflow-hidden rounded-xl">
+                        <Image
+                          src={subcategory.image}
+                          alt=""
+                          fill
+                          unoptimized
+                          sizes="(max-width: 1024px) 50vw, 25vw"
+                          className="object-cover"
+                        />
+                      </span>
+                    )}
+                    <span className="block font-bold">{subcategory.name}</span>
+                    <span className="mt-2 block text-sm" style={{ color: theme.mutedText }}>
+                      {subcategory.description}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {section.type === "editorial" && section.image && (
+              <div className="relative mt-6 min-h-64 overflow-hidden rounded-3xl">
+                <Image
+                  src={section.image}
+                  alt={section.title || ""}
+                  fill
+                  unoptimized
+                  sizes="100vw"
+                  className="object-cover"
+                />
+              </div>
+            )}
+            {section.type === "text" && section.image && (
+              <div className="relative mt-6 h-40 overflow-hidden rounded-2xl">
+                <Image src={section.image} alt="" fill unoptimized sizes="100vw" className="object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-r from-black/45 to-transparent" />
+              </div>
+            )}
+            {section.buttonText && section.buttonUrl && (
+              <Link
+                href={section.buttonUrl}
+                className="mt-6 inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold text-white"
+                style={{ backgroundColor: theme.accentStrong }}
+              >
+                {section.buttonText} <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
+        </section>
+      ))}
 
       <ProductQuickView
         product={quickViewProduct}

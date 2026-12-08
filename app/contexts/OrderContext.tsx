@@ -45,6 +45,7 @@ export interface PaymentDetails {
 interface CheckoutOrderData {
   name?: string;
   email?: string;
+  couponCode?: string;
   items: Array<{
     product: string;
     quantity: number;
@@ -67,11 +68,49 @@ interface CheckoutApiResponse {
   };
 }
 
+export interface CouponQuote {
+  code: string;
+  subtotal: number;
+  shippingCost: number;
+  tax: number;
+  discount: number;
+  total: number;
+}
+
 export interface StatusHistory {
   status: string;
   note: string;
   updatedBy?: string;
   updatedAt: string;
+}
+
+export interface AfterSalesRequest {
+  _id: string;
+  type: 'return' | 'warranty';
+  reason: string;
+  status: string;
+  details: string;
+  items: Array<{
+    product: string | { _id: string; name: string };
+    quantity: number;
+    nameAtRequest: string;
+  }>;
+  refundApprovedAt?: string;
+  refundMethod?: string;
+  refundInitiatedAt?: string;
+  refundExpectedBy?: string;
+  events: StatusHistory[];
+}
+
+export interface AfterSalesRequestInput {
+  type: 'return' | 'warranty';
+  reason: string;
+  warrantyIssue?: 'manufacturing_defect' | 'physical_damage' | 'misuse' | 'unauthorized_repair';
+  items: Array<{ product: string; quantity: number }>;
+  details: string;
+  unusedOriginalPackaging?: boolean;
+  productOpened?: boolean;
+  evidenceUrls?: string[];
 }
 
 export interface Order {
@@ -93,6 +132,7 @@ export interface Order {
   estimatedDelivery?: string;
   actualDelivery?: string;
   statusHistory: StatusHistory[];
+  afterSalesRequests?: AfterSalesRequest[];
   placedAt: string;
   confirmedAt?: string;
   processedAt?: string;
@@ -129,9 +169,16 @@ interface OrderContextType {
     order: Order;
     accountCreated: boolean;
     credentialsEmailSent?: boolean;
+    authToken?: string;
   } | null>;
+  startBkashPayment: (orderId: string, authToken?: string) => Promise<string | null>;
+  validateCoupon: (
+    code: string,
+    items: Array<{ product: string; quantity: number }>
+  ) => Promise<CouponQuote | null>;
   getMyOrders: () => Promise<void>;
   getOrderById: (orderId: string) => Promise<Order | null>;
+  submitAfterSalesRequest: (orderId: string, request: AfterSalesRequestInput) => Promise<boolean>;
   cancelOrder: (orderId: string) => Promise<boolean>;
   getOrderTracking: (orderId: string) => Promise<any>;
   getPaymentDetails: (orderId: string) => Promise<any>;
@@ -170,6 +217,7 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     order: Order;
     accountCreated: boolean;
     credentialsEmailSent?: boolean;
+    authToken?: string;
   } | null> => {
     setIsLoading(true);
     try {
@@ -188,6 +236,7 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           order: response.data.order,
           accountCreated: Boolean(response.data.accountCreated),
           credentialsEmailSent: response.data.credentialsEmailSent,
+          authToken: response.data.auth?.token,
         };
       }
       return null;
@@ -200,6 +249,52 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return null;
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const startBkashPayment = async (
+    orderId: string,
+    authToken?: string
+  ): Promise<string | null> => {
+    try {
+      const response = await axios.post<{ success: boolean; redirectUrl: string }>(
+        `${API_URL}/api/orders/${encodeURIComponent(orderId)}/bkash`,
+        {},
+        {
+          headers: {
+            ...getAuthHeaders().headers,
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+        }
+      );
+      return response.data.success ? response.data.redirectUrl : null;
+    } catch (error: unknown) {
+      console.error('Could not start bKash payment:', error);
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      toast.error(message || 'Could not start bKash payment');
+      return null;
+    }
+  };
+
+  const validateCoupon = async (
+    code: string,
+    items: Array<{ product: string; quantity: number }>
+  ): Promise<CouponQuote | null> => {
+    try {
+      const response = await axios.post<{ success: boolean; quote: CouponQuote }>(
+        `${API_URL}/api/coupons/validate`,
+        { code, items }
+      );
+      return response.data.success ? response.data.quote : null;
+    } catch (error: unknown) {
+      console.error('Coupon validation failed:', error);
+      const message = axios.isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      toast.error(message || 'Could not validate coupon');
+      return null;
     }
   };
 
@@ -243,6 +338,26 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       return null;
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const submitAfterSalesRequest = async (
+    orderId: string,
+    request: AfterSalesRequestInput
+  ): Promise<boolean> => {
+    try {
+      await axios.post(
+        `${API_URL}/api/after-sales/orders/${orderId}/requests`,
+        request,
+        getAuthHeaders()
+      );
+      toast.success('Your request has been submitted for review.');
+      await getOrderById(orderId);
+      return true;
+    } catch (error: any) {
+      console.error('Failed to submit after-sales request:', error);
+      toast.error(error.response?.data?.message || 'Failed to submit your request');
+      return false;
     }
   };
 
@@ -427,8 +542,11 @@ export const OrderProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         currentOrder,
         isLoading,
         createOrder,
+        startBkashPayment,
+        validateCoupon,
         getMyOrders,
         getOrderById,
+        submitAfterSalesRequest,
         cancelOrder,
         getOrderTracking,
         getPaymentDetails,

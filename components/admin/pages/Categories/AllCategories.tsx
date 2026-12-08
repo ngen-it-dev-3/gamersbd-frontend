@@ -14,7 +14,6 @@ import {
   ArrowLeftIcon,
   PencilIcon,
   TrashIcon,
-  EllipsisVerticalIcon,
   CheckIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
@@ -28,6 +27,18 @@ interface Category {
   name: string;
   description: string | null;
   image: string | null;
+  bannerImage?: string | null;
+  imageAlt?: string | null;
+  landingPage?: {
+    eyebrow?: string;
+    title?: string;
+    highlight?: string;
+    description?: string;
+    heroNote?: string;
+    guideEyebrow?: string;
+    guideTitle?: string;
+    guideDescription?: string;
+  };
   parent: {
     _id: string;
     name: string;
@@ -490,7 +501,7 @@ const AllCategories = () => {
             <ol className="flex items-center flex-wrap gap-2">
               <li>
                 <a
-                  href="/dashboard"
+                  href="/admin/dashboard"
                   className="flex items-center gap-1 text-admin-gray-500 dark:text-admin-gray-400 hover:text-admin-gray-700 dark:hover:text-admin-gray-300 transition-colors"
                 >
                   <HomeIcon className="w-4 h-4" />
@@ -746,12 +757,6 @@ const AllCategories = () => {
                             title="Delete category"
                           >
                             <TrashIcon className="w-5 h-5" />
-                          </button>
-                          <button
-                            className="p-1 text-admin-gray-400 dark:text-admin-gray-500 hover:text-admin-gray-600 dark:hover:text-admin-gray-400 hover:bg-admin-gray-100 dark:hover:bg-admin-gray-700 rounded transition opacity-0 group-hover:opacity-100"
-                            title="More options"
-                          >
-                            <EllipsisVerticalIcon className="w-5 h-5" />
                           </button>
                         </div>
                       </td>

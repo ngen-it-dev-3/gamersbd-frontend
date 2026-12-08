@@ -153,6 +153,39 @@ export const storefrontThemes: Record<StorefrontRoute, StorefrontTheme> = {
   },
 };
 
+function blendHexColors(first: string, second: string, amount: number): string {
+  const firstValue = first.slice(1);
+  const secondValue = second.slice(1);
+  const channels = [0, 2, 4].map((offset) => {
+    const firstChannel = Number.parseInt(firstValue.slice(offset, offset + 2), 16);
+    const secondChannel = Number.parseInt(secondValue.slice(offset, offset + 2), 16);
+    return Math.round(firstChannel + (secondChannel - firstChannel) * amount)
+      .toString(16)
+      .padStart(2, "0");
+  });
+  return `#${channels.join("")}`;
+}
+
+export function getCategoryLandingTheme(
+  route: StorefrontRoute,
+  baseColor?: string,
+): StorefrontTheme {
+  const theme = storefrontThemes[route];
+  if (!baseColor || !/^#[0-9a-f]{6}$/i.test(baseColor)) return theme;
+
+  return {
+    ...theme,
+    accent: baseColor,
+    accentStrong: blendHexColors(baseColor, "#000000", 0.18),
+    accentSoft: blendHexColors(theme.accentSoft, baseColor, 0.3),
+    cardSurface: blendHexColors(theme.cardSurface, baseColor, 0.06),
+    panelSurface: blendHexColors(theme.panelSurface, baseColor, 0.12),
+    pageSurface: blendHexColors(theme.pageSurface, baseColor, 0.04),
+    heroStart: baseColor,
+    heroEnd: blendHexColors(theme.heroEnd, baseColor, 0.45),
+  };
+}
+
 export function getStorefrontTheme(pathname: string): StorefrontTheme {
   const theme = Object.values(storefrontThemes).find(
     ({ route }) => pathname === route || pathname.startsWith(`${route}/`),

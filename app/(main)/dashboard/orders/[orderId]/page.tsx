@@ -22,6 +22,12 @@ import {
 import { toast } from 'react-hot-toast';
 import { StatusHistory, useOrder } from '../../../../contexts/OrderContext';
 
+type WarrantyIssue =
+    | 'manufacturing_defect'
+    | 'physical_damage'
+    | 'misuse'
+    | 'unauthorized_repair';
+
 export default function OrderDetailsPage() {
     const { orderId } = useParams();
     const router = useRouter();
@@ -30,6 +36,7 @@ export default function OrderDetailsPage() {
         currentOrder,
         isLoading,
         cancelOrder,
+        submitAfterSalesRequest,
         downloadInvoice,
         previewInvoice
     } = useOrder();
@@ -37,6 +44,16 @@ export default function OrderDetailsPage() {
     const [isDownloading, setIsDownloading] = useState(false);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
     const [invoiceData, setInvoiceData] = useState<any>(null);
+    const [requestType, setRequestType] = useState<'return' | 'warranty'>('return');
+    const [requestReason, setRequestReason] = useState('changed_mind');
+    const [warrantyIssue, setWarrantyIssue] = useState<WarrantyIssue | ''>('');
+    const [selectedProductId, setSelectedProductId] = useState('');
+    const [requestQuantity, setRequestQuantity] = useState(1);
+    const [requestDetails, setRequestDetails] = useState('');
+    const [originalPackaging, setOriginalPackaging] = useState(false);
+    const [productOpened, setProductOpened] = useState(false);
+    const [evidenceLinks, setEvidenceLinks] = useState('');
+    const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
 
     useEffect(() => {
         if (orderId) {
@@ -77,6 +94,36 @@ export default function OrderDetailsPage() {
 
     const handlePrint = () => {
         window.print();
+    };
+
+    const handleAfterSalesSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const order = currentOrder;
+        if (!order) return;
+        const selectedItem = order.items.find(
+            (item) => item.product._id === (selectedProductId || order.items[0]?.product._id)
+        );
+        if (!selectedItem) {
+            toast.error('Choose an item from this order.');
+            return;
+        }
+        setIsSubmittingRequest(true);
+        const succeeded = await submitAfterSalesRequest(order._id, {
+            type: requestType,
+            reason: requestType === 'warranty' ? 'warranty_defect' : requestReason,
+            warrantyIssue: requestType === 'warranty' && warrantyIssue ? warrantyIssue : undefined,
+            items: [{ product: selectedItem.product._id, quantity: requestQuantity }],
+            details: requestDetails,
+            unusedOriginalPackaging: originalPackaging,
+            productOpened,
+            evidenceUrls: evidenceLinks.split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
+        });
+        if (succeeded) {
+            setRequestDetails('');
+            setEvidenceLinks('');
+            setOriginalPackaging(false);
+        }
+        setIsSubmittingRequest(false);
     };
 
     const getStatusColor = (status: string) => {
@@ -200,6 +247,189 @@ export default function OrderDetailsPage() {
                         ))}
                     </div>
                 </div>
+
+                {currentOrder.status === 'delivered' && (
+                    <section className="bg-[#2A2A2A] rounded-xl p-6 mb-6">
+                        <h2 className="text-lg font-bold text-white mb-2">Returns & warranty</h2>
+                        <p className="text-sm text-gray-400 mb-5">
+                            Returns are requested within 7 days; damaged or incorrect items must be reported within 24 hours.
+                            Warranty length depends on the product. Requests are reviewed by our team.
+                        </p>
+                        <form onSubmit={handleAfterSalesSubmit} className="space-y-4">
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <label className="text-sm text-gray-300">
+                                    Request type
+                                    <select
+                                        value={requestType}
+                                        onChange={(event) => {
+                                            const type = event.target.value as 'return' | 'warranty';
+                                            setRequestType(type);
+                                            if (type === 'return' && requestReason === 'warranty_defect') {
+                                                setRequestReason('changed_mind');
+                                            }
+                                        }}
+                                        className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                    >
+                                        <option value="return">Return / refund</option>
+                                        <option value="warranty">Warranty claim</option>
+                                    </select>
+                                </label>
+                                {requestType === 'return' && (
+                                    <label className="text-sm text-gray-300">
+                                        Reason
+                                        <select
+                                            value={requestReason}
+                                            onChange={(event) => setRequestReason(event.target.value)}
+                                            className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                        >
+                                            <option value="changed_mind">Changed my mind</option>
+                                            <option value="damaged_on_delivery">Damaged on delivery</option>
+                                            <option value="wrong_item">Wrong item received</option>
+                                        </select>
+                                    </label>
+                                )}
+                                {requestType === 'warranty' && (
+                                    <label className="text-sm text-gray-300">
+                                        Issue type
+                                        <select
+                                            value={warrantyIssue}
+                                            onChange={(event) => {
+                                                const value = event.target.value;
+                                                if (
+                                                    value === ''
+                                                    || value === 'manufacturing_defect'
+                                                    || value === 'physical_damage'
+                                                    || value === 'misuse'
+                                                    || value === 'unauthorized_repair'
+                                                ) {
+                                                    setWarrantyIssue(value);
+                                                }
+                                            }}
+                                            required
+                                            className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                        >
+                                            <option value="">Select issue type</option>
+                                            <option value="manufacturing_defect">Manufacturing defect</option>
+                                            <option value="physical_damage">Physical damage</option>
+                                            <option value="misuse">Misuse / negligence</option>
+                                            <option value="unauthorized_repair">Unauthorized repair</option>
+                                        </select>
+                                    </label>
+                                )}
+                                <label className="text-sm text-gray-300">
+                                    Order item
+                                    <select
+                                        value={selectedProductId || currentOrder.items[0]?.product._id || ''}
+                                        onChange={(event) => {
+                                            setSelectedProductId(event.target.value);
+                                            setRequestQuantity(1);
+                                        }}
+                                        className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                        required
+                                    >
+                                        {currentOrder.items.map((item) => (
+                                            <option key={item._id} value={item.product._id}>
+                                                {item.product.name} (ordered: {item.quantity})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="text-sm text-gray-300">
+                                    Quantity
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={currentOrder.items.find((item) => item.product._id === (selectedProductId || currentOrder.items[0]?.product._id))?.quantity || 1}
+                                        value={requestQuantity}
+                                        onChange={(event) => setRequestQuantity(Number(event.target.value))}
+                                        className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                        required
+                                    />
+                                </label>
+                            </div>
+                            {requestType === 'return' && requestReason === 'changed_mind' && (
+                                <label className="flex items-start gap-2 text-sm text-gray-300">
+                                    <input
+                                        type="checkbox"
+                                        checked={originalPackaging}
+                                        onChange={(event) => setOriginalPackaging(event.target.checked)}
+                                        className="mt-1"
+                                        required
+                                    />
+                                    I confirm the product is unused and includes its original packaging, tags, and invoice.
+                                </label>
+                            )}
+                            {requestType === 'return' && (
+                                <label className="flex items-start gap-2 text-sm text-gray-300">
+                                    <input
+                                        type="checkbox"
+                                        checked={productOpened}
+                                        onChange={(event) => setProductOpened(event.target.checked)}
+                                        className="mt-1"
+                                    />
+                                    The product has been opened or used.
+                                </label>
+                            )}
+                            <label className="block text-sm text-gray-300">
+                                Describe the issue (at least 10 characters)
+                                <textarea
+                                    value={requestDetails}
+                                    onChange={(event) => setRequestDetails(event.target.value)}
+                                    minLength={10}
+                                    maxLength={2000}
+                                    required
+                                    rows={3}
+                                    className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                />
+                            </label>
+                            <label className="block text-sm text-gray-300">
+                                Evidence image links (optional, one HTTPS link per line)
+                                <textarea
+                                    value={evidenceLinks}
+                                    onChange={(event) => setEvidenceLinks(event.target.value)}
+                                    rows={2}
+                                    className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                />
+                            </label>
+                            <button
+                                type="submit"
+                                disabled={isSubmittingRequest}
+                                className="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 font-medium text-white hover:bg-purple-700 disabled:opacity-50"
+                            >
+                                {isSubmittingRequest && <Loader2 className="h-4 w-4 animate-spin" />}
+                                Submit request
+                            </button>
+                        </form>
+
+                        {(currentOrder.afterSalesRequests || []).length > 0 && (
+                            <div className="mt-6 border-t border-gray-700 pt-5">
+                                <h3 className="font-semibold text-white mb-3">Your requests</h3>
+                                <div className="space-y-3">
+                                    {currentOrder.afterSalesRequests?.map((request) => (
+                                        <div key={request._id} className="rounded-lg border border-gray-700 p-4">
+                                            <div className="flex flex-wrap justify-between gap-2 text-sm">
+                                                <span className="text-white capitalize">{request.type} · {request.reason.replace(/_/g, ' ')}</span>
+                                                <span className="text-purple-300 capitalize">{request.status.replace(/_/g, ' ')}</span>
+                                            </div>
+                                            <p className="mt-2 text-sm text-gray-400">{request.details}</p>
+                                            {request.refundApprovedAt && !request.refundInitiatedAt && (
+                                                <p className="mt-2 text-xs text-gray-400">
+                                                    Refund approved. The team will initiate it within 3–7 business days after approval.
+                                                </p>
+                                            )}
+                                            {request.refundInitiatedAt && (
+                                                <p className="mt-2 text-xs text-gray-400">
+                                                    Refund recorded as initiated on {new Date(request.refundInitiatedAt).toLocaleDateString()}.
+                                                    Settlement is handled by the selected refund method.
+                                                </p>
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </section>
+                )}
 
                 {/* Rest of your order details - keep existing code */}
                 {/* ... */}

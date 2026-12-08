@@ -1,7 +1,7 @@
 // app/order-confirmation/[orderId]/page.tsx
 "use client";
 import React, { useEffect, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   CheckCircle,
@@ -25,15 +25,19 @@ import { toast } from "react-hot-toast";
 export default function OrderConfirmationPage() {
   const params = useParams();
   const router = useRouter();
-  const { getOrderById, currentOrder, isLoading } = useOrder();
-  const { user } = useUserAuth();
+  const { getOrderById, currentOrder, isLoading, startBkashPayment } = useOrder();
+  const { user, isLoading: authLoading } = useUserAuth();
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isRetryingPayment, setIsRetryingPayment] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const paymentStatus = searchParams.get("paymentStatus");
 
   // Get orderId from params - works for both [orderId] and [id]
   const orderId = params?.orderId || params?.id;
 
   useEffect(() => {
+    if (authLoading) return;
     if (!user) {
       router.push(`/auth?redirect=/order-confirmation/${orderId}`);
       return;
@@ -42,7 +46,7 @@ export default function OrderConfirmationPage() {
     if (orderId) {
       loadOrder();
     }
-  }, [orderId, user]);
+  }, [authLoading, orderId, user]);
 
   const loadOrder = async () => {
     try {
@@ -63,6 +67,19 @@ export default function OrderConfirmationPage() {
     window.print();
   };
 
+  const handleRetryBkashPayment = async () => {
+    if (!currentOrder) return;
+    setIsRetryingPayment(true);
+    try {
+      const redirectUrl = await startBkashPayment(currentOrder._id);
+      if (redirectUrl) {
+        window.location.assign(redirectUrl);
+      }
+    } finally {
+      setIsRetryingPayment(false);
+    }
+  };
+
   const handleDownloadInvoice = async () => {
     setIsDownloading(true);
     try {
@@ -77,7 +94,7 @@ export default function OrderConfirmationPage() {
   };
 
   // Show loading state
-  if (isLoading) {
+  if (isLoading || authLoading) {
     return (
       <div className="min-h-screen bg-[#1a1a1a] flex items-center justify-center">
         <div className="text-center">
@@ -147,26 +164,58 @@ export default function OrderConfirmationPage() {
   const formatCurrency = (amount: number) => {
     return `৳${amount.toFixed(2)}`;
   };
+  const isBkashPaymentPending =
+    currentOrder.payment?.method === "bkash" &&
+    currentOrder.payment?.status === "pending";
+  const isBkashPaymentFailed =
+    currentOrder.payment?.method === "bkash" &&
+    currentOrder.payment?.status === "failed";
 
   return (
     <div className="min-h-screen bg-[#1a1a1a] py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
-        {/* Success Header */}
+        {/* Order Header */}
         <div className="text-center mb-8">
           <div className="w-20 h-20 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
             <CheckCircle className="w-10 h-10 text-green-500" />
           </div>
           <h1 className="text-3xl font-bold text-white mb-2">
-            Order Confirmed! 🎉
+            {isBkashPaymentPending
+              ? "Complete Your bKash Payment"
+              : isBkashPaymentFailed
+                ? "bKash Payment Not Completed"
+                : "Order Placed"}
           </h1>
           <p className="text-gray-400">
-            Thank you for your purchase. Your order has been placed
-            successfully.
+            {isBkashPaymentPending
+              ? "Your order is reserved. Payment confirmation is still pending."
+              : isBkashPaymentFailed
+                ? "Your payment was not completed and the reserved stock has been released. Please place a new order to try again."
+                : "Thank you. Your order has been placed successfully."}
           </p>
           <p className="text-sm text-gray-500 mt-1">
             Order ID: {currentOrder.orderNumber || currentOrder._id}
           </p>
         </div>
+
+        {isBkashPaymentPending && (
+          <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-5 mb-8 text-center">
+            <p className="text-yellow-200 mb-4">
+              {paymentStatus === "failed"
+                ? "The payment was not confirmed. You can try the same bKash checkout again."
+                : "If you left the bKash page or payment confirmation is delayed, you can safely continue the existing payment."}
+            </p>
+            <button
+              type="button"
+              onClick={handleRetryBkashPayment}
+              disabled={isRetryingPayment}
+              className="inline-flex items-center gap-2 rounded-lg bg-pink-600 px-5 py-3 font-semibold text-white transition hover:bg-pink-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isRetryingPayment && <Loader2 className="h-4 w-4 animate-spin" />}
+              Continue bKash Payment
+            </button>
+          </div>
+        )}
 
         {/* Order Info Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">

@@ -5,9 +5,9 @@ import React, { Fragment } from "react";
 import { Dialog, Transition } from "@headlessui/react";
 import { X, Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
 import { useCart } from "../../app/contexts/CartContext";
-import Image from "next/image";
 import Link from "next/link";
 import { useCurrency } from "../../app/contact/CurrencyContext";
+import { useLanguage } from "../../app/contexts/languageContext";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -16,6 +16,7 @@ interface CartDrawerProps {
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
   const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
   const {
     items,
     totalItems,
@@ -81,7 +82,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                           <div className="text-center py-12">
                             <ShoppingBag className="mx-auto h-12 w-12 text-gray-600" />
                             <h3 className="mt-2 text-sm font-medium text-gray-400">
-                              Your cart is empty
+                              {t("Your cart is empty")}
                             </h3>
                             <p className="mt-1 text-sm text-gray-500">
                               Start adding some items to your cart!
@@ -90,7 +91,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                               onClick={onClose}
                               className="mt-4 inline-flex items-center justify-center rounded-md bg-gradient-to-r from-amber-600 to-amber-700 px-4 py-2 text-sm font-medium text-white hover:from-amber-700 hover:to-amber-800 transition-all"
                             >
-                              Continue Shopping
+                              {t("Continue Shopping")}
                             </button>
                           </div>
                         ) : (
@@ -125,6 +126,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                                       <p className="mt-1 text-sm text-gray-400">
                                         {formatPrice(item.price)} each
                                       </p>
+                                      {item.variantLabel && (
+                                        <p className="mt-1 text-xs text-gray-500">
+                                          {item.variantLabel}
+                                        </p>
+                                      )}
                                     </div>
                                     <div className="flex flex-1 items-end justify-between text-sm mt-2">
                                       <div className="flex items-center gap-2 border border-gray-800 rounded-md bg-[#252525]">
@@ -151,7 +157,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                                             )
                                           }
                                           className="p-1.5 bg-gray-400 hover:bg-gray-700 transition-colors rounded-r-md"
-                                          disabled={isLoading}
+                                          disabled={
+                                            isLoading ||
+                                            (item.availableStock != null &&
+                                              item.quantity >= item.availableStock)
+                                          }
                                         >
                                           <Plus className="h-3 w-3 text-white" />
                                         </button>
@@ -177,7 +187,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                     {items.length > 0 && (
                       <div className="border-t border-gray-800 px-4 py-6 sm:px-6 bg-[#1a1a1a]">
                         <div className="flex justify-between text-base font-medium text-white mb-2">
-                          <p>Subtotal</p>
+                          <p>{t("Subtotal")}</p>
                           <p>${subtotal.toFixed(2)}</p>
                         </div>
                         <p className="text-sm text-gray-400 mb-6">
@@ -189,14 +199,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                             onClick={onClose}
                             className="flex items-center justify-center rounded-md bg-gradient-to-r from-amber-600 to-amber-700 px-6 py-3 text-base font-medium text-white shadow-sm hover:from-amber-700 hover:to-amber-800 transition-all duration-300 w-full"
                           >
-                            Proceed to Checkout
+                            {t("Proceed to Checkout")}
                           </Link>
                           <button
                             type="button"
                             className="w-full text-center text-sm text-gray-400 hover:text-amber-500 transition-colors"
                             onClick={onClose}
                           >
-                            Continue Shopping
+                            {t("Continue Shopping")}
                           </button>
                         </div>
                       </div>

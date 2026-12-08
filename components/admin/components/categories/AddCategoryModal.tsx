@@ -177,25 +177,25 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
       <div className="fixed inset-0 overflow-y-auto">
         <div className="flex min-h-full items-center justify-center p-4">
           {/* Modal content - made wider for images */}
-          <div className="relative bg-admin-white rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 transform transition-all">
+          <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-admin-white p-6 text-admin-gray-900 shadow-xl transition-all dark:bg-admin-gray-800 dark:text-admin-gray-100">
             {/* Header */}
-            <div className="flex items-center justify-between mb-4 pb-4 border-b border-admin-gray-200 sticky top-0 bg-admin-white z-10">
-              <h3 className="text-lg font-semibold text-admin-gray-900">
+            <div className="mb-4 flex shrink-0 items-center justify-between border-b border-admin-gray-200 bg-admin-white pb-4 dark:border-admin-gray-700 dark:bg-admin-gray-800">
+              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white">
                 Add New Category
               </h3>
               <button
                 onClick={handleClose}
-                className="p-1 text-admin-gray-400 hover:text-admin-gray-600 rounded-full hover:bg-admin-gray-100 transition"
+                className="rounded-full p-1 text-admin-gray-400 transition hover:bg-admin-gray-100 hover:text-admin-gray-600 dark:hover:bg-admin-gray-700 dark:hover:text-admin-gray-200"
               >
                 <XMarkIcon className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit}>
-              <div className="space-y-4">
+            <form onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto">
+              <div className="space-y-4 pb-2">
                 {/* Name Field */}
                 <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                  <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                     Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -205,14 +205,14 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                     onChange={(e) =>
                       setFormData({ ...formData, name: e.target.value })
                     }
-                    className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                    className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition placeholder:text-admin-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white dark:placeholder:text-admin-gray-400"
                     placeholder="Enter category name"
                   />
                 </div>
 
                 {/* Description Field */}
                 <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                  <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                     Description
                   </label>
                   <textarea
@@ -221,14 +221,14 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                       setFormData({ ...formData, description: e.target.value })
                     }
                     rows={3}
-                    className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                    className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition placeholder:text-admin-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white dark:placeholder:text-admin-gray-400"
                     placeholder="Enter category description"
                   />
                 </div>
 
                 {/* Category Image Upload */}
                 <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                  <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                     Category Image
                   </label>
                   <div className="mt-1 flex items-center gap-4">
@@ -237,7 +237,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         <img
                           src={imagePreview}
                           alt="Preview"
-                          className="w-24 h-24 object-cover rounded-lg border border-admin-gray-200"
+                          className="h-24 w-24 rounded-lg border border-admin-gray-200 object-cover dark:border-admin-gray-600"
                         />
                         <button
                           type="button"
@@ -248,8 +248,8 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         </button>
                       </div>
                     ) : (
-                      <div className="w-24 h-24 bg-admin-gray-100 rounded-lg border-2 border-dashed border-admin-gray-300 flex items-center justify-center">
-                        <PhotoIcon className="w-8 h-8 text-admin-gray-400" />
+                      <div className="flex h-24 w-24 items-center justify-center rounded-lg border-2 border-dashed border-admin-gray-300 bg-admin-gray-100 dark:border-admin-gray-600 dark:bg-admin-gray-700">
+                        <PhotoIcon className="h-8 w-8 text-admin-gray-400" />
                       </div>
                     )}
                     <div className="flex-1">
@@ -263,7 +263,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                       />
                       <label
                         htmlFor="image-upload"
-                        className="inline-flex items-center px-3 py-2 border border-admin-gray-300 rounded-lg text-sm font-medium text-admin-gray-700 bg-admin-white hover:bg-admin-gray-50 cursor-pointer transition"
+                        className="inline-flex cursor-pointer items-center rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-sm font-medium text-admin-gray-700 transition hover:bg-admin-gray-50 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-gray-200 dark:hover:bg-admin-gray-600"
                       >
                         {uploadingImage ? (
                           <>
@@ -274,7 +274,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                           'Choose Image'
                         )}
                       </label>
-                      <p className="text-xs text-admin-gray-500 mt-1">
+                      <p className="mt-1 text-xs text-admin-gray-500 dark:text-admin-gray-400">
                         Max 2MB. JPG, PNG, WEBP, GIF
                       </p>
                     </div>
@@ -286,7 +286,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                       onChange={(e) =>
                         setFormData({ ...formData, imageAlt: e.target.value })
                       }
-                      className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                      className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition placeholder:text-admin-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white dark:placeholder:text-admin-gray-400"
                       placeholder="Image alt text (for accessibility)"
                     />
                   </div>
@@ -294,7 +294,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
 
                 {/* Banner Image Upload */}
                 <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                  <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                     Banner Image (Optional)
                   </label>
                   <div className="mt-1 flex items-center gap-4">
@@ -303,7 +303,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         <img
                           src={bannerPreview}
                           alt="Banner Preview"
-                          className="w-32 h-20 object-cover rounded-lg border border-admin-gray-200"
+                          className="h-20 w-32 rounded-lg border border-admin-gray-200 object-cover dark:border-admin-gray-600"
                         />
                         <button
                           type="button"
@@ -314,8 +314,8 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         </button>
                       </div>
                     ) : (
-                      <div className="w-32 h-20 bg-admin-gray-100 rounded-lg border-2 border-dashed border-admin-gray-300 flex items-center justify-center">
-                        <PhotoIcon className="w-6 h-6 text-admin-gray-400" />
+                      <div className="flex h-20 w-32 items-center justify-center rounded-lg border-2 border-dashed border-admin-gray-300 bg-admin-gray-100 dark:border-admin-gray-600 dark:bg-admin-gray-700">
+                        <PhotoIcon className="h-6 w-6 text-admin-gray-400" />
                       </div>
                     )}
                     <div className="flex-1">
@@ -329,7 +329,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                       />
                       <label
                         htmlFor="banner-upload"
-                        className="inline-flex items-center px-3 py-2 border border-admin-gray-300 rounded-lg text-sm font-medium text-admin-gray-700 bg-admin-white hover:bg-admin-gray-50 cursor-pointer transition"
+                        className="inline-flex cursor-pointer items-center rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-sm font-medium text-admin-gray-700 transition hover:bg-admin-gray-50 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-gray-200 dark:hover:bg-admin-gray-600"
                       >
                         {uploadingBanner ? (
                           <>
@@ -340,7 +340,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                           'Choose Banner'
                         )}
                       </label>
-                      <p className="text-xs text-admin-gray-500 mt-1">
+                      <p className="mt-1 text-xs text-admin-gray-500 dark:text-admin-gray-400">
                         Recommended size: 1200x400px
                       </p>
                     </div>
@@ -349,7 +349,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
 
                 {/* Icon Field */}
                 <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                  <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                     Icon (Emoji)
                   </label>
                   <input
@@ -358,7 +358,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                     onChange={(e) =>
                       setFormData({ ...formData, icon: e.target.value })
                     }
-                    className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                    className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition placeholder:text-admin-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white dark:placeholder:text-admin-gray-400"
                     placeholder="e.g., 🎮, 📱, 💻"
                     maxLength={2}
                   />
@@ -366,7 +366,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
 
                 {/* Parent Category Field */}
                 <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                  <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                     Parent Category
                   </label>
                   <select
@@ -378,7 +378,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         parent: parentId,
                       });
                     }}
-                    className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white"
+                    className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
                   >
                     <option value="">None (Top Level Category)</option>
                     {parentCategories.map((cat) => (
@@ -387,27 +387,27 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                       </option>
                     ))}
                   </select>
-                  <p className="text-xs text-admin-gray-500 mt-1">
+                  <p className="mt-1 text-xs text-admin-gray-500 dark:text-admin-gray-400">
                     Select a parent category to create a sub-category
                   </p>
                 </div>
 
                 {/* Level indicator */}
                 {formData.parent && (
-                  <div className="bg-blue-50 p-3 rounded-lg">
-                    <p className="text-sm text-blue-700">
+                  <div className="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
+                    <p className="text-sm text-blue-700 dark:text-blue-200">
                       This will be a <span className="font-semibold">sub-category</span> of {categories.find(c => c._id === formData.parent)?.name}
                     </p>
                   </div>
                 )}
 
                 {/* SEO Fields */}
-                <div className="border-t border-admin-gray-200 pt-4">
-                  <h4 className="text-sm font-semibold text-admin-gray-900 mb-3">SEO Settings (Optional)</h4>
+                <div className="border-t border-admin-gray-200 pt-4 dark:border-admin-gray-700">
+                  <h4 className="mb-3 text-sm font-semibold text-admin-gray-900 dark:text-admin-white">SEO Settings (Optional)</h4>
                   
                   <div className="space-y-3">
                     <div>
-                      <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                      <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                         Meta Title
                       </label>
                       <input
@@ -416,13 +416,13 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         onChange={(e) =>
                           setFormData({ ...formData, metaTitle: e.target.value })
                         }
-                        className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                        className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition placeholder:text-admin-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white dark:placeholder:text-admin-gray-400"
                         placeholder="SEO title (defaults to category name)"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                      <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                         Meta Description
                       </label>
                       <textarea
@@ -431,7 +431,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                           setFormData({ ...formData, metaDescription: e.target.value })
                         }
                         rows={2}
-                        className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                        className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition placeholder:text-admin-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white dark:placeholder:text-admin-gray-400"
                         placeholder="SEO description for search engines"
                       />
                     </div>
@@ -439,12 +439,12 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                 </div>
 
                 {/* Display Settings */}
-                <div className="border-t border-admin-gray-200 pt-4">
-                  <h4 className="text-sm font-semibold text-admin-gray-900 mb-3">Display Settings</h4>
+                <div className="border-t border-admin-gray-200 pt-4 dark:border-admin-gray-700">
+                  <h4 className="mb-3 text-sm font-semibold text-admin-gray-900 dark:text-admin-white">Display Settings</h4>
                   
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-sm font-medium text-admin-gray-700 mb-1">
+                      <label className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
                         Order
                       </label>
                       <input
@@ -453,7 +453,7 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                         onChange={(e) =>
                           setFormData({ ...formData, order: parseInt(e.target.value) || 0 })
                         }
-                        className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
+                        className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
                         placeholder="0"
                         min="0"
                       />
@@ -467,9 +467,9 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
                           onChange={(e) =>
                             setFormData({ ...formData, featured: e.target.checked })
                           }
-                          className="w-4 h-4 text-blue-600 border-admin-gray-300 rounded focus:ring-blue-500"
+                          className="h-4 w-4 rounded border-admin-gray-300 text-blue-600 focus:ring-blue-500 dark:border-admin-gray-600"
                         />
-                        <span className="ml-2 text-sm text-admin-gray-700">
+                        <span className="ml-2 text-sm text-admin-gray-700 dark:text-admin-gray-300">
                           Featured Category
                         </span>
                       </label>
@@ -479,12 +479,12 @@ const AddCategoryModal: React.FC<AddCategoryModalProps> = ({
               </div>
 
               {/* Footer Buttons */}
-              <div className="flex gap-3 mt-6 pt-4 border-t border-admin-gray-200 sticky bottom-0 bg-admin-white">
+              <div className="sticky bottom-0 mt-6 flex shrink-0 gap-3 border-t border-admin-gray-200 bg-admin-white pt-4 dark:border-admin-gray-700 dark:bg-admin-gray-800">
                 <button
                   type="button"
                   onClick={handleClose}
                   disabled={saving}
-                  className="flex-1 px-4 py-2 border border-admin-gray-300 rounded-lg text-admin-gray-700 font-medium hover:bg-admin-gray-50 transition focus:outline-none focus:ring-2 focus:ring-admin-gray-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 rounded-lg border border-admin-gray-300 px-4 py-2 font-medium text-admin-gray-700 transition hover:bg-admin-gray-50 focus:outline-none focus:ring-2 focus:ring-admin-gray-200 disabled:cursor-not-allowed disabled:opacity-50 dark:border-admin-gray-600 dark:text-admin-gray-200 dark:hover:bg-admin-gray-700"
                 >
                   Cancel
                 </button>

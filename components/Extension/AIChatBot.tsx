@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { Send, Bot, User, Sparkles, Mic, Loader2, X } from "lucide-react";
+import { Send, Bot, User, Mic, Loader2, X } from "lucide-react";
+import { API_ROOT_URL } from "@/services/apiBase";
 
 interface Message {
   id: string;
@@ -11,14 +12,29 @@ interface Message {
 }
 
 interface AIChatBotProps {
-  apiKey: string;
   position?: "bottom-right" | "bottom-left" | "fixed";
   welcomeMessage?: string;
   suggestions?: string[];
 }
 
+interface VoiceRecognitionEvent {
+  results: ArrayLike<ArrayLike<{ transcript: string }>>;
+}
+
+interface VoiceRecognition {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: VoiceRecognitionEvent) => void) | null;
+  onerror: (() => void) | null;
+  start: () => void;
+}
+
+type WindowWithVoiceRecognition = Window & {
+  webkitSpeechRecognition?: new () => VoiceRecognition;
+};
+
 export function AIChatBot({
-  apiKey,
   position = "bottom-right",
   welcomeMessage = "Hello! I'm your AI assistant. How can I help you today?",
   suggestions = [
@@ -43,7 +59,8 @@ export function AIChatBot({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const recognitionRef = useRef<any>(null);
+  const recognitionRef = useRef<VoiceRecognition | null>(null);
+  const handleSendRef = useRef<(text?: string) => Promise<void>>(async () => {});
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -54,18 +71,20 @@ export function AIChatBot({
   }, [messages]);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "webkitSpeechRecognition" in window) {
-      const SpeechRecognition = (window as any).webkitSpeechRecognition;
+    const SpeechRecognition = (window as WindowWithVoiceRecognition)
+      .webkitSpeechRecognition;
+    if (SpeechRecognition) {
       recognitionRef.current = new SpeechRecognition();
       recognitionRef.current.continuous = false;
       recognitionRef.current.interimResults = false;
       recognitionRef.current.lang = "en-US";
 
-      recognitionRef.current.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
+      recognitionRef.current.onresult = (event) => {
+        const transcript = event.results[0]?.[0]?.transcript;
+        if (!transcript) return;
         setInput(transcript);
         setIsListening(false);
-        handleSend(transcript);
+        void handleSendRef.current(transcript);
       };
 
       recognitionRef.current.onerror = () => {
@@ -90,133 +109,48 @@ export function AIChatBot({
     setIsLoading(true);
 
     try {
-      // Prepare conversation history
-      const history = messages.slice(1).map((msg) => ({
-        role: msg.role === "user" ? "user" : "model",
-        parts: [{ text: msg.content }],
+      const history = messages.slice(1).map(({ role, content }) => ({
+        role,
+        content,
       }));
+      const response = await fetch(`${API_ROOT_URL}/assistant/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: messageToSend, history }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success || typeof data.reply !== "string") {
+        throw new Error(data.message || "The shopping assistant is unavailable.");
+      }
 
-      const contents = [
-        ...history,
+      setMessages((prev) => [
+        ...prev,
         {
-          role: "user",
-          parts: [{ text: messageToSend }],
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: data.reply,
+          timestamp: new Date(),
         },
-      ];
-
-      // Try multiple endpoints
-      const endpoints = [
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-pro:generateContent?key=${apiKey}`,
-        `https://generativelanguage.googleapis.com/v1/models/gemini-pro:generateContent?key=${apiKey}`,
-      ];
-
-      let aiResponse = null;
-      let lastError = null;
-
-      for (const endpoint of endpoints) {
-        try {
-          console.log("Trying endpoint:", endpoint);
-          
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              contents: contents,
-              generationConfig: {
-                temperature: 0.7,
-                maxOutputTokens: 500,
-              },
-            }),
-          });
-
-          const responseText = await response.text();
-          console.log("Response status:", response.status);
-          console.log("Response body:", responseText);
-
-          if (response.ok) {
-            const data = JSON.parse(responseText);
-            aiResponse = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (aiResponse) {
-              console.log("Success! Got response");
-              break;
-            }
-          } else {
-            console.log(`Endpoint failed with status ${response.status}`);
-          }
-        } catch (err) {
-          console.error("Error with endpoint:", err);
-          lastError = err;
-        }
-      }
-
-      if (!aiResponse) {
-        // If API fails, use a smart fallback response based on the question
-        aiResponse = getFallbackResponse(messageToSend);
-      }
-
-      const assistantMessage = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant" as const,
-        content: aiResponse,
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
-    } catch (error: any) {
-      console.error("FULL ERROR:", error);
-      
-      // Use fallback response
-      const fallbackResponse = getFallbackResponse(messageToSend);
-      
-      const assistantMessage = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant" as const,
-        content: fallbackResponse,
-        timestamp: new Date(),
-      };
-
-      setMessages((prev) => [...prev, assistantMessage]);
+      ]);
+    } catch (error) {
+      console.error("Shopping assistant request failed:", error);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content:
+            error instanceof Error
+              ? error.message
+              : "The shopping assistant is unavailable. Please try again later.",
+          timestamp: new Date(),
+        },
+      ]);
     } finally {
       setIsLoading(false);
     }
   };
-
-  // Smart fallback responses when API is unavailable
-  const getFallbackResponse = (question: string): string => {
-    const q = question.toLowerCase();
-    
-    if (q.includes("mouse") || q.includes("gaming mouse")) {
-      return "🎮 **Gaming Mouse Recommendations:**\n\n• **Logitech G502 X** - $49.99 - Best overall\n• **Razer DeathAdder V3** - $69.99 - Best for FPS\n• **SteelSeries Rival 5** - $59.99 - Most customizable\n\nAll our mice feature RGB lighting, programmable buttons, and high-precision sensors!";
-    }
-    
-    if (q.includes("keyboard") || q.includes("mechanical keyboard")) {
-      return "⌨️ **Mechanical Keyboards:**\n\n• **Razer BlackWidow V4** - $89.99 - Green switches\n• **Corsair K70** - $129.99 - RGB mechanical\n• **Logitech G915** - $199.99 - Wireless\n\nAll keyboards come with a 2-year warranty!";
-    }
-    
-    if (q.includes("monitor") || q.includes("display")) {
-      return "🖥️ **Gaming Monitors:**\n\n• **ASUS VG249Q** - $199.99 - 144Hz, 24\"\n• **LG UltraGear** - $299.99 - 165Hz, 27\"\n• **Samsung Odyssey** - $399.99 - 240Hz, Curved\n\nAsk about our bundle deals!";
-    }
-    
-    if (q.includes("discount") || q.includes("deal") || q.includes("sale")) {
-      return "🔥 **Current Deals & Discounts:**\n\n• 20% OFF all gaming mice\n• Buy 1 Get 1 50% OFF on headsets\n• Free shipping on orders over $100\n• Student discount: 15% OFF with valid ID\n\nCheck our website for flash sales!";
-    }
-    
-    if (q.includes("shipping") || q.includes("delivery")) {
-      return "📦 **Shipping Information:**\n\n• Free shipping on orders $100+\n• Standard: 3-5 business days ($5.99)\n• Express: 1-2 business days ($12.99)\n• Same-day delivery available in select areas\n\nInternational shipping available!";
-    }
-    
-    if (q.includes("return") || q.includes("refund")) {
-      return "🔄 **Return Policy:**\n\n• 30-day hassle-free returns\n• Full refund or exchange\n• Free return shipping on defective items\n• Original packaging required\n\nContact support for return labels!";
-    }
-    
-    if (q.includes("headset") || q.includes("headphone") || q.includes("audio")) {
-      return "🎧 **Gaming Headsets:**\n\n• **HyperX Cloud II** - $79.99 - 7.1 Surround\n• **SteelSeries Arctis 7** - $149.99 - Wireless\n• **Razer BlackShark V2** - $99.99 - THX Spatial Audio\n\nAll headsets feature noise-cancelling mics!";
-    }
-    
-    return "🎮 Thanks for reaching out! Our AI is currently experiencing high demand. Please visit our Products page to browse our full catalog, or contact our support team for immediate assistance. You can also check out our amazing deals on gaming mice, keyboards, monitors, and headsets!";
-  };
+  handleSendRef.current = handleSend;
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -272,7 +206,7 @@ export function AIChatBot({
                   <div>
                     <h3 className="text-white font-bold text-sm">AI Assistant</h3>
                     <p className="text-[10px] text-gray-500">
-                      {apiKey ? "Ready to help" : "API key required"}
+                      Product suggestions from current stock
                     </p>
                   </div>
                 </div>

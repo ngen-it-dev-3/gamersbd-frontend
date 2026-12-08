@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import {
   ShoppingCart,
   Heart,
@@ -18,6 +18,7 @@ import {
   XCircle,
   ChevronRight,
   AlertCircle,
+  Scale,
 } from "lucide-react";
 import Link from "next/link";
 import axios from "axios";
@@ -26,6 +27,19 @@ import { useCart } from "../../app/contexts/CartContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
+import RecentlyViewedProducts from "./RecentlyViewedProducts";
+import {
+  getComparedProductIds,
+  MAX_COMPARE_PRODUCTS,
+  setComparedProductIds,
+} from "@/services/compareProducts";
+import { useLanguage } from "../../app/contexts/languageContext";
+import {
+  addRecentlyViewedProduct,
+  getTrackingCategorySlug,
+  recordTrackingEvent,
+  setTrackingCategoryContext,
+} from "@/services/trackingClient";
 
 interface Product {
   _id: string;
@@ -36,9 +50,31 @@ interface Product {
   mainImage?: string;
   image?: string;
   images?: unknown[];
-  category: string | { _id: string; name: string; slug?: string };
+  videos?: string[];
+  category:
+    | string
+    | {
+        _id: string;
+        name: string;
+        slug?: string;
+        parent?: { slug?: string; parent?: { slug?: string } };
+      };
   stock: number;
   inStock: boolean;
+  currency?: string;
+  warrantyMonths?: number;
+  specifications?: Record<string, unknown>;
+  variants?: Array<{
+    _id: string;
+    label?: string;
+    sku?: string;
+    attributes?: Array<{ name: string; value: string }>;
+    price?: number;
+    discountPrice?: number;
+    stock: number;
+    image?: string;
+    isActive?: boolean;
+  }>;
   rating?: number;
   reviews?: number;
   platform?: string[];
@@ -70,6 +106,12 @@ interface Review {
 }
 
 const FALLBACK_IMAGE = NO_IMAGE_FALLBACK;
+const formatProductPrice = (price: number, currency = "BDT") =>
+  new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(price);
 
 const detectBase64Mime = (cleanBase64: string): string => {
   if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
@@ -152,6 +194,7 @@ const getProductGallery = (product: Product | null, apiUrl: string): string[] =>
 
 const ProductDetails = () => {
   const params = useParams();
+  const pathname = usePathname();
   const router = useRouter();
   const { addToCart, isAddingProduct } = useCart();
   const {
@@ -162,10 +205,12 @@ const ProductDetails = () => {
     isLoading: wishlistLoading,
   } = useWishlist();
   const { user } = useUserAuth();
+  const { t } = useLanguage();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedImage, setSelectedImage] = useState(0);
+  const [selectedVariantId, setSelectedVariantId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState("description");
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
@@ -176,6 +221,7 @@ const ProductDetails = () => {
   const [isSharing, setIsSharing] = useState(false);
   const [isAddingToWishlist, setIsAddingToWishlist] = useState(false);
   const [wishlistItemId, setWishlistItemId] = useState<string | null>(null);
+  const [comparedProductIds, setComparedProductIdsState] = useState<string[]>([]);
 
   const productId = params?.id as string;
   const API_URL =
@@ -202,19 +248,34 @@ const ProductDetails = () => {
   };
 
   const gallery = useMemo(() => getProductGallery(product, API_URL), [product, API_URL]);
-  const mainImgSrc = gallery[selectedImage] || gallery[0] || FALLBACK_IMAGE;
+  const selectedVariant = useMemo(
+    () => product?.variants?.find((variant) => variant._id === selectedVariantId) || null,
+    [product?.variants, selectedVariantId],
+  );
+  const availableStock = selectedVariant?.stock ?? product?.stock ?? 0;
+  const mainImgSrc =
+    (selectedVariant?.image && convertToImageSrc(selectedVariant.image, API_URL)) ||
+    gallery[selectedImage] ||
+    gallery[0] ||
+    FALLBACK_IMAGE;
 
-  const originalPrice = useMemo(() => Number(product?.price ?? 0), [product]);
+  const originalPrice = useMemo(
+    () => Number(selectedVariant?.price ?? product?.price ?? 0),
+    [product?.price, selectedVariant],
+  );
+  const selectedDiscountPrice =
+    selectedVariant?.discountPrice ??
+    (selectedVariant?.price == null ? product?.discountPrice : undefined);
   const hasDiscount = useMemo(
     () =>
-      typeof product?.discountPrice === "number" &&
-      product.discountPrice > 0 &&
-      product.discountPrice < originalPrice,
-    [product, originalPrice]
+      typeof selectedDiscountPrice === "number" &&
+      selectedDiscountPrice > 0 &&
+      selectedDiscountPrice < originalPrice,
+    [selectedDiscountPrice, originalPrice]
   );
   const finalPrice = useMemo(
-    () => (hasDiscount ? product!.discountPrice! : originalPrice),
-    [hasDiscount, product, originalPrice]
+    () => (hasDiscount ? selectedDiscountPrice! : originalPrice),
+    [hasDiscount, selectedDiscountPrice, originalPrice]
   );
   const discount = useMemo(() => {
     if (!hasDiscount || originalPrice <= 0) return 0;
@@ -271,6 +332,13 @@ const ProductDetails = () => {
                 ? productData.inStock
                 : stockCount > 0,
           });
+          const firstActiveVariant = Array.isArray(productData.variants)
+            ? productData.variants.find(
+                (variant: { _id?: string; isActive?: boolean }) =>
+                  variant.isActive !== false,
+              )
+            : undefined;
+          setSelectedVariantId(firstActiveVariant?._id || "");
           setSelectedImage(0);
           setQuantity(1);
           document.title = `${productData.name} | GamersBD`;
@@ -437,14 +505,72 @@ const ProductDetails = () => {
     setWishlistItemId(item?._id || null);
   }, [wishlist, product]);
 
+  useEffect(() => {
+    if (!product?._id || typeof window === "undefined") return;
+    const categorySlug = getTrackingCategorySlug(product.category);
+    setTrackingCategoryContext(categorySlug);
+    return () => setTrackingCategoryContext(undefined);
+  }, [product?._id, product?.category]);
+
+  useEffect(() => {
+    if (!product?._id || typeof window === "undefined") return;
+    try {
+      const categorySlug =
+        typeof product.category === "object" ? product.category.slug : undefined;
+      addRecentlyViewedProduct(product._id, pathname, categorySlug);
+      void recordTrackingEvent({
+        eventType: "product_view",
+        pathname,
+        categorySlug,
+        productId: product._id,
+      }).catch((error: unknown) =>
+        console.error("Could not record product view:", error),
+      );
+    } catch (error) {
+      console.error("Could not save recently viewed products:", error);
+    }
+  }, [pathname, product]);
+
+  useEffect(() => {
+    setComparedProductIdsState(getComparedProductIds());
+  }, []);
+
+  const toggleProductComparison = () => {
+    if (!product?._id) return;
+    const currentIds = getComparedProductIds();
+    if (currentIds.includes(product._id)) {
+      const nextIds = currentIds.filter((id) => id !== product._id);
+      setComparedProductIds(nextIds);
+      setComparedProductIdsState(nextIds);
+      toast.success("Removed from comparison");
+      return;
+    }
+    if (currentIds.length >= MAX_COMPARE_PRODUCTS) {
+      toast.error("You can compare up to 4 products. Remove one to add another.");
+      return;
+    }
+    const nextIds = [...currentIds, product._id];
+    setComparedProductIds(nextIds);
+    setComparedProductIdsState(nextIds);
+    void recordTrackingEvent({
+      eventType: "compare",
+      pathname,
+      categorySlug: getTrackingCategorySlug(product.category),
+      productId: product._id,
+    }).catch((error: unknown) =>
+      console.error("Could not record product comparison:", error),
+    );
+    toast.success("Added to comparison");
+  };
+
   const increaseQuantity = useCallback(() => {
     if (!product) return;
-    if (quantity < product.stock) {
+    if (quantity < availableStock) {
       setQuantity((prev) => prev + 1);
     } else {
-      toast.error(`Only ${product.stock} items available`);
+      toast.error(`Only ${availableStock} items available`);
     }
-  }, [product, quantity]);
+  }, [product, quantity, availableStock]);
 
   const decreaseQuantity = useCallback(() => {
     if (quantity > 1) {
@@ -475,6 +601,14 @@ const ProductDetails = () => {
       } else {
         const success = await addToWishlist(product._id);
         if (success) {
+          void recordTrackingEvent({
+            eventType: "wishlist",
+            pathname,
+            categorySlug: getTrackingCategorySlug(product.category),
+            productId: product._id,
+          }).catch((error: unknown) =>
+            console.error("Could not record wishlist event:", error),
+          );
           setIsWishlisted(true);
           const newItem = wishlist?.items?.find(
             (item: any) => item.product?._id === product._id
@@ -522,13 +656,59 @@ const ProductDetails = () => {
       _id: product._id,
       name: product.name,
       price: finalPrice,
-      inStock: product.inStock,
+      stock: availableStock,
+      inStock: availableStock > 0,
       image: mainImgSrc,
+      variantId: selectedVariant?._id,
+      variantLabel:
+        selectedVariant?.label ||
+        selectedVariant?.attributes?.map((attribute) =>
+          `${attribute.name}: ${attribute.value}`,
+        ).join(" / "),
     };
 
     const success = await addToCart(cartProduct, quantity);
     if (success) {
+      void recordTrackingEvent({
+        eventType: "cart_add",
+        pathname,
+        categorySlug: getTrackingCategorySlug(product.category),
+        productId: product._id,
+      }).catch((error: unknown) =>
+        console.error("Could not record cart event:", error),
+      );
       router.push("/checkout");
+    }
+  };
+
+  const handleAddToCart = async () => {
+    if (!product?._id) return;
+    const success = await addToCart(
+      {
+        _id: product._id,
+        name: product.name,
+        price: finalPrice,
+        stock: availableStock,
+        inStock: availableStock > 0,
+        image: mainImgSrc,
+        variantId: selectedVariant?._id,
+        variantLabel:
+          selectedVariant?.label ||
+          selectedVariant?.attributes
+            ?.map((attribute) => `${attribute.name}: ${attribute.value}`)
+            .join(" / "),
+      },
+      quantity,
+    );
+    if (success) {
+      void recordTrackingEvent({
+        eventType: "cart_add",
+        pathname,
+        categorySlug: getTrackingCategorySlug(product.category),
+        productId: product._id,
+      }).catch((error: unknown) =>
+        console.error("Could not record cart event:", error),
+      );
     }
   };
 
@@ -623,14 +803,14 @@ const ProductDetails = () => {
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm text-gray-400 mb-6 flex-wrap">
           <Link href="/" className="hover:text-purple-400 transition-colors">
-            Home
+            {t("Home")}
           </Link>
           <ChevronRight className="w-4 h-4" />
           <Link
             href="/shop"
             className="hover:text-purple-400 transition-colors"
           >
-            Shop
+            {t("Shop")}
           </Link>
           {categoryName !== "Product" && (
             <>
@@ -699,6 +879,22 @@ const ProductDetails = () => {
                 ))}
               </div>
             )}
+            {!!product.videos?.length && (
+              <div className="space-y-3">
+                {product.videos.map((videoUrl) => (
+                  <video
+                    key={videoUrl}
+                    controls
+                    preload="metadata"
+                    className="w-full rounded-xl border border-gray-800 bg-black"
+                    aria-label={`${product.name} product video`}
+                  >
+                    <source src={videoUrl} />
+                    Your browser does not support product video playback.
+                  </video>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Info Section */}
@@ -728,39 +924,71 @@ const ProductDetails = () => {
 
             <div className="flex items-baseline gap-3">
               <span className="text-3xl font-bold text-purple-400">
-                ${finalPrice.toFixed(2)}
+                {formatProductPrice(finalPrice, product.currency)}
               </span>
               {discount > 0 && (
                 <>
                   <span className="text-lg text-gray-500 line-through">
-                    ${originalPrice.toFixed(2)}
+                    {formatProductPrice(originalPrice, product.currency)}
                   </span>
                   <span className="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full font-medium">
-                    Save ${(originalPrice - finalPrice).toFixed(2)}
+                    Save {formatProductPrice(originalPrice - finalPrice, product.currency)}
                   </span>
                 </>
               )}
             </div>
 
+            {!!product.variants?.filter((variant) => variant.isActive !== false).length && (
+              <div className="space-y-2">
+                <label htmlFor="product-variant" className="text-sm font-medium text-gray-300">
+                  {t("Choose an option")}
+                </label>
+                <select
+                  id="product-variant"
+                  value={selectedVariantId}
+                  onChange={(event) => {
+                    setSelectedVariantId(event.target.value);
+                    setQuantity(1);
+                    setSelectedImage(0);
+                  }}
+                  className="w-full rounded-lg border border-gray-700 bg-[#2A2A2A] px-4 py-3 text-white focus:border-purple-500 focus:outline-none"
+                >
+                  {product.variants
+                    .filter((variant) => variant.isActive !== false)
+                    .map((variant) => (
+                      <option key={variant._id} value={variant._id}>
+                        {variant.label ||
+                          variant.attributes?.map((attribute) =>
+                            `${attribute.name}: ${attribute.value}`,
+                          ).join(" / ") ||
+                          variant.sku ||
+                          "Variant"}
+                        {variant.stock === 0 ? " (Out of stock)" : ""}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
             <div className="flex items-center gap-2">
-              {product.inStock ? (
+              {availableStock > 0 ? (
                 <>
                   <Check className="w-5 h-5 text-green-500" />
                   <span className="text-green-500 font-medium">
-                    In Stock ({product.stock} available)
+                    {t("In Stock")} ({availableStock} {t("items available")})
                   </span>
                 </>
               ) : (
                 <>
                   <XCircle className="w-5 h-5 text-red-500" />
-                  <span className="text-red-500 font-medium">Out of Stock</span>
+                  <span className="text-red-500 font-medium">{t("Out of Stock")}</span>
                 </>
               )}
             </div>
 
-            {product.inStock && (
+            {availableStock > 0 && (
               <div className="flex items-center gap-4">
-                <span className="text-gray-400 font-medium">Quantity:</span>
+                <span className="text-gray-400 font-medium">{t("Quantity")}:</span>
                 <div className="flex items-center gap-3 bg-[#2A2A2A] rounded-lg border border-gray-700">
                   <button
                     type="button"
@@ -777,7 +1005,7 @@ const ProductDetails = () => {
                   <button
                     type="button"
                     onClick={increaseQuantity}
-                    disabled={quantity >= product.stock}
+                    disabled={quantity >= availableStock}
                     className="p-2 hover:bg-gray-800 rounded-r-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                     aria-label="Increase quantity"
                   >
@@ -785,7 +1013,7 @@ const ProductDetails = () => {
                   </button>
                 </div>
                 <span className="text-sm text-gray-500">
-                  Max {product.stock} items
+                  {t("Max")} {availableStock} {t("items available")}
                 </span>
               </div>
             )}
@@ -793,19 +1021,8 @@ const ProductDetails = () => {
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
               <button
                 type="button"
-                onClick={() => {
-                  addToCart(
-                    {
-                      _id: product._id,
-                      name: product.name,
-                      price: finalPrice,
-                      inStock: product.inStock,
-                      image: mainImgSrc,
-                    },
-                    quantity
-                  );
-                }}
-                disabled={!product.inStock || isAddingProduct(product._id)}
+                onClick={() => void handleAddToCart()}
+                disabled={availableStock <= 0 || isAddingProduct(product._id)}
                 className="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold rounded-xl transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isAddingProduct(product._id) ? (
@@ -816,7 +1033,7 @@ const ProductDetails = () => {
                 ) : (
                   <>
                     <ShoppingCart className="w-5 h-5" />
-                    Add to Cart
+                    {t("Add to Cart")}
                   </>
                 )}
               </button>
@@ -824,10 +1041,10 @@ const ProductDetails = () => {
               <button
                 type="button"
                 onClick={handleBuyNow}
-                disabled={!product.inStock}
+                disabled={availableStock <= 0}
                 className="flex-1 px-6 py-3 bg-white hover:bg-gray-100 text-gray-900 font-semibold rounded-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Buy Now
+                {t("Buy Now")}
               </button>
             </div>
 
@@ -846,7 +1063,7 @@ const ProductDetails = () => {
                       }`}
                   />
                 )}
-                {isWishlisted ? "Wishlisted" : "Add to Wishlist"}
+                {isWishlisted ? t("Wishlisted") : t("Add to Wishlist")}
               </button>
 
               <button
@@ -860,8 +1077,26 @@ const ProductDetails = () => {
                 ) : (
                   <Share2 className="w-4 h-4" />
                 )}
-                Share
+                {t("Share")}
               </button>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={toggleProductComparison}
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 transition hover:border-purple-500 hover:text-white"
+              >
+                <Scale className="h-4 w-4" />
+                {comparedProductIds.includes(product._id)
+                  ? t("Remove from compare")
+                  : t("Add to compare")}
+              </button>
+              <Link
+                href="/compare"
+                className="text-sm text-purple-300 hover:text-purple-200"
+              >
+                {t("Compare")} ({comparedProductIds.length})
+              </Link>
             </div>
 
             <div className="pt-6 border-t border-gray-800">
@@ -869,28 +1104,32 @@ const ProductDetails = () => {
                 <div className="flex items-center gap-3 text-gray-400">
                   <Truck className="w-5 h-5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium">Free Shipping</p>
-                    <p className="text-xs text-gray-500">On orders over $50</p>
+                    <p className="text-sm font-medium">{t("Delivery")}</p>
+                    <p className="text-xs text-gray-500">{t("Fee calculated at checkout")}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-gray-400">
                   <Shield className="w-5 h-5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium">2 Year Warranty</p>
-                    <p className="text-xs text-gray-500">Manufacturer warranty</p>
+                    <p className="text-sm font-medium">{t("Warranty")}</p>
+                    <p className="text-xs text-gray-500">
+                      {product.warrantyMonths
+                        ? `${product.warrantyMonths} month${product.warrantyMonths === 1 ? "" : "s"}`
+                        : t("Not specified")}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-gray-400">
                   <RefreshCw className="w-5 h-5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium">30 Day Returns</p>
-                    <p className="text-xs text-gray-500">Easy returns policy</p>
+                    <p className="text-sm font-medium">{t("Returns")}</p>
+                    <p className="text-xs text-gray-500">{t("See our return policy")}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-gray-400">
                   <Check className="w-5 h-5 flex-shrink-0 text-green-500" />
                   <div>
-                    <p className="text-sm font-medium">Secure Checkout</p>
+                    <p className="text-sm font-medium">{t("Secure Checkout")}</p>
                     <p className="text-xs text-gray-500">100% secure payment</p>
                   </div>
                 </div>
@@ -912,7 +1151,7 @@ const ProductDetails = () => {
                     : "text-gray-400 hover:text-white"
                   }`}
               >
-                {tab}{" "}
+                {t(tab)}{" "}
                 {tab === "reviews" &&
                   `(${reviews.length || product.reviews || 0})`}
               </button>
@@ -968,11 +1207,27 @@ const ProductDetails = () => {
                       product.inStock ? "text-green-500" : "text-red-500"
                     }
                   >
-                    {product.inStock
-                      ? `${product.stock} units available`
+                    {availableStock > 0
+                      ? `${availableStock} units available`
                       : "Out of Stock"}
                   </span>
                 </div>
+                {product.warrantyMonths ? (
+                  <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
+                    <span className="sm:w-32 text-gray-400 font-medium">Warranty:</span>
+                    <span className="text-white">{product.warrantyMonths} months</span>
+                  </div>
+                ) : null}
+                {Object.entries(product.specifications || {}).map(([key, value]) => (
+                  <div key={key} className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
+                    <span className="sm:w-32 text-gray-400 font-medium">{key}:</span>
+                    <span className="text-white">
+                      {typeof value === "string" || typeof value === "number"
+                        ? value
+                        : JSON.stringify(value)}
+                    </span>
+                  </div>
+                ))}
                 {brandName && (
                   <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
                     <span className="sm:w-32 text-gray-400 font-medium">
@@ -1183,6 +1438,10 @@ const ProductDetails = () => {
                           -{relDiscount}%
                         </div>
                       )}
+                      <RecentlyViewedProducts
+                        currentProductId={product._id}
+                        categorySlug={getTrackingCategorySlug(product.category)}
+                      />
                     </div>
                     <div className="p-3 md:p-4">
                       <h3 className="text-white font-medium text-sm md:text-base line-clamp-1">

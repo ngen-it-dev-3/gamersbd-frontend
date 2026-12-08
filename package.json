@@ -7,7 +7,7 @@
     "start": "next start",
     "lint": "eslint app components hooks services types",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test --test-reporter=spec tests/admin-button.spec.tsx tests/category-service.spec.ts tests/image-upload-service.spec.ts tests/category-landing-data.spec.ts"
+    "test": "node --import tsx --test --test-reporter=spec tests/admin-button.spec.tsx tests/category-service.spec.ts tests/image-upload-service.spec.ts tests/category-landing-data.spec.ts tests/admin-access.spec.ts tests/tracking-client.spec.ts tests/content-page-service.spec.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.64",
@@ -22,6 +22,8 @@
     "@heroicons/react": "^2.2.0",
     "@react-jvectormap/core": "^1.0.4",
     "@react-jvectormap/world": "^1.1.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "ai": "^6.0.168",
     "apexcharts": "^8.10.0",
     "axios": "^1.14.0",
@@ -71,8 +73,8 @@
     "globals": "^15.14.0",
     "postcss": "^8.5.2",
     "tailwindcss": "4.3.5",
-    "typescript": "~6.0.3",
     "tsx": "latest",
+    "typescript": "~6.0.3",
     "typescript-eslint": "^8.22.0"
   }
 }
