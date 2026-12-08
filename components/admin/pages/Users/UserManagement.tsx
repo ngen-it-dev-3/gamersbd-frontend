@@ -2,7 +2,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../context/AuthContext";
-import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
 import { userService, User, CreateUserDto, UpdateUserDto } from "@/services/admin/user.service";
 import {
@@ -224,9 +223,8 @@ export default function UserManagement() {
     return (
       <>
         <PageMeta title="User Management | GamersBD Admin" description="Manage system users" />
-        <PageBreadcrumb pageTitle="User Management" />
         <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto container">
             <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {Array.from({ length: 3 }).map((_, i) => (
                 <div key={i} className="h-28 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />
@@ -302,7 +300,7 @@ export default function UserManagement() {
       )}
 
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+        <div className="mx-auto container p-4 sm:p-6 lg:p-8">
 
           {/* Header */}
           <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

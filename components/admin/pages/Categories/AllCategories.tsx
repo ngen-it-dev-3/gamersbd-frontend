@@ -376,7 +376,7 @@ const AllCategories: React.FC = () => {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
-        <div className="mx-auto max-w-7xl">
+        <div className="mx-auto container">
           <div className="mb-8 h-9 w-72 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
           <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -432,7 +432,7 @@ const AllCategories: React.FC = () => {
   /* ------------------ render: main ------------------ */
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-      <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto container p-4 sm:p-6 lg:p-8">
         {/* Toast */}
         {toast.show && (
           <div
