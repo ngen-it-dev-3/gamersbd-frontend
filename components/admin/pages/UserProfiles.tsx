@@ -8,6 +8,7 @@ import UserAddressCard from "../components/UserProfile/UserAddressCard";
 import { userService, UserProfile } from "@/services/admin/user";
 import {
   ArrowPathIcon,
+  ExclamationCircleIcon,
   UserCircleIcon,
 } from "@heroicons/react/24/outline";
 
@@ -75,7 +76,7 @@ export default function UserProfiles() {
         <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/10">
-              <AlertCircleIcon className="h-8 w-8 text-rose-600 dark:text-rose-400" />
+              <ExclamationCircleIcon className="h-8 w-8 text-rose-600 dark:text-rose-400" />
             </div>
             <h2 className="text-xl font-bold text-slate-900 dark:text-white">
               Unable to Load Profile

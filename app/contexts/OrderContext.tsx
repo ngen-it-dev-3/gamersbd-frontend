@@ -116,6 +116,7 @@ export interface AfterSalesRequestInput {
 export interface Order {
   _id: string;
   orderNumber: string;
+  user?: Pick<User, "_id" | "name" | "email" | "phone"> | string | null;
   status: 'pending' | 'confirmed' | 'processing' | 'shipped' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'cancelled' | 'refunded' | 'on_hold';
   items: OrderItem[];
   subtotal: number;
