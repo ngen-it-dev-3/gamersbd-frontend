@@ -346,6 +346,10 @@ export default function OrderDetailsPage() {
     }
 
     const canCancel = ["pending", "confirmed"].includes(currentOrder.status);
+    const customer =
+        typeof currentOrder.user === "object" && currentOrder.user
+            ? currentOrder.user
+            : null;
     const currentItem =
         currentOrder.items.find(
             (i) => i.product._id === (selectedProductId || currentOrder.items[0]?.product._id)
@@ -470,13 +474,13 @@ export default function OrderDetailsPage() {
                 <section className="mb-6 grid gap-4 sm:grid-cols-2">
                     <InfoCard icon={<Users className="h-4 w-4" />} title="Customer">
                         <p className="font-medium text-slate-900 dark:text-white">
-                            {currentOrder.user?.name || "—"}
+                            {customer?.name || "—"}
                         </p>
                         <p className="text-slate-500 dark:text-slate-400">
-                            {currentOrder.user?.email || "No email"}
+                            {customer?.email || "No email"}
                         </p>
                         <p className="text-slate-500 dark:text-slate-400">
-                            {currentOrder.user?.phone || "No phone"}
+                            {customer?.phone || "No phone"}
                         </p>
                     </InfoCard>
 
