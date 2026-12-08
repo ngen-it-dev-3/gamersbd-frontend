@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useTheme as useNextTheme } from "next-themes";
 import {
   Mail,
   Phone,
@@ -33,6 +34,13 @@ const Footer = () => {
   const { settings } = usePublicSiteSettings();
   const theme = getStorefrontTheme(usePathname());
   const routeThemed = theme.route !== "/";
+  const { resolvedTheme } = useNextTheme();
+  const useWhiteLogo = routeThemed
+    ? theme.headerLogo === "light"
+    : resolvedTheme !== "dark";
+  const configuredLogo = useWhiteLogo
+    ? settings?.siteLogoWhite || settings?.siteLogo
+    : settings?.siteLogoDark || settings?.siteLogo;
   const routeStyle = {
     ["--storefront-accent" as string]: theme.accent,
     ...(routeThemed
@@ -145,10 +153,10 @@ const Footer = () => {
             {/* Column 1: Logo & Contact */}
             <div className="space-y-6">
               <Link href="/" className="inline-block">
-                {settings?.siteLogo ? (
+                {configuredLogo ? (
                   <img
-                    src={settings.siteLogo}
-                    alt={settings.siteName || "GamersBD"}
+                    src={configuredLogo}
+                    alt={settings?.siteName || "GamersBD"}
                     width={160}
                     height={45}
                     className="h-auto max-h-12 w-auto max-w-[160px] object-contain"

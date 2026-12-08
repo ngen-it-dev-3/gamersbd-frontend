@@ -9,6 +9,8 @@ export interface SiteSettings {
   siteTagline: string;
   siteDescription: string;
   siteLogo: string | null;
+  siteLogoWhite: string | null;
+  siteLogoDark: string | null;
   siteFavicon: string | null;
   siteBanner: string | null;
   contactEmail: string;
