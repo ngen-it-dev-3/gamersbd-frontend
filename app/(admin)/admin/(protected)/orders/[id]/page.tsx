@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
 import { API_ROOT_URL } from "@/services/apiBase";
 import {
     ArrowLeft,
@@ -20,6 +19,7 @@ import {
     AlertCircle,
     Receipt,
 } from "lucide-react";
+import { toast } from "react-hot-toast";
 
 /* ---------------------------------------------------------------- */
 /* Status Configs                                                    */
@@ -30,8 +30,12 @@ const STATUS_CONFIG: Record<string, { color: string; icon: any; label: string }>
     confirmed: { color: "bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300", icon: CheckCircle, label: "Confirmed" },
     processing: { color: "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300", icon: Package, label: "Processing" },
     shipped: { color: "bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-500/10 dark:text-indigo-300", icon: Truck, label: "Shipped" },
+    in_transit: { color: "bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-500/10 dark:text-indigo-300", icon: Truck, label: "In Transit" },
+    out_for_delivery: { color: "bg-cyan-50 text-cyan-700 ring-cyan-600/20 dark:bg-cyan-500/10 dark:text-cyan-300", icon: Truck, label: "Out for Delivery" },
     delivered: { color: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300", icon: CheckCircle, label: "Delivered" },
     cancelled: { color: "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300", icon: XCircle, label: "Cancelled" },
+    refunded: { color: "bg-slate-100 text-slate-700 ring-slate-600/20 dark:bg-slate-500/10 dark:text-slate-300", icon: Receipt, label: "Refunded" },
+    on_hold: { color: "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300", icon: Clock, label: "On Hold" },
 };
 
 const PAYMENT_CONFIG: Record<string, string> = {
@@ -41,8 +45,42 @@ const PAYMENT_CONFIG: Record<string, string> = {
     refunded: "bg-slate-100 text-slate-700 ring-slate-600/20 dark:bg-slate-500/10 dark:text-slate-300",
 };
 
+const STATUS_LABELS: Record<string, string> = {
+    pending: "Pending",
+    confirmed: "Confirmed",
+    processing: "Processing",
+    shipped: "Shipped",
+    in_transit: "In Transit",
+    out_for_delivery: "Out for Delivery",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+    refunded: "Refunded",
+    on_hold: "On Hold",
+};
+
+const NEXT_STATUSES: Record<string, string[]> = {
+    pending: ["confirmed", "cancelled", "on_hold"],
+    confirmed: ["processing", "cancelled", "on_hold", "refunded"],
+    processing: ["shipped", "cancelled", "on_hold"],
+    shipped: ["in_transit", "cancelled", "on_hold"],
+    in_transit: ["out_for_delivery", "cancelled", "on_hold"],
+    out_for_delivery: ["delivered", "cancelled", "on_hold"],
+    delivered: ["refunded"],
+    cancelled: [],
+    refunded: [],
+    on_hold: ["confirmed", "processing", "shipped", "in_transit", "out_for_delivery", "cancelled"],
+};
+
 const fmtCurrency = (n: number) => `৳${(n || 0).toLocaleString("en-BD")}`;
 const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-US", { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const toDateInputValue = (value?: string | Date) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toISOString().slice(0, 10);
+};
+const fieldClassName =
+    "mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
 /* ---------------------------------------------------------------- */
 /* Main Component                                                    */
@@ -56,6 +94,14 @@ export default function OrderDetailsPage() {
     const [order, setOrder] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(false);
+    const [nextStatus, setNextStatus] = useState("");
+    const [statusNote, setStatusNote] = useState("");
+    const [savingStatus, setSavingStatus] = useState(false);
+    const [trackingNumber, setTrackingNumber] = useState("");
+    const [carrier, setCarrier] = useState("");
+    const [trackingUrl, setTrackingUrl] = useState("");
+    const [estimatedDelivery, setEstimatedDelivery] = useState("");
+    const [savingTracking, setSavingTracking] = useState(false);
 
     useEffect(() => {
         const fetchOrder = async () => {
@@ -65,8 +111,13 @@ export default function OrderDetailsPage() {
                     headers: { Authorization: `Bearer ${token}` },
                 });
                 const data = await res.json();
-                if (data.success) setOrder(data.order);
-                else setError(true);
+                if (data.success) {
+                    setOrder(data.order);
+                    setTrackingNumber(data.order.trackingNumber || "");
+                    setCarrier(data.order.carrier || "");
+                    setTrackingUrl(data.order.trackingUrl || "");
+                    setEstimatedDelivery(toDateInputValue(data.order.estimatedDelivery));
+                } else setError(true);
             } catch (err) {
                 console.error(err);
                 setError(true);
@@ -77,6 +128,98 @@ export default function OrderDetailsPage() {
 
         if (orderId) fetchOrder();
     }, [orderId]);
+
+    const handleStatusUpdate = async () => {
+        if (!nextStatus) return;
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        if (!token) {
+            toast.error("Your admin session has expired. Please sign in again.");
+            router.push("/admin/signin");
+            return;
+        }
+
+        setSavingStatus(true);
+        try {
+            const response = await fetch(`${API_ROOT_URL}/orders/${orderId}/status`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({ status: nextStatus, note: statusNote.trim() }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Could not update order status");
+            }
+
+            setOrder((previous: typeof order) => ({
+                ...previous,
+                ...result.order,
+                user: previous?.user ?? result.order.user,
+            }));
+            setNextStatus("");
+            setStatusNote("");
+            toast.success("Order status and customer timeline updated.");
+        } catch (updateError) {
+            toast.error(
+                updateError instanceof Error
+                    ? updateError.message
+                    : "Could not update order status",
+            );
+        } finally {
+            setSavingStatus(false);
+        }
+    };
+
+    const handleTrackingUpdate = async () => {
+        if (!trackingNumber.trim() || !carrier.trim()) {
+            toast.error("Enter both a tracking number and delivery carrier.");
+            return;
+        }
+        const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+        if (!token) {
+            toast.error("Your admin session has expired. Please sign in again.");
+            router.push("/admin/signin");
+            return;
+        }
+
+        setSavingTracking(true);
+        try {
+            const response = await fetch(`${API_ROOT_URL}/orders/${orderId}/tracking`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify({
+                    trackingNumber: trackingNumber.trim(),
+                    carrier: carrier.trim(),
+                    trackingUrl: trackingUrl.trim(),
+                    estimatedDelivery: estimatedDelivery || undefined,
+                }),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Could not save delivery details");
+            }
+
+            setOrder((previous: typeof order) => ({
+                ...previous,
+                ...result.order,
+                user: previous?.user ?? result.order.user,
+            }));
+            toast.success("Delivery details saved and added to the order timeline.");
+        } catch (updateError) {
+            toast.error(
+                updateError instanceof Error
+                    ? updateError.message
+                    : "Could not save delivery details",
+            );
+        } finally {
+            setSavingTracking(false);
+        }
+    };
 
     /* ------------------ Loading ------------------ */
     if (loading) {
@@ -169,6 +312,7 @@ export default function OrderDetailsPage() {
                                                     Qty: {item.quantity} · {item.platform || "Standard"}
                                                 </p>
                                             </div>
+
                                         </div>
                                         <div className="text-right">
                                             <p className="font-semibold text-slate-900 dark:text-white">{fmtCurrency(item.priceAtTime * item.quantity)}</p>
@@ -203,7 +347,45 @@ export default function OrderDetailsPage() {
                                         <span className="text-lg font-bold text-orange-600 dark:text-orange-400">{fmtCurrency(order.total)}</span>
                                     </div>
                                 </div>
+
                             </div>
+                        </div>
+
+                        {/* Customer-facing order timeline */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <h3 className="mb-5 flex items-center gap-2 font-semibold text-slate-900 dark:text-white">
+                                <Clock className="h-4 w-4 text-orange-500" /> Order Timeline
+                            </h3>
+                            {order.statusHistory?.length ? (
+                                <ol className="space-y-5">
+                                    {[...order.statusHistory].reverse().map((entry, index: number) => (
+                                        <li key={`${entry._id || entry.updatedAt}-${index}`} className="relative flex gap-3">
+                                            <span className="mt-1 flex h-7 w-7 flex-none items-center justify-center rounded-full bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-400">
+                                                <CheckCircle className="h-4 w-4" />
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                                        {STATUS_LABELS[entry.status] || entry.status}
+                                                    </p>
+                                                    <time className="text-xs text-slate-500 dark:text-slate-400">
+                                                        {fmtDate(entry.updatedAt)}
+                                                    </time>
+                                                </div>
+                                                {entry.note && (
+                                                    <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
+                                                        {entry.note}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ol>
+                            ) : (
+                                <p className="text-sm text-slate-500 dark:text-slate-400">
+                                    No status updates have been recorded yet.
+                                </p>
+                            )}
                         </div>
                     </div>
 
@@ -266,6 +448,109 @@ export default function OrderDetailsPage() {
                                     </div>
                                 )}
                             </div>
+                        </div>
+
+                        {/* Status and customer update */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                                <Package className="h-4 w-4 text-orange-500" /> Update Order Status
+                            </h3>
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300" htmlFor="next-order-status">
+                                New status
+                            </label>
+                            <select
+                                id="next-order-status"
+                                value={nextStatus}
+                                onChange={(event) => setNextStatus(event.target.value)}
+                                className={fieldClassName}
+                                disabled={(NEXT_STATUSES[String(order.status).toLowerCase()] || []).length === 0 || savingStatus}
+                            >
+                                <option value="">Select a status</option>
+                                {(NEXT_STATUSES[String(order.status).toLowerCase()] || []).map((status) => (
+                                    <option key={status} value={status}>{STATUS_LABELS[status]}</option>
+                                ))}
+                            </select>
+                            <label className="mt-4 block text-xs font-medium text-slate-600 dark:text-slate-300" htmlFor="status-customer-note">
+                                Customer-facing update
+                            </label>
+                            <textarea
+                                id="status-customer-note"
+                                value={statusNote}
+                                onChange={(event) => setStatusNote(event.target.value)}
+                                rows={3}
+                                maxLength={500}
+                                placeholder="Example: Your order has been handed to the delivery carrier."
+                                className={fieldClassName}
+                            />
+                            <button
+                                type="button"
+                                onClick={handleStatusUpdate}
+                                disabled={!nextStatus || savingStatus}
+                                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {savingStatus && <Loader2 className="h-4 w-4 animate-spin" />}
+                                {savingStatus ? "Saving status..." : "Save status update"}
+                            </button>
+                        </div>
+
+                        {/* Shipment and delivery details */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                                <Truck className="h-4 w-4 text-orange-500" /> Delivery Information
+                            </h3>
+                            <label className="block text-xs font-medium text-slate-600 dark:text-slate-300" htmlFor="delivery-carrier">
+                                Carrier
+                            </label>
+                            <input
+                                id="delivery-carrier"
+                                value={carrier}
+                                onChange={(event) => setCarrier(event.target.value)}
+                                maxLength={100}
+                                placeholder="e.g. Pathao, Sundarban"
+                                className={fieldClassName}
+                            />
+                            <label className="mt-3 block text-xs font-medium text-slate-600 dark:text-slate-300" htmlFor="delivery-tracking-number">
+                                Tracking number
+                            </label>
+                            <input
+                                id="delivery-tracking-number"
+                                value={trackingNumber}
+                                onChange={(event) => setTrackingNumber(event.target.value)}
+                                maxLength={100}
+                                placeholder="Enter the delivery tracking number"
+                                className={fieldClassName}
+                            />
+                            <label className="mt-3 block text-xs font-medium text-slate-600 dark:text-slate-300" htmlFor="delivery-tracking-url">
+                                Tracking link
+                            </label>
+                            <input
+                                id="delivery-tracking-url"
+                                type="url"
+                                value={trackingUrl}
+                                onChange={(event) => setTrackingUrl(event.target.value)}
+                                maxLength={500}
+                                placeholder="https://carrier.example/track/..."
+                                className={fieldClassName}
+                            />
+                            <label className="mt-3 block text-xs font-medium text-slate-600 dark:text-slate-300" htmlFor="delivery-estimated-date">
+                                Estimated delivery
+                            </label>
+                            <input
+                                id="delivery-estimated-date"
+                                type="date"
+                                value={estimatedDelivery}
+                                onChange={(event) => setEstimatedDelivery(event.target.value)}
+                                className={fieldClassName}
+                            />
+                            <button
+                                type="button"
+                                onClick={handleTrackingUpdate}
+                                disabled={savingTracking}
+                                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-700 transition hover:bg-orange-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-orange-900/50 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/20"
+                            >
+                                {savingTracking && <Loader2 className="h-4 w-4 animate-spin" />}
+                                {savingTracking ? "Saving delivery details..." : "Save delivery information"}
+                            </button>
                         </div>
                     </div>
                 </div>

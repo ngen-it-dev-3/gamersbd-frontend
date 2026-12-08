@@ -57,11 +57,13 @@ const SiteSettingsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("general");
-  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingWhiteLogo, setUploadingWhiteLogo] = useState(false);
+  const [uploadingDarkLogo, setUploadingDarkLogo] = useState(false);
   const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
 
-  const logoInputRef = useRef<HTMLInputElement>(null);
+  const whiteLogoInputRef = useRef<HTMLInputElement>(null);
+  const darkLogoInputRef = useRef<HTMLInputElement>(null);
   const faviconInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
 
@@ -70,6 +72,8 @@ const SiteSettingsPage: React.FC = () => {
     siteTagline: "",
     siteDescription: "",
     siteLogo: "",
+    siteLogoWhite: "",
+    siteLogoDark: "",
     siteFavicon: "",
     siteBanner: "",
     contactEmail: "",
@@ -95,7 +99,7 @@ const SiteSettingsPage: React.FC = () => {
 
   const handleImageUpload = async (
     file: File,
-    type: "logo" | "favicon" | "banner"
+    type: "logoWhite" | "logoDark" | "favicon" | "banner"
   ) => {
     if (!file.type.startsWith("image/")) {
       toast.error("Please upload an image file");
@@ -109,9 +113,16 @@ const SiteSettingsPage: React.FC = () => {
     }
 
     const setUploading = {
-      logo: setUploadingLogo,
+      logoWhite: setUploadingWhiteLogo,
+      logoDark: setUploadingDarkLogo,
       favicon: setUploadingFavicon,
       banner: setUploadingBanner,
+    }[type];
+    const settingField = {
+      logoWhite: "siteLogoWhite",
+      logoDark: "siteLogoDark",
+      favicon: "siteFavicon",
+      banner: "siteBanner",
     }[type];
 
     setUploading(true);
@@ -119,11 +130,7 @@ const SiteSettingsPage: React.FC = () => {
       const imageUrl = await uploadImage(file, token || undefined);
       setFormData((prev) => ({
         ...prev,
-        [type === "logo"
-          ? "siteLogo"
-          : type === "favicon"
-            ? "siteFavicon"
-            : "siteBanner"]: imageUrl,
+        [settingField]: imageUrl,
       }));
       toast.success(
         `${type.charAt(0).toUpperCase() + type.slice(1)} uploaded successfully`
@@ -142,6 +149,8 @@ const SiteSettingsPage: React.FC = () => {
       const data = await siteSettingService.getSettings();
       setFormData({
         ...data,
+        siteLogoWhite: data?.siteLogoWhite || data?.siteLogo || "",
+        siteLogoDark: data?.siteLogoDark || data?.siteLogo || "",
         socialLinks: {
           ...defaultSocialLinks,
           ...(data?.socialLinks || {}),
@@ -328,9 +337,8 @@ const SiteSettingsPage: React.FC = () => {
         title="Site Settings | Admin"
         description="Manage site settings"
       />
-      <PageBreadcrumb pageTitle="Site Settings" />
 
-      <div className="space-y-6">
+      <div className="space-y-6 p-5">
         {/* Header Banner */}
         <div className="overflow-hidden rounded-2xl border border-orange-500/15 bg-white shadow-md dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col gap-4 bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-cyan-500/10 p-6 dark:from-orange-500/15 dark:via-fuchsia-500/10 dark:to-cyan-500/15 sm:flex-row sm:items-center sm:justify-between md:px-8">
@@ -419,26 +427,33 @@ const SiteSettingsPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-                {/* Logo Upload */}
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+                {/* White Logo Upload */}
                 <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/50">
                   <Label className="text-xs font-extrabold uppercase tracking-wider">
-                    Site Logo
+                    White Logo
                   </Label>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    For dark header and footer backgrounds.
+                  </p>
                   <div className="mt-3">
-                    {formData.siteLogo ? (
+                    {formData.siteLogoWhite ? (
                       <div className="relative inline-block">
                         <img
-                          src={formData.siteLogo}
-                          alt="Site Logo"
+                          src={formData.siteLogoWhite}
+                          alt="White Site Logo"
                           className="h-20 w-auto rounded-xl border border-slate-200 bg-white object-contain p-2 shadow-2xs dark:border-slate-700 dark:bg-slate-900"
                         />
                         <button
                           type="button"
                           onClick={() =>
-                            setFormData({ ...formData, siteLogo: "" })
+                            setFormData((prev) => ({
+                              ...prev,
+                              siteLogo: "",
+                              siteLogoWhite: "",
+                            }))
                           }
-                          aria-label="Remove site logo"
+                          aria-label="Remove white site logo"
                           className="absolute -right-2 -top-2 rounded-full bg-rose-500 p-1 text-white shadow-sm transition hover:bg-rose-600"
                         >
                           <FaTimes className="h-3 w-3" />
@@ -446,26 +461,84 @@ const SiteSettingsPage: React.FC = () => {
                       </div>
                     ) : (
                       <div
-                        onClick={() => logoInputRef.current?.click()}
+                        onClick={() => whiteLogoInputRef.current?.click()}
                         className="flex h-20 w-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-400/60 bg-white transition hover:border-orange-500 hover:bg-orange-50/40 dark:border-slate-700 dark:bg-slate-900"
                       >
                         <FaUpload className="h-5 w-5 text-orange-500" />
                         <span className="mt-1 text-xs font-bold text-slate-600 dark:text-slate-300">
-                          Upload Logo
+                          Upload White Logo
                         </span>
                       </div>
                     )}
                     <input
-                      ref={logoInputRef}
+                      ref={whiteLogoInputRef}
                       type="file"
                       accept="image/jpeg,image/png,image/gif,image/webp"
                       onChange={(e) => {
                         const file = e.target.files?.[0];
-                        if (file) handleImageUpload(file, "logo");
+                        if (file) handleImageUpload(file, "logoWhite");
                       }}
                       className="hidden"
                     />
-                    {uploadingLogo && (
+                    {uploadingWhiteLogo && (
+                      <FaSpinner className="mt-2 h-4 w-4 animate-spin text-orange-500" />
+                    )}
+                  </div>
+                </div>
+
+                {/* Dark Logo Upload */}
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/50">
+                  <Label className="text-xs font-extrabold uppercase tracking-wider">
+                    Dark Logo
+                  </Label>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    For light header and footer backgrounds.
+                  </p>
+                  <div className="mt-3">
+                    {formData.siteLogoDark ? (
+                      <div className="relative inline-block">
+                        <img
+                          src={formData.siteLogoDark}
+                          alt="Dark Site Logo"
+                          className="h-20 w-auto rounded-xl border border-slate-200 bg-white object-contain p-2 shadow-2xs dark:border-slate-700 dark:bg-slate-900"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              siteLogo: "",
+                              siteLogoDark: "",
+                            }))
+                          }
+                          aria-label="Remove dark site logo"
+                          className="absolute -right-2 -top-2 rounded-full bg-rose-500 p-1 text-white shadow-sm transition hover:bg-rose-600"
+                        >
+                          <FaTimes className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => darkLogoInputRef.current?.click()}
+                        className="flex h-20 w-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-orange-400/60 bg-white transition hover:border-orange-500 hover:bg-orange-50/40 dark:border-slate-700 dark:bg-slate-900"
+                      >
+                        <FaUpload className="h-5 w-5 text-orange-500" />
+                        <span className="mt-1 text-xs font-bold text-slate-600 dark:text-slate-300">
+                          Upload Dark Logo
+                        </span>
+                      </div>
+                    )}
+                    <input
+                      ref={darkLogoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleImageUpload(file, "logoDark");
+                      }}
+                      className="hidden"
+                    />
+                    {uploadingDarkLogo && (
                       <FaSpinner className="mt-2 h-4 w-4 animate-spin text-orange-500" />
                     )}
                   </div>

@@ -61,6 +61,16 @@ interface Order {
   discount: number;
   total: number;
   status: string;
+  statusHistory?: Array<{
+    _id?: string;
+    status: string;
+    note?: string;
+    updatedAt: string;
+  }>;
+  carrier?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  estimatedDelivery?: string;
   payment: { method: string; status: string; transactionId?: string };
   createdAt: string;
   shippingAddress?: {
@@ -190,6 +200,19 @@ const STATUS_FILTERS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
+const NEXT_ORDER_STATUSES: Record<string, string[]> = {
+  pending: ["confirmed", "cancelled", "on_hold"],
+  confirmed: ["processing", "cancelled", "on_hold", "refunded"],
+  processing: ["shipped", "cancelled", "on_hold"],
+  shipped: ["in_transit", "cancelled", "on_hold"],
+  in_transit: ["out_for_delivery", "cancelled", "on_hold"],
+  out_for_delivery: ["delivered", "cancelled", "on_hold"],
+  delivered: ["refunded"],
+  cancelled: [],
+  refunded: [],
+  on_hold: ["confirmed", "processing", "shipped", "in_transit", "out_for_delivery", "cancelled"],
+};
+
 const ITEMS_PER_PAGE = 10;
 
 /* ------------------------------------------------------------------ */
@@ -207,6 +230,12 @@ const formatDate = (s: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+
+const toDateInputValue = (value?: string) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+};
 
 const deriveStats = (orders: Order[]): OrderSummaryStats => {
   const validRevenue = orders
@@ -329,6 +358,14 @@ const AllOrder: React.FC = () => {
 
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [nextStatus, setNextStatus] = useState("");
+  const [statusNote, setStatusNote] = useState("");
+  const [carrier, setCarrier] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
+  const [trackingUrl, setTrackingUrl] = useState("");
+  const [estimatedDelivery, setEstimatedDelivery] = useState("");
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [savingDelivery, setSavingDelivery] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -472,8 +509,127 @@ const AllOrder: React.FC = () => {
     }
   };
 
+  const applyUpdatedOrder = (updatedOrder: Order) => {
+    setSelectedOrder((current) =>
+      current
+        ? {
+            ...current,
+            ...updatedOrder,
+            user: current.user,
+            items: current.items,
+          }
+        : current,
+    );
+    setOrders((current) =>
+      current.map((order) =>
+        order._id === updatedOrder._id
+          ? {
+              ...order,
+              ...updatedOrder,
+              user: order.user,
+              items: order.items,
+            }
+          : order,
+      ),
+    );
+  };
+
+  const handleStatusUpdate = async () => {
+    if (!selectedOrder || !nextStatus) return;
+    if (!adminToken) {
+      showToast("error", "Your admin session has expired. Please sign in again.");
+      return;
+    }
+    setSavingStatus(true);
+    try {
+      const response = await fetch(
+        `${API_ROOT_URL}/orders/${selectedOrder._id}/status`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${adminToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ status: nextStatus, note: statusNote.trim() }),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not update order status");
+      }
+
+      applyUpdatedOrder(result.order);
+      setNextStatus("");
+      setStatusNote("");
+      showToast("success", "Order status and delivery progress updated");
+    } catch (updateError) {
+      showToast(
+        "error",
+        updateError instanceof Error
+          ? updateError.message
+          : "Could not update order status",
+      );
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
+  const handleDeliveryUpdate = async () => {
+    if (!selectedOrder) return;
+    if (!adminToken) {
+      showToast("error", "Your admin session has expired. Please sign in again.");
+      return;
+    }
+    if (!trackingNumber.trim() || !carrier.trim()) {
+      showToast("error", "Enter both a carrier and tracking number");
+      return;
+    }
+
+    setSavingDelivery(true);
+    try {
+      const response = await fetch(
+        `${API_ROOT_URL}/orders/${selectedOrder._id}/tracking`,
+        {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${adminToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            trackingNumber: trackingNumber.trim(),
+            carrier: carrier.trim(),
+            trackingUrl: trackingUrl.trim(),
+            estimatedDelivery: estimatedDelivery || undefined,
+          }),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Could not save delivery information");
+      }
+
+      applyUpdatedOrder(result.order);
+      showToast("success", "Delivery information saved");
+    } catch (updateError) {
+      showToast(
+        "error",
+        updateError instanceof Error
+          ? updateError.message
+          : "Could not save delivery information",
+      );
+    } finally {
+      setSavingDelivery(false);
+    }
+  };
+
   const openDetails = (order: Order) => {
     setSelectedOrder(order);
+    setNextStatus("");
+    setStatusNote("");
+    setCarrier(order.carrier || "");
+    setTrackingNumber(order.trackingNumber || "");
+    setTrackingUrl(order.trackingUrl || "");
+    setEstimatedDelivery(toDateInputValue(order.estimatedDelivery));
     setDrawerOpen(true);
   };
 
@@ -836,6 +992,220 @@ const AllOrder: React.FC = () => {
 
             {/* Drawer body */}
             <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4 dark:border-orange-900/50 dark:bg-orange-500/5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    {selectedOrder.status === "pending"
+                      ? "Confirm Order"
+                      : "Update Status & Delivery Progress"}
+                  </h3>
+                  <StatusBadge status={selectedOrder.status} />
+                </div>
+                {selectedOrder.status === "pending" && (
+                  <p className="mt-2 rounded-lg bg-amber-100/70 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+                    This order is not confirmed yet. Confirm it first; delivery
+                    progress starts after it moves through Processing and Shipped.
+                  </p>
+                )}
+                <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    New order status
+                    <select
+                      value={nextStatus}
+                      onChange={(event) => setNextStatus(event.target.value)}
+                      disabled={savingStatus}
+                      className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="">Choose status</option>
+                      {selectedOrder.status !== "pending" && (
+                        <option value={selectedOrder.status}>
+                          Keep {STATUS_CONFIG[selectedOrder.status]?.label || selectedOrder.status} and add a note
+                        </option>
+                      )}
+                      {(NEXT_ORDER_STATUSES[selectedOrder.status] || []).map((status) => (
+                        <option key={status} value={status}>
+                          {STATUS_CONFIG[status]?.label || status}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void handleStatusUpdate()}
+                    disabled={!nextStatus || savingStatus}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {savingStatus && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {savingStatus
+                      ? "Saving..."
+                      : selectedOrder.status === "pending" &&
+                          nextStatus === "confirmed"
+                        ? "Confirm order"
+                        : "Save status"}
+                  </button>
+                </div>
+
+                <label className="mt-4 block text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {selectedOrder.status === "pending"
+                    ? "Confirmation note (optional)"
+                    : "Customer status / delivery update"}
+                  <textarea
+                    value={statusNote}
+                    onChange={(event) => setStatusNote(event.target.value)}
+                    rows={2}
+                    maxLength={500}
+                    placeholder={
+                      selectedOrder.status === "pending"
+                        ? "Example: Your order is confirmed and will now be prepared."
+                        : "Write an update, e.g. parcel reached the hub or the rider is out for delivery."
+                    }
+                    className="mt-1 block w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
+                </label>
+                {["shipped", "in_transit", "out_for_delivery"].includes(
+                  selectedOrder.status,
+                ) && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {["shipped", "in_transit"].includes(selectedOrder.status) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allowed =
+                            NEXT_ORDER_STATUSES[selectedOrder.status] || [];
+                          setNextStatus(
+                            allowed.includes("in_transit")
+                              ? "in_transit"
+                              : selectedOrder.status,
+                          );
+                          setStatusNote("Your parcel has reached the delivery hub.");
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:border-orange-300 hover:text-orange-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-orange-300"
+                      >
+                        Reached hub
+                      </button>
+                    )}
+                    {["in_transit", "out_for_delivery"].includes(
+                      selectedOrder.status,
+                    ) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allowed =
+                            NEXT_ORDER_STATUSES[selectedOrder.status] || [];
+                          setNextStatus(
+                            allowed.includes("out_for_delivery")
+                              ? "out_for_delivery"
+                              : selectedOrder.status,
+                          );
+                          setStatusNote("The rider is out for delivery.");
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:border-orange-300 hover:text-orange-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:text-orange-300"
+                      >
+                        Rider out for delivery
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {["shipped", "in_transit", "out_for_delivery", "delivered"].includes(
+                  selectedOrder.status,
+                ) ? (
+                  <details className="mt-4 rounded-xl border border-slate-200 bg-white/80 p-3 dark:border-slate-700 dark:bg-slate-900/70">
+                    <summary className="cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      Carrier, tracking number and estimated delivery
+                    </summary>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                        Delivery carrier
+                        <input
+                          value={carrier}
+                          onChange={(event) => setCarrier(event.target.value)}
+                          maxLength={100}
+                          placeholder="Pathao, Sundarban, etc."
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                        Tracking number
+                        <input
+                          value={trackingNumber}
+                          onChange={(event) => setTrackingNumber(event.target.value)}
+                          maxLength={100}
+                          placeholder="Enter tracking number"
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:col-span-2">
+                        Tracking URL
+                        <input
+                          type="url"
+                          value={trackingUrl}
+                          onChange={(event) => setTrackingUrl(event.target.value)}
+                          maxLength={500}
+                          placeholder="https://..."
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                        Estimated delivery date
+                        <input
+                          type="date"
+                          value={estimatedDelivery}
+                          onChange={(event) => setEstimatedDelivery(event.target.value)}
+                          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-orange-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                        />
+                      </label>
+                      <div className="flex items-end">
+                        <button
+                          type="button"
+                          onClick={() => void handleDeliveryUpdate()}
+                          disabled={savingDelivery}
+                          className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700 transition hover:bg-orange-100 disabled:opacity-50 dark:border-orange-900/50 dark:bg-orange-500/10 dark:text-orange-300 dark:hover:bg-orange-500/20"
+                        >
+                          {savingDelivery && <Loader2 className="h-4 w-4 animate-spin" />}
+                          {savingDelivery ? "Saving..." : "Save delivery details"}
+                        </button>
+                      </div>
+                    </div>
+                  </details>
+                ) : (
+                  selectedOrder.status !== "cancelled" &&
+                  selectedOrder.status !== "refunded" && (
+                    <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                      Carrier and tracking details become available once the order is shipped.
+                    </p>
+                  )
+                )}
+
+                {selectedOrder.statusHistory?.length ? (
+                  <details className="mt-3">
+                    <summary className="cursor-pointer text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Previous delivery updates ({selectedOrder.statusHistory.length})
+                    </summary>
+                    <ol className="mt-3 space-y-3">
+                      {[...selectedOrder.statusHistory].reverse().map((entry, index) => (
+                        <li
+                          key={`${entry._id || entry.updatedAt}-${index}`}
+                          className="border-l-2 border-orange-300 pl-3 dark:border-orange-700"
+                        >
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                            {STATUS_CONFIG[entry.status]?.label || entry.status}
+                          </p>
+                          {entry.note && (
+                            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+                              {entry.note}
+                            </p>
+                          )}
+                          <time className="mt-0.5 block text-[10px] text-slate-500 dark:text-slate-400">
+                            {formatDate(entry.updatedAt)}
+                          </time>
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                ) : null}
+              </section>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <InfoCard
                   icon={<Users className="h-4 w-4" />}
