@@ -328,7 +328,7 @@ const HeroSliderSection: React.FC = () => {
                         {newSliderSlide.alt.trim() || "New Hero Slide"}
                       </p>
                       <p className="truncate text-[11px] font-medium text-cyan-600 dark:text-cyan-400">
-                        {newSliderSlide.link.trim() || "/shop"}
+                        {newSliderSlide.link?.trim() || "/shop"}
                       </p>
                     </div>
                     <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
@@ -375,7 +375,7 @@ const HeroSliderSection: React.FC = () => {
                     id="new-slide-link"
                     type="text"
                     placeholder="e.g., /collections/gaming"
-                    value={newSliderSlide.link}
+                    value={newSliderSlide.link ?? ""}
                     onChange={(e) =>
                       setNewSliderSlide({
                         ...newSliderSlide,
