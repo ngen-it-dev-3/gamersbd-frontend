@@ -55,9 +55,8 @@ export default function UserProfiles() {
     return (
       <>
         <PageMeta title="Profile | GamersBD Admin" description="User profile page" />
-        <PageBreadcrumb pageTitle="Profile" />
         <div className="min-h-screen bg-slate-50 p-4 sm:p-6 lg:p-8 dark:bg-slate-950">
-          <div className="mx-auto max-w-4xl space-y-6">
+          <div className="mx-auto container space-y-6">
             <div className="h-52 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />
             <div className="h-72 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />
             <div className="h-64 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />
@@ -72,7 +71,6 @@ export default function UserProfiles() {
     return (
       <>
         <PageMeta title="Profile | GamersBD Admin" description="User profile page" />
-        <PageBreadcrumb pageTitle="Profile" />
         <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
           <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/10">
@@ -101,7 +99,6 @@ export default function UserProfiles() {
   return (
     <>
       <PageMeta title="Profile | GamersBD Admin" description="User profile page" />
-      {/* <PageBreadcrumb pageTitle="Profile" /> */}
 
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
         <div className="mx-auto container p-4 sm:p-6 lg:p-8">

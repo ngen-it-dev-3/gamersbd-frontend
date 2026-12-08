@@ -405,10 +405,9 @@ export default function AfterSalesRequests() {
         title="Returns & Warranty | GamersBD Admin"
         description="Review customer return and warranty requests."
       />
-      <PageBreadcrumb pageTitle="Returns & Warranty" />
 
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+        <div className="mx-auto container p-4 sm:p-6 lg:p-8">
           {/* Header */}
           <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>

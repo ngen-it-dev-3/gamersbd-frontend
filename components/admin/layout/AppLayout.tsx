@@ -29,7 +29,7 @@ const LayoutContent: React.FC<{ children: React.ReactNode }> = ({
 
         {/* Page content */}
         <main className="flex-1">
-          <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full p-0">
             {children}
           </div>
         </main>

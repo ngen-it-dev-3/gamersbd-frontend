@@ -297,7 +297,7 @@ const AllBrands: React.FC = () => {
         <PageMeta title="Brands | Admin" description="Manage brands" />
         {/* <PageBreadcrumb pageTitle="Brand Management" /> */}
         <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto container">
             <div className="mb-8 h-9 w-64 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
             <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
@@ -359,7 +359,7 @@ const AllBrands: React.FC = () => {
       )}
 
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+        <div className="mx-auto container p-4 sm:p-6 lg:p-8">
           {/* Header */}
           <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
