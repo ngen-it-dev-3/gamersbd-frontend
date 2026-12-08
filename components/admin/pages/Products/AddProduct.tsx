@@ -1,19 +1,19 @@
 // pages/Products/AddProduct.tsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { uploadImage } from "@/services/imageUpload.service";
 import { useAuth } from "../../context/AuthContext";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
-import Button from "../../components/ui/button/Button";
-import Input from "../../components/form/input/InputField";
-import Label from "../../components/form/Label";
+import ProductVariantsEditor, {
+  type ProductVariantForm,
+} from "./ProductVariantsEditor";
 import {
   XMarkIcon,
   PlusIcon,
-  HomeIcon,
   ArrowLeftIcon,
-  CheckIcon,
+  CheckCircleIcon,
+  XCircleIcon,
   PhotoIcon,
   InformationCircleIcon,
   TagIcon,
@@ -22,13 +22,15 @@ import {
   ChartBarIcon,
   ShoppingBagIcon,
   ScaleIcon,
+  ArrowPathIcon,
+  TrashIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
-import ProductVariantsEditor, {
-  type ProductVariantForm,
-} from "./ProductVariantsEditor";
 
-// Category interface matching your API response
+/* ---------------------------------------------------------------- */
+/* Types                                                             */
+/* ---------------------------------------------------------------- */
+
 interface Category {
   _id: string;
   name: string;
@@ -40,7 +42,6 @@ interface Category {
   __v: number;
 }
 
-// Brand interface
 interface Brand {
   _id: string;
   name: string;
@@ -51,13 +52,13 @@ interface Brand {
   productCount?: number;
 }
 
-interface ApiResponse {
+interface ApiResponse<T = unknown> {
   success: boolean;
   count: number;
-  data: any[];
+  data: T[];
+  message?: string;
 }
 
-// Product interface for form data
 interface ProductFormData {
   name: string;
   description: string;
@@ -80,65 +81,18 @@ interface ProductFormData {
   warrantyMonths: number;
   availability: "in-stock" | "out-of-stock" | "pre-order" | "coming-soon";
   type: "game" | "toy" | "accessory" | "console" | "board-game" | "card-game";
-  platform: Array<
-    | "PS5"
-    | "PS4"
-    | "Xbox Series X"
-    | "Xbox Series S"
-    | "Xbox One"
-    | "Nintendo Switch"
-    | "PC"
-    | "Mobile"
-    | "VR"
-  >;
-  genre: Array<
-    | "Action"
-    | "Adventure"
-    | "RPG"
-    | "Strategy"
-    | "Racing"
-    | "Sports"
-    | "Shooter"
-    | "Fighting"
-    | "Puzzle"
-    | "Simulation"
-    | "Horror"
-    | "Open World"
-  >;
-  ageRange: {
-    min: number;
-    max: number;
-  };
-  players: {
-    min: number;
-    max: number;
-  };
+  platform: string[];
+  genre: string[];
+  ageRange: { min: number; max: number };
+  players: { min: number; max: number };
   publisher: string;
   releaseDate: string;
   features: string[];
   specifications: Record<string, string>;
   weight: number;
-  dimensions: {
-    length: number;
-    width: number;
-    height: number;
-    unit: "cm" | "inch" | "mm";
-  };
-  offerType:
-    | "hot-deal"
-    | "best-deal"
-    | "special-offer"
-    | "flash-sale"
-    | "featured"
-    | "none";
-  offerBadge:
-    | "Hot"
-    | "Best Deal"
-    | "Special"
-    | "Sale"
-    | "Limited"
-    | "New"
-    | "none";
+  dimensions: { length: number; width: number; height: number; unit: "cm" | "inch" | "mm" };
+  offerType: "hot-deal" | "best-deal" | "special-offer" | "flash-sale" | "featured" | "none";
+  offerBadge: "Hot" | "Best Deal" | "Special" | "Sale" | "Limited" | "New" | "none";
   offerBadgeColor: "red" | "blue" | "green" | "orange" | "purple" | "yellow";
   offerPriority: number;
   isOnSale: boolean;
@@ -155,17 +109,250 @@ interface ProductFormData {
   sku: string;
   rating: string;
   storageRequired: string;
-  isActive?: boolean;
-  brandName?: string; // For display only
+  isActive: boolean;
+  brandName?: string;
 }
 
-// Tab configuration
-interface Tab {
+/* ---------------------------------------------------------------- */
+/* Constants                                                         */
+/* ---------------------------------------------------------------- */
+
+const PLATFORM_OPTIONS = [
+  "PS5", "PS4", "Xbox Series X", "Xbox Series S", "Xbox One",
+  "Nintendo Switch", "PC", "Mobile", "VR",
+];
+const GENRE_OPTIONS = [
+  "Action", "Adventure", "RPG", "Strategy", "Racing", "Sports",
+  "Shooter", "Fighting", "Puzzle", "Simulation", "Horror", "Open World",
+];
+
+const INITIAL_FORM: ProductFormData = {
+  name: "",
+  description: "",
+  shortDescription: "",
+  price: 0,
+  discountPrice: 0,
+  currency: "BDT",
+  category: "",
+  subCategory: "",
+  brand: "",
+  mainImage: "",
+  images: [],
+  videos: [],
+  stock: 0,
+  variants: [],
+  isPerishable: false,
+  isHygieneProduct: false,
+  isFinalSale: false,
+  expiresAt: "",
+  warrantyMonths: 0,
+  availability: "in-stock",
+  type: "game",
+  platform: [],
+  genre: [],
+  ageRange: { min: 3, max: 99 },
+  players: { min: 1, max: 1 },
+  publisher: "",
+  releaseDate: "",
+  features: [],
+  specifications: {},
+  weight: 0,
+  dimensions: { length: 0, width: 0, height: 0, unit: "cm" },
+  offerType: "none",
+  offerBadge: "none",
+  offerBadgeColor: "red",
+  offerPriority: 5,
+  isOnSale: false,
+  discountPercentage: 0,
+  flashSaleQuantity: 0,
+  flashSaleSold: 0,
+  saleStartDate: "",
+  saleEndDate: "",
+  isFeatured: false,
+  isActive: true,
+  tags: [],
+  metaTitle: "",
+  metaDescription: "",
+  metaKeywords: [],
+  sku: "",
+  rating: "",
+  storageRequired: "",
+};
+
+const TABS = [
+  { id: "basic", name: "Basic Info", icon: InformationCircleIcon },
+  { id: "pricing", name: "Pricing & Stock", icon: CurrencyDollarIcon },
+  { id: "media", name: "Media", icon: PhotoIcon },
+  { id: "details", name: "Product Details", icon: TagIcon },
+  { id: "specs", name: "Specifications", icon: ScaleIcon },
+  { id: "offers", name: "Offers & Tags", icon: FireIcon },
+  { id: "seo", name: "SEO", icon: ChartBarIcon },
+] as const;
+
+/* ---------------------------------------------------------------- */
+/* Reusable primitives                                               */
+/* ---------------------------------------------------------------- */
+
+const Field: React.FC<{
+  label: string;
+  htmlFor?: string;
+  required?: boolean;
+  hint?: string;
+  error?: string;
+  children: React.ReactNode;
+  className?: string;
+}> = ({ label, htmlFor, required, hint, error, children, className }) => (
+  <div className={className}>
+    <label
+      htmlFor={htmlFor}
+      className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300"
+    >
+      {label} {required && <span className="text-rose-500">*</span>}
+    </label>
+    {children}
+    {hint && !error && (
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+    )}
+    {error && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{error}</p>}
+  </div>
+);
+
+const TextInput: React.FC<React.InputHTMLAttributes<HTMLInputElement>> = (props) => (
+  <input
+    {...props}
+    className={`w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${props.className || ""}`}
+  />
+);
+
+const TextArea: React.FC<React.TextareaHTMLAttributes<HTMLTextAreaElement>> = (props) => (
+  <textarea
+    {...props}
+    className={`w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-800 ${props.className || ""}`}
+  />
+);
+
+const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = (props) => (
+  <select
+    {...props}
+    className={`w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-800 ${props.className || ""}`}
+  />
+);
+
+const Checkbox: React.FC<{
   id: string;
   name: string;
-  icon: React.ReactNode;
-  sections: string[];
-}
+  label: string;
+  checked: boolean;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  disabled?: boolean;
+}> = ({ id, name, label, checked, onChange, disabled }) => (
+  <label htmlFor={id} className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
+    <input
+      id={id}
+      type="checkbox"
+      name={name}
+      checked={checked}
+      onChange={onChange}
+      disabled={disabled}
+      className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 dark:border-slate-600 dark:bg-slate-800"
+    />
+    {label}
+  </label>
+);
+
+const SectionCard: React.FC<{
+  title: string;
+  required?: boolean;
+  completed?: boolean;
+  children: React.ReactNode;
+}> = ({ title, required, completed, children }) => (
+  <section
+    className={`rounded-2xl border bg-white p-6 shadow-sm dark:bg-slate-900 ${completed
+        ? "border-emerald-200 dark:border-emerald-500/30"
+        : "border-slate-200 dark:border-slate-800"
+      }`}
+  >
+    <div className="mb-5 flex items-start justify-between gap-3">
+      <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+        {title}
+        {required && <span className="ml-1 text-rose-500">*</span>}
+      </h2>
+      {completed && (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30">
+          <CheckCircleIcon className="h-3 w-3" /> Done
+        </span>
+      )}
+    </div>
+    {children}
+  </section>
+);
+
+const ChipInput: React.FC<{
+  items: string[];
+  inputValue: string;
+  onInputChange: (v: string) => void;
+  onAdd: (v: string) => void;
+  onRemove: (i: number) => void;
+  placeholder?: string;
+  accent?: "blue" | "purple" | "slate" | "green";
+}> = ({ items, inputValue, onInputChange, onAdd, onRemove, placeholder, accent = "blue" }) => {
+  const accentMap = {
+    blue: "bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30",
+    purple: "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30",
+    slate: "bg-slate-100 text-slate-700 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-500/30",
+    green: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30",
+  } as const;
+
+  return (
+    <div>
+      <div className="flex gap-2">
+        <TextInput
+          value={inputValue}
+          onChange={(e) => onInputChange(e.target.value)}
+          placeholder={placeholder}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onAdd(inputValue);
+            }
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => onAdd(inputValue)}
+          disabled={!inputValue.trim()}
+          className="inline-flex items-center justify-center gap-1 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-3 text-sm font-semibold text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700 disabled:opacity-50"
+        >
+          <PlusIcon className="h-4 w-4" /> Add
+        </button>
+      </div>
+      {items.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {items.map((item, i) => (
+            <span
+              key={`${item}-${i}`}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${accentMap[accent]}`}
+            >
+              {item}
+              <button
+                type="button"
+                onClick={() => onRemove(i)}
+                className="rounded p-0.5 hover:bg-white/30"
+                aria-label={`Remove ${item}`}
+              >
+                <XMarkIcon className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ---------------------------------------------------------------- */
+/* Main Component                                                    */
+/* ---------------------------------------------------------------- */
 
 export default function AddProduct() {
   const { token } = useAuth();
@@ -179,74 +366,9 @@ export default function AddProduct() {
   const [subCategories, setSubCategories] = useState<Category[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [activeTab, setActiveTab] = useState("basic");
+  const [activeTab, setActiveTab] = useState<keyof typeof TABS_MAP>("basic");
 
-  // Form data state
-  const [formData, setFormData] = useState<ProductFormData>({
-    name: "",
-    description: "",
-    shortDescription: "",
-    price: 0,
-    discountPrice: 0,
-    currency: "BDT",
-    category: "",
-    subCategory: "",
-    brand: "",
-    mainImage: "",
-    images: [],
-    videos: [],
-    stock: 0,
-    variants: [],
-    isPerishable: false,
-    isHygieneProduct: false,
-    isFinalSale: false,
-    expiresAt: "",
-    warrantyMonths: 0,
-    availability: "in-stock",
-    type: "game",
-    platform: [],
-    genre: [],
-    ageRange: {
-      min: 3,
-      max: 99,
-    },
-    players: {
-      min: 1,
-      max: 1,
-    },
-    publisher: "",
-    releaseDate: "",
-    features: [],
-    specifications: {},
-    weight: 0,
-    dimensions: {
-      length: 0,
-      width: 0,
-      height: 0,
-      unit: "cm",
-    },
-    offerType: "none",
-    offerBadge: "none",
-    offerBadgeColor: "red",
-    offerPriority: 5,
-    isOnSale: false,
-    discountPercentage: 0,
-    flashSaleQuantity: 0,
-    flashSaleSold: 0,
-    saleStartDate: "",
-    saleEndDate: "",
-    isFeatured: false,
-    isActive: true,
-    tags: [],
-    metaTitle: "",
-    metaDescription: "",
-    metaKeywords: [],
-    sku: "",
-    rating: "",
-    storageRequired: "",
-  });
-
-  // Input field states for arrays
+  const [formData, setFormData] = useState<ProductFormData>(INITIAL_FORM);
   const [platformInput, setPlatformInput] = useState("");
   const [genreInput, setGenreInput] = useState("");
   const [featureInput, setFeatureInput] = useState("");
@@ -254,168 +376,81 @@ export default function AddProduct() {
   const [keywordInput, setKeywordInput] = useState("");
   const [videoUrlInput, setVideoUrlInput] = useState("");
 
-  // Progress tracking
-  const [completedSections, setCompletedSections] = useState<Set<string>>(
-    new Set(),
-  );
+  const [completedSections, setCompletedSections] = useState<Set<string>>(new Set());
 
-  // Toast notification
   const [toast, setToast] = useState<{
     show: boolean;
     message: string;
     type: "success" | "error";
-  }>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  }>({ show: false, message: "", type: "success" });
+  const toastTimer = useRef<number | null>(null);
 
-  // Define tabs with icons and sections
-  const tabs: Tab[] = [
-    {
-      id: "basic",
-      name: "Basic Info",
-      icon: <InformationCircleIcon className="w-5 h-5" />,
-      sections: ["Basic Information", "Category Selection", "Brand Selection"],
-    },
-    {
-      id: "pricing",
-      name: "Pricing & Stock",
-      icon: <CurrencyDollarIcon className="w-5 h-5" />,
-      sections: ["Pricing & Stock"],
-    },
-    {
-      id: "media",
-      name: "Media",
-      icon: <PhotoIcon className="w-5 h-5" />,
-      sections: ["Images"],
-    },
-    {
-      id: "details",
-      name: "Product Details",
-      icon: <TagIcon className="w-5 h-5" />,
-      sections: [
-        "Platforms & Genres",
-        "Features",
-        "Brand & Publisher",
-        "Age Range & Players",
-      ],
-    },
-    {
-      id: "specs",
-      name: "Specifications",
-      icon: <ScaleIcon className="w-5 h-5" />,
-      sections: ["Dimensions & Weight", "Rating", "Storage"],
-    },
-    {
-      id: "offers",
-      name: "Offers & Tags",
-      icon: <FireIcon className="w-5 h-5" />,
-      sections: ["Offer Settings", "Tags"],
-    },
-    {
-      id: "seo",
-      name: "SEO",
-      icon: <ChartBarIcon className="w-5 h-5" />,
-      sections: ["SEO Meta Data"],
-    },
-  ];
-
-  const showToast = (message: string, type: "success" | "error") => {
+  const showToast = useCallback((message: string, type: "success" | "error") => {
     setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: "", type: "success" });
-    }, 3000);
-  };
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(
+      () => setToast({ show: false, message: "", type: "success" }),
+      3200
+    );
+  }, []);
 
-  // Fetch categories from API
-  const fetchCategories = async () => {
+  /* ------------------ fetch ------------------ */
+  const fetchCategories = useCallback(async () => {
     try {
-      const response = await fetch(
-        `${API_ROOT_URL}/categories`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
+      const res = await fetch(`${API_ROOT_URL}/categories`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
-      const data: ApiResponse = await response.json();
-
+      });
+      const data: ApiResponse<Category> = await res.json();
       if (data.success) {
         setCategories(data.data);
-        // Filter parent categories (level 0)
-        const parents = data.data.filter((cat) => cat.level === 0 || !cat.parent);
-        setParentCategories(parents);
-      } else {
-        setError("Failed to fetch categories");
-      }
+        setParentCategories(data.data.filter((c) => c.level === 0 || !c.parent));
+      } else setError("Failed to fetch categories");
     } catch (err) {
-      console.error("Error fetching categories:", err);
+      console.error(err);
       setError("Error connecting to server");
-    }
-  };
-
-  // Fetch brands from API
-  const fetchBrands = async () => {
-    if (!token) {
-      console.log("No token available for brands fetch");
-      return;
-    }
-
-    setBrandsLoading(true);
-    try {
-      console.log("Fetching brands with token...");
-      const response = await fetch(
-        `${API_ROOT_URL}/brands`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        },
-      );
-
-      console.log("Brands response status:", response.status);
-      const data: ApiResponse = await response.json();
-      console.log("Brands data received:", data);
-
-      if (data.success) {
-        setBrands(data.data);
-        console.log(`${data.data.length} brands loaded successfully`);
-      } else {
-        console.error("Failed to fetch brands:", data);
-        // Try without auth as fallback
-        const publicResponse = await fetch(
-          `${API_ROOT_URL}/brands?isActive=true`,
-        );
-        const publicData: ApiResponse = await publicResponse.json();
-        if (publicData.success) {
-          setBrands(publicData.data);
-          console.log(`${publicData.data.length} brands loaded (public)`);
-        }
-      }
-    } catch (err) {
-      console.error("Error fetching brands:", err);
-    } finally {
-      setBrandsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (token) {
-      fetchCategories();
-      fetchBrands();
-    } else {
-      console.log("Waiting for token...");
     }
   }, [token]);
 
-  // Update subcategories when main category changes
+  const fetchBrands = useCallback(async () => {
+    if (!token) return;
+    setBrandsLoading(true);
+    try {
+      const res = await fetch(`${API_ROOT_URL}/brands`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+      const data: ApiResponse<Brand> = await res.json();
+      if (data.success) setBrands(data.data);
+      else {
+        const publicRes = await fetch(`${API_ROOT_URL}/brands?isActive=true`);
+        const publicData: ApiResponse<Brand> = await publicRes.json();
+        if (publicData.success) setBrands(publicData.data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setBrandsLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (token) {
+      void fetchCategories();
+      void fetchBrands();
+    }
+  }, [token, fetchCategories, fetchBrands]);
+
+  /* ------------------ subcategory sync ------------------ */
   useEffect(() => {
     if (formData.category) {
       const children = categories.filter((cat) => {
-        const parentId = typeof cat.parent === "string" ? cat.parent : cat.parent?._id;
+        const parentId =
+          typeof cat.parent === "string" ? cat.parent : cat.parent?._id;
         return parentId === formData.category;
       });
       setSubCategories(children);
@@ -425,39 +460,33 @@ export default function AddProduct() {
     }
   }, [formData.category, categories]);
 
-  // Update completed sections
+  /* ------------------ progress ------------------ */
   useEffect(() => {
-    const completed = new Set<string>();
-
-    if (formData.name && formData.sku && formData.type)
-      completed.add("Basic Information");
-    if (formData.category) completed.add("Category Selection");
-    if (formData.brand) completed.add("Brand Selection");
-    if (formData.price > 0) completed.add("Pricing & Stock");
-    if (formData.mainImage) completed.add("Images");
-    if (formData.platform.length > 0) completed.add("Platforms & Genres");
-    if (formData.features.length > 0) completed.add("Features");
-    if (formData.publisher) completed.add("Brand & Publisher");
-    if (formData.ageRange.min > 0) completed.add("Age Range & Players");
-    if (formData.weight > 0) completed.add("Dimensions & Weight");
-    if (formData.rating) completed.add("Rating");
-    if (formData.storageRequired) completed.add("Storage");
-    if (formData.offerType !== "none") completed.add("Offer Settings");
-    if (formData.tags.length > 0) completed.add("Tags");
-    if (formData.metaTitle && formData.metaDescription)
-      completed.add("SEO Meta Data");
-
-    setCompletedSections(completed);
+    const c = new Set<string>();
+    if (formData.name && formData.sku && formData.type) c.add("Basic Information");
+    if (formData.category) c.add("Category Selection");
+    if (formData.brand) c.add("Brand Selection");
+    if (formData.price > 0) c.add("Pricing & Stock");
+    if (formData.mainImage) c.add("Images");
+    if (formData.platform.length > 0) c.add("Platforms & Genres");
+    if (formData.features.length > 0) c.add("Features");
+    if (formData.publisher) c.add("Brand & Publisher");
+    if (formData.ageRange.min > 0) c.add("Age Range & Players");
+    if (formData.weight > 0) c.add("Dimensions & Weight");
+    if (formData.rating) c.add("Rating");
+    if (formData.storageRequired) c.add("Storage");
+    if (formData.offerType !== "none") c.add("Offer Settings");
+    if (formData.tags.length > 0) c.add("Tags");
+    if (formData.metaTitle && formData.metaDescription) c.add("SEO Meta Data");
+    setCompletedSections(c);
   }, [formData]);
 
-  // Handle form input changes
-  const handleChange = (
-    e: React.ChangeEvent<
-      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >,
-  ) => {
-    const { name, value, type } = e.target;
+  const TOTAL_SECTIONS = 14;
+  const progressPct = Math.round((completedSections.size / TOTAL_SECTIONS) * 100);
 
+  /* ------------------ handlers ------------------ */
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
     if (type === "checkbox") {
       const checked = (e.target as HTMLInputElement).checked;
       setFormData((prev) => ({ ...prev, [name]: checked }));
@@ -466,7 +495,7 @@ export default function AddProduct() {
       setFormData((prev) => ({
         ...prev,
         [parent]: {
-          ...(prev[parent as keyof ProductFormData] as Record<string, any>),
+          ...(prev[parent as keyof ProductFormData] as Record<string, unknown>),
           [child]: value,
         },
       }));
@@ -475,58 +504,45 @@ export default function AddProduct() {
     }
   };
 
-  // Handle number inputs
-  // Replace your current handleNumberChange with this:
   const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-
     if (name.includes(".")) {
-      // Handle nested objects like ageRange.min, players.max, etc.
       const [parent, child] = name.split(".");
       setFormData((prev) => ({
         ...prev,
         [parent]: {
-          ...(prev[parent as keyof ProductFormData] as Record<string, any>),
+          ...(prev[parent as keyof ProductFormData] as Record<string, unknown>),
           [child]: parseFloat(value) || 0,
         },
       }));
     } else {
-      // Handle regular number inputs
       setFormData((prev) => ({ ...prev, [name]: parseFloat(value) || 0 }));
     }
   };
 
-  // Add item to array
   const addToArray = (
     field: "platform" | "genre" | "features" | "tags" | "metaKeywords",
-    value: string,
+    value: string
   ) => {
-    if (value.trim()) {
-      setFormData((prev) => ({
-        ...prev,
-        [field]: [...(prev[field] as string[]), value.trim()],
-      }));
-
-      // Clear input
-      if (field === "platform") setPlatformInput("");
-      if (field === "genre") setGenreInput("");
-      if (field === "features") setFeatureInput("");
-      if (field === "tags") setTagInput("");
-      if (field === "metaKeywords") setKeywordInput("");
-    }
-  };
-
-  // Remove item from array
-  const removeFromArray = (field: string, index: number) => {
+    if (!value.trim()) return;
     setFormData((prev) => ({
       ...prev,
-      [field]: (prev[field as keyof ProductFormData] as any[]).filter(
-        (_, i) => i !== index,
-      ),
+      [field]: [...(prev[field] as string[]), value.trim()],
+    }));
+    if (field === "platform") setPlatformInput("");
+    if (field === "genre") setGenreInput("");
+    if (field === "features") setFeatureInput("");
+    if (field === "tags") setTagInput("");
+    if (field === "metaKeywords") setKeywordInput("");
+  };
+
+  const removeFromArray = (field: "images" | "platform" | "genre" | "features" | "tags" | "metaKeywords", index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      [field]: (prev[field] as unknown[]).filter((_, i) => i !== index),
     }));
   };
 
-  // Handle brand selection
   const handleBrandChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const brandId = e.target.value;
     const selectedBrand = brands.find((b) => b._id === brandId);
@@ -537,23 +553,15 @@ export default function AddProduct() {
     }));
   };
 
-  // Handle back navigation
-  const handleBack = () => {
-    router.push("/admin/all-products");
-  };
+  const handleBack = () => router.push("/admin/all-products");
 
-  // Handle form submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const invalidVariant = formData.variants.some(
       (variant) =>
         (!variant.label.trim() &&
-          !variant.attributes.some(
-            (attribute) => attribute.name.trim() && attribute.value.trim(),
-          )) ||
-        variant.attributes.some(
-          (attribute) => Boolean(attribute.name.trim()) !== Boolean(attribute.value.trim()),
-        ),
+          !variant.attributes.some((a) => a.name.trim() && a.value.trim())) ||
+        variant.attributes.some((a) => Boolean(a.name.trim()) !== Boolean(a.value.trim()))
     );
     if (invalidVariant) {
       showToast("Each variant needs a label or a complete option name and value.", "error");
@@ -561,1528 +569,1218 @@ export default function AddProduct() {
     }
     setLoading(true);
     setError(null);
-
     try {
-      // Prepare final data
       const productData = {
         ...formData,
-        variants: formData.variants.map((variant) => ({
-          ...variant,
-          attributes: variant.attributes.filter(
-            (attribute) => attribute.name.trim() && attribute.value.trim(),
-          ),
+        variants: formData.variants.map((v) => ({
+          ...v,
+          attributes: v.attributes.filter((a) => a.name.trim() && a.value.trim()),
         })),
         category: formData.subCategory || formData.category,
         subCategory: undefined,
-        brandName: undefined, // Remove from final payload
+        brandName: undefined,
       };
-
-      console.log("Submitting product data:", productData);
-
-      const response = await fetch(
-        `${API_ROOT_URL}/products`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(productData),
+      const res = await fetch(`${API_ROOT_URL}/products`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-      );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to create product");
-      }
-
+        body: JSON.stringify(productData),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to create product");
       showToast("Product created successfully!", "success");
       setSuccess(true);
-
-      setTimeout(() => {
-        router.push("/admin/all-products");
-      }, 2000);
+      setTimeout(() => router.push("/admin/all-products"), 2000);
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to create product";
-      setError(errorMessage);
-      showToast(errorMessage, "error");
+      const msg = err instanceof Error ? err.message : "Failed to create product";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
   };
 
-  // Get category name by ID
-  const getCategoryName = (id: string) => {
-    const category = categories.find((cat) => cat._id === id);
-    return category ? category.name : "";
-  };
+  const getCategoryName = (id: string) =>
+    categories.find((c) => c._id === id)?.name || "";
+  const getBrandName = (id: string) => brands.find((b) => b._id === id)?.name || "";
 
-  // Get brand name by ID
-  const getBrandName = (id: string) => {
-    const brand = brands.find((b) => b._id === id);
-    return brand ? brand.name : "";
-  };
+  const selectedBrandLogo = brands.find((b) => b._id === formData.brand)?.logo;
 
-  // Calculate progress percentage
-  const totalSections = 14;
-  const progressPercentage = (completedSections.size / totalSections) * 100;
-
-  // Render section with completion indicator
-  const renderSection = (
-    title: string,
-    content: React.ReactNode,
-    required: boolean = false,
-  ) => {
-    const isCompleted = completedSections.has(title);
-
-    return (
-      <div
-        className={`bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border ${
-          isCompleted
-            ? "border-green-300 dark:border-green-700"
-            : "border-admin-gray-200 dark:border-admin-gray-700"
-        } p-6 transition-all hover:shadow-md`}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white flex items-center gap-2">
-            {title}
-            {required && <span className="text-red-500 text-sm">*</span>}
-          </h2>
-          {isCompleted && (
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-              <CheckIcon className="w-4 h-4 mr-1" />
-              Completed
-            </span>
-          )}
-        </div>
-        {content}
-      </div>
-    );
-  };
-
+  /* ------------------ render ------------------ */
   return (
     <>
-      <PageMeta
-        title="Add Product | GamersBD Admin"
-        description="Add new product"
-      />
+      <PageMeta title="Add Product | GamersBD Admin" description="Add new product" />
       <PageBreadcrumb pageTitle="Add Product" />
 
-      {/* Toast Notification */}
+      {/* Toast */}
       {toast.show && (
         <div
-          className={`fixed top-4 right-4 z-[100] p-4 rounded-lg shadow-lg transition-all transform animate-slide-in ${
-            toast.type === "success"
-              ? "bg-green-50 dark:bg-green-900/30 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800"
-              : "bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800"
-          }`}
+          className={`fixed bottom-6 right-6 z-[100] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.type === "success" ? "bg-emerald-600" : "bg-rose-600"
+            }`}
+          style={{ animation: "toastIn .25s ease-out" }}
         >
-          <div className="flex items-center gap-2">
-            {toast.type === "success" ? (
-              <CheckIcon className="w-5 h-5 text-green-600 dark:text-green-400" />
-            ) : (
-              <XMarkIcon className="w-5 h-5 text-red-600 dark:text-red-400" />
-            )}
-            <p className="text-sm font-medium">{toast.message}</p>
-          </div>
-        </div>
-      )}
-
-      {/* Success Message */}
-      {success && (
-        <div className="mb-6 p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg">
-          <p className="text-green-700 dark:text-green-300 font-medium">
-            Product created successfully! Redirecting to products list...
-          </p>
-        </div>
-      )}
-
-      {/* Header with Back Button */}
-      <div className="mb-6">
-        <div className="flex items-center gap-3 mb-4">
+          {toast.type === "success" ? (
+            <CheckCircleIcon className="h-4 w-4" />
+          ) : (
+            <XCircleIcon className="h-4 w-4" />
+          )}
+          <span className="flex-1">{toast.message}</span>
           <button
-            onClick={handleBack}
-            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 bg-admin-white dark:bg-admin-gray-800 border border-admin-gray-200 dark:border-admin-gray-700 rounded-lg hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700 hover:text-admin-gray-900 dark:hover:text-admin-white transition-all duration-200 shadow-sm hover:shadow"
+            onClick={() => setToast({ show: false, message: "", type: "success" })}
+            className="rounded p-0.5 hover:bg-white/10"
+            aria-label="Dismiss"
           >
-            <ArrowLeftIcon className="w-4 h-4" />
-            <span className="hidden sm:inline">Back to Products</span>
+            <XMarkIcon className="h-4 w-4" />
           </button>
+        </div>
+      )}
 
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-              <ShoppingBagIcon className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+          {/* Header */}
+          <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <button
+                onClick={handleBack}
+                className="mb-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-slate-500 transition hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+              >
+                <ArrowLeftIcon className="h-3.5 w-3.5" /> Back to products
+              </button>
+              <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <ShoppingBagIcon className="h-3.5 w-3.5" /> New product
+              </div>
+              <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                Add Product
+              </h1>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Fill in the details below. Progress saves as you go.
+              </p>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-              Add New Product
-            </h1>
-          </div>
-        </div>
 
-        {/* Progress Bar */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg p-4 border border-admin-gray-200 dark:border-admin-gray-700 mb-4">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300">
-              Completion Progress
-            </span>
-            <span className="text-sm font-medium text-blue-600 dark:text-blue-400">
-              {completedSections.size}/{totalSections} sections completed
-            </span>
-          </div>
-          <div className="w-full bg-admin-gray-200 dark:bg-admin-gray-700 rounded-full h-2.5">
-            <div
-              className="bg-blue-600 h-2.5 rounded-full transition-all duration-300"
-              style={{ width: `${progressPercentage}%` }}
-            ></div>
-          </div>
-        </div>
-
-        {/* Breadcrumb */}
-        <nav
-          className="flex items-center gap-2 text-sm"
-          aria-label="Breadcrumb"
-        >
-          <ol className="flex items-center flex-wrap gap-2">
-            <li>
-              <a
-                href="/dashboard"
-                className="flex items-center gap-1 text-admin-gray-500 dark:text-admin-gray-400 hover:text-admin-gray-700 dark:hover:text-admin-gray-300 transition-colors"
-              >
-                <HomeIcon className="w-4 h-4" />
-                <span className="hidden sm:inline">Dashboard</span>
-              </a>
-            </li>
-            <li className="flex items-center">
-              <svg
-                className="w-4 h-4 text-admin-gray-400 dark:text-admin-gray-600"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                  clipRule="evenodd"
+            {/* Progress card */}
+            <div className="w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:w-64 dark:border-slate-800 dark:bg-slate-900">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="font-medium text-slate-600 dark:text-slate-300">
+                  Progress
+                </span>
+                <span className="font-semibold text-orange-600 dark:text-orange-400">
+                  {completedSections.size}/{TOTAL_SECTIONS}
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-orange-500 to-red-500 transition-all duration-500"
+                  style={{ width: `${progressPct}%` }}
                 />
-              </svg>
-              <a
-                href="/products"
-                className="ml-2 text-admin-gray-500 dark:text-admin-gray-400 hover:text-admin-gray-700 dark:hover:text-admin-gray-300 transition-colors"
-              >
-                Products
-              </a>
-            </li>
-            <li className="flex items-center">
-              <svg
-                className="w-4 h-4 text-admin-gray-400 dark:text-admin-gray-600"
-                fill="currentColor"
-                viewBox="0 0 20 20"
-              >
-                <path
-                  fillRule="evenodd"
-                  d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                  clipRule="evenodd"
-                />
-              </svg>
-              <span
-                className="ml-2 text-admin-gray-700 dark:text-admin-gray-300 font-medium"
-                aria-current="page"
-              >
-                Add New Product
-              </span>
-            </li>
-          </ol>
-        </nav>
-      </div>
+              </div>
+            </div>
+          </header>
 
-      <div className="flex gap-6">
-        {/* Left Sidebar Tabs */}
-        <div className="w-64 flex-shrink-0">
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-2 sticky top-4">
-            {tabs.map((tab) => {
-              const hasCompletedSection = tab.sections.some((s) =>
-                completedSections.has(s),
-              );
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all ${
-                    activeTab === tab.id
-                      ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
-                      : "text-admin-gray-600 dark:text-admin-gray-400 hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50"
-                  }`}
-                >
-                  <span
-                    className={
-                      activeTab === tab.id
-                        ? "text-blue-600 dark:text-blue-400"
-                        : "text-admin-gray-400 dark:text-admin-gray-500"
-                    }
-                  >
-                    {tab.icon}
-                  </span>
-                  <span className="flex-1 text-left">{tab.name}</span>
-                  {hasCompletedSection && (
-                    <CheckIcon className="w-4 h-4 text-green-500" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+          {/* Success banner */}
+          {success && (
+            <div className="mb-6 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <CheckCircleIcon className="h-4 w-4" />
+              Product created successfully! Redirecting…
+            </div>
+          )}
 
-        {/* Main Form Content */}
-        <div className="flex-1">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Basic Info Tab */}
-            {activeTab === "basic" && (
-              <>
-                {renderSection(
-                  "Basic Information",
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="col-span-2">
-                      <Label htmlFor="name">
-                        Product Name <span className="text-red-500">*</span>
-                      </Label>
-                      <Input
-                        type="text"
-                        id="name"
-                        name="name"
-                        value={formData.name}
-                        onChange={handleChange}
-                        placeholder="Enter product name"
-                        required
-                      />
-                    </div>
+          {/* Error banner */}
+          {error && (
+            <div className="mb-6 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+              <XCircleIcon className="mt-0.5 h-4 w-4 flex-none" />
+              {error}
+            </div>
+          )}
 
-                    <div>
-                      <Label htmlFor="sku">
-                        SKU <span className="text-red-500">*</span>
-                      </Label>
-                      <Input
-                        type="text"
-                        id="sku"
-                        name="sku"
-                        value={formData.sku}
-                        onChange={handleChange}
-                        placeholder="Enter SKU"
-                        required
-                      />
-                    </div>
-
-                    <div>
-                      <Label htmlFor="type">Product Type</Label>
-                      <select
-                        id="type"
-                        name="type"
-                        value={formData.type}
-                        onChange={handleChange}
-                        className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                      >
-                        <option value="game">Game</option>
-                        <option value="toy">Toy</option>
-                        <option value="accessory">Accessory</option>
-                        <option value="console">Console</option>
-                        <option value="board-game">Board Game</option>
-                        <option value="card-game">Card Game</option>
-                      </select>
-                    </div>
-
-                    <div className="col-span-2">
-                      <Label htmlFor="shortDescription">
-                        Short Description
-                      </Label>
-                      <Input
-                        type="text"
-                        id="shortDescription"
-                        name="shortDescription"
-                        value={formData.shortDescription}
-                        onChange={handleChange}
-                        placeholder="Brief description (max 200 characters)"
-                      />
-                    </div>
-
-                    <div className="col-span-2">
-                      <Label htmlFor="description">Full Description</Label>
-                      <textarea
-                        id="description"
-                        name="description"
-                        value={formData.description}
-                        onChange={handleChange}
-                        rows={5}
-                        className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        placeholder="Enter full product description"
-                      />
-                    </div>
-                  </div>,
-                  true,
-                )}
-
-                {renderSection(
-                  "Category Selection",
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <Label htmlFor="category">
-                        Parent Category <span className="text-red-500">*</span>
-                      </Label>
-                      <select
-                        id="category"
-                        name="category"
-                        value={formData.category}
-                        onChange={handleChange}
-                        className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        required
-                      >
-                        <option value="">Select a parent category</option>
-                        {parentCategories.map((cat) => (
-                          <option key={cat._id} value={cat._id}>
-                            {cat.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <Label htmlFor="subCategory">
-                        Sub Category (Optional)
-                      </Label>
-                      <select
-                        id="subCategory"
-                        name="subCategory"
-                        value={formData.subCategory}
-                        onChange={handleChange}
-                        className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        disabled={
-                          !formData.category || subCategories.length === 0
-                        }
-                      >
-                        <option value="">Select a subcategory</option>
-                        {subCategories.map((sub) => (
-                          <option key={sub._id} value={sub._id}>
-                            {sub.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {(formData.category || formData.subCategory) && (
-                      <div className="col-span-2 p-3 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
-                        <p className="text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                          <span className="font-medium">Selected: </span>
-                          {formData.subCategory ? (
-                            <>
-                              <span className="text-blue-600 dark:text-blue-400">
-                                {getCategoryName(formData.category)}
-                              </span>
-                              <span className="mx-2">→</span>
-                              <span className="text-green-600 dark:text-green-400">
-                                {getCategoryName(formData.subCategory)}
-                              </span>
-                            </>
-                          ) : (
-                            <span className="text-blue-600 dark:text-blue-400">
-                              {getCategoryName(formData.category)}
-                            </span>
+          <div className="flex flex-col gap-6 lg:flex-row">
+            {/* Sidebar tabs */}
+            <aside className="lg:w-64 lg:flex-none">
+              <div className="lg:sticky lg:top-24">
+                <div className="rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+                    {TABS.map((tab) => {
+                      const Icon = tab.icon;
+                      const tabComplete = tabSections(tab.id).every((s) =>
+                        completedSections.has(s)
+                      );
+                      const isActive = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${isActive
+                              ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30"
+                              : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                            }`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          <span className="whitespace-nowrap lg:whitespace-normal lg:text-left">
+                            {tab.name}
+                          </span>
+                          {tabComplete && (
+                            <CheckCircleIcon className="ml-auto hidden h-4 w-4 shrink-0 text-emerald-500 lg:block" />
                           )}
-                        </p>
-                      </div>
-                    )}
-                  </div>,
-                  true,
-                )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </aside>
 
-                {renderSection(
-                  "Brand Selection",
-                  <div>
-                    <Label htmlFor="brand">
-                      Brand <span className="text-red-500">*</span>
-                    </Label>
-                    <select
-                      id="brand"
-                      name="brand"
-                      value={formData.brand}
-                      onChange={handleBrandChange}
-                      className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
+            {/* Form */}
+            <div className="min-w-0 flex-1">
+              <form onSubmit={handleSubmit} className="space-y-6 pb-28">
+                {/* ============ BASIC ============ */}
+                {activeTab === "basic" && (
+                  <>
+                    <SectionCard
+                      title="Basic Information"
                       required
-                      disabled={brandsLoading}
+                      completed={completedSections.has("Basic Information")}
                     >
-                      <option value="">
-                        {brandsLoading ? "Loading brands..." : "Select a brand"}
-                      </option>
-                      {brands.map((brand) => (
-                        <option key={brand._id} value={brand._id}>
-                          {brand.name} {brand.isPopular ? "⭐" : ""}{" "}
-                          {brand.productCount
-                            ? `(${brand.productCount} products)`
-                            : ""}
-                        </option>
-                      ))}
-                    </select>
-                    {formData.brand && (
-                      <div className="mt-2 flex items-center gap-2">
-                        {brands.find((b) => b._id === formData.brand)?.logo && (
-                          <img
-                            src={
-                              brands.find((b) => b._id === formData.brand)
-                                ?.logo || ""
-                            }
-                            alt="Brand logo"
-                            className="w-8 h-8 object-contain rounded"
-                          />
-                        )}
-                        <span className="text-sm text-admin-gray-600 dark:text-admin-gray-400">
-                          Selected: {getBrandName(formData.brand)}
-                        </span>
-                      </div>
-                    )}
-                  </div>,
-                  true,
-                )}
-              </>
-            )}
-
-            {/* Pricing Tab */}
-            {activeTab === "pricing" && (
-              <>
-                {renderSection(
-                  "Pricing & Stock",
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <div>
-                        <Label htmlFor="price">
-                          Regular Price <span className="text-red-500">*</span>
-                        </Label>
-                        <Input
-                          type="number"
-                          id="price"
-                          name="price"
-                          value={formData.price}
-                          onChange={handleNumberChange}
-                          placeholder="0"
-                          min="0"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <Label htmlFor="currency">Currency</Label>
-                        <select
-                          id="currency"
-                          name="currency"
-                          value={formData.currency}
-                          onChange={handleChange}
-                          className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        >
-                          <option value="BDT">BDT (৳)</option>
-                          <option value="USD">USD ($)</option>
-                          <option value="EUR">EUR (€)</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <Label htmlFor="stock">Stock Quantity</Label>
-                        <Input
-                          type="number"
-                          id="stock"
-                          name="stock"
-                          value={formData.stock}
-                          onChange={handleNumberChange}
-                          placeholder="0"
-                          min="0"
-                        />
-                      </div>
-
-                      <div>
-                        <Label htmlFor="availability">Availability</Label>
-                        <select
-                          id="availability"
-                          name="availability"
-                          value={formData.availability}
-                          onChange={handleChange}
-                          className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        >
-                          <option value="in-stock">In Stock</option>
-                          <option value="out-of-stock">Out of Stock</option>
-                          <option value="pre-order">Pre-Order</option>
-                          <option value="coming-soon">Coming Soon</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <Label htmlFor="warrantyMonths">Warranty (months)</Label>
-                        <Input
-                          type="number"
-                          id="warrantyMonths"
-                          name="warrantyMonths"
-                          value={formData.warrantyMonths}
-                          onChange={handleNumberChange}
-                          min="0"
-                          max="120"
-                        />
-                      </div>
-
-                      <div>
-                        <Label htmlFor="expiresAt">Expiry date (if applicable)</Label>
-                        <Input
-                          type="date"
-                          id="expiresAt"
-                          name="expiresAt"
-                          value={formData.expiresAt}
-                          onChange={handleChange}
-                        />
-                      </div>
-
-                      <div className="flex flex-col gap-3">
-                        {([
-                          ["isPerishable", "Perishable product"],
-                          ["isHygieneProduct", "Hygiene product"],
-                          ["isFinalSale", "Final sale / non-returnable"],
-                        ] as const).map(([field, label]) => (
-                          <label key={field} className="flex items-center gap-2 text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                            <input
-                              type="checkbox"
-                              name={field}
-                              checked={formData[field]}
-                              onChange={handleChange}
-                              className="h-4 w-4 rounded border-admin-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            {label}
-                          </label>
-                        ))}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          id="isOnSale"
-                          name="isOnSale"
-                          checked={formData.isOnSale}
-                          onChange={handleChange}
-                          className="w-4 h-4 text-blue-600 border-admin-gray-300 rounded focus:ring-blue-500"
-                        />
-                        <Label htmlFor="isOnSale">
-                          This product is on sale
-                        </Label>
-                      </div>
-                    </div>
-
-                    {formData.isOnSale && (
-                      <div className="mt-4 grid grid-cols-1 md:grid-cols-4 gap-6 p-4 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg">
-                        <div>
-                          <Label htmlFor="discountPrice">Discount Price</Label>
-                          <Input
-                            type="number"
-                            id="discountPrice"
-                            name="discountPrice"
-                            value={formData.discountPrice}
-                            onChange={handleNumberChange}
-                            placeholder="0"
-                            min="0"
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="discountPercentage">Discount %</Label>
-                          <Input
-                            type="number"
-                            id="discountPercentage"
-                            name="discountPercentage"
-                            value={formData.discountPercentage}
-                            onChange={handleNumberChange}
-                            placeholder="0"
-                            min="0"
-                            max="100"
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="saleStartDate">Sale Start</Label>
-                          <Input
-                            type="datetime-local"
-                            id="saleStartDate"
-                            name="saleStartDate"
-                            value={formData.saleStartDate}
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Field label="Product Name" htmlFor="name" required className="md:col-span-2">
+                          <TextInput
+                            id="name"
+                            name="name"
+                            value={formData.name}
                             onChange={handleChange}
+                            placeholder="e.g. God of War Ragnarök"
+                            required
                           />
-                        </div>
-                        <div>
-                          <Label htmlFor="saleEndDate">Sale End</Label>
-                          <Input
-                            type="datetime-local"
-                            id="saleEndDate"
-                            name="saleEndDate"
-                            value={formData.saleEndDate}
+                        </Field>
+                        <Field label="SKU" htmlFor="sku" required>
+                          <TextInput
+                            id="sku"
+                            name="sku"
+                            value={formData.sku}
                             onChange={handleChange}
+                            placeholder="GOW-RAG-PS5"
+                            required
                           />
-                        </div>
+                        </Field>
+                        <Field label="Product Type" htmlFor="type">
+                          <Select id="type" name="type" value={formData.type} onChange={handleChange}>
+                            <option value="game">Game</option>
+                            <option value="toy">Toy</option>
+                            <option value="accessory">Accessory</option>
+                            <option value="console">Console</option>
+                            <option value="board-game">Board Game</option>
+                            <option value="card-game">Card Game</option>
+                          </Select>
+                        </Field>
+                        <Field label="Short Description" htmlFor="shortDescription" className="md:col-span-2">
+                          <TextInput
+                            id="shortDescription"
+                            name="shortDescription"
+                            value={formData.shortDescription}
+                            onChange={handleChange}
+                            placeholder="Brief tagline (max 200 chars)"
+                          />
+                        </Field>
+                        <Field label="Full Description" htmlFor="description" className="md:col-span-2">
+                          <TextArea
+                            id="description"
+                            name="description"
+                            value={formData.description}
+                            onChange={handleChange}
+                            rows={5}
+                            placeholder="Describe the product in detail"
+                          />
+                        </Field>
                       </div>
-                    )}
-                    <ProductVariantsEditor
-                      variants={formData.variants}
-                      onChange={(variants) =>
-                        setFormData((previous) => ({ ...previous, variants }))
-                      }
-                    />
-                  </div>,
-                  true,
-                )}
-              </>
-            )}
+                    </SectionCard>
 
-            {/* Media Tab */}
-            {activeTab === "media" && (
-              <>
-                {renderSection(
-                  "Images",
-                  <div className="space-y-6">
-                    {/* Main Image */}
-                    <div>
-                      <Label>
-                        Main Image <span className="text-red-500">*</span>
-                      </Label>
-                      <div className="flex flex-col gap-3">
-                        <div className="relative">
-                          <input
-                            type="file"
-                            id="mainImageUpload"
-                            accept="image/jpeg,image/png,image/gif,image/webp"
-                            className="hidden"
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                if (file.size > 5 * 1024 * 1024) {
-                                  showToast(
-                                    "Image size should be less than 5MB",
-                                    "error",
-                                  );
-                                  return;
-                                }
-                                try {
-                                  const imageUrl = await uploadImage(file, token || undefined);
-                                  setFormData((prev) => ({
-                                    ...prev,
-                                    mainImage: imageUrl,
-                                  }));
-                                } catch (uploadError) {
-                                  showToast(
-                                    uploadError instanceof Error
-                                      ? uploadError.message
-                                      : "Failed to upload image",
-                                    "error",
-                                  );
-                                }
-                              }
-                            }}
-                          />
-                          <label
-                            htmlFor="mainImageUpload"
-                            className="flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed border-admin-gray-300 dark:border-admin-gray-600 rounded-lg cursor-pointer hover:border-blue-500 dark:hover:border-blue-400 transition-colors group"
+                    <SectionCard
+                      title="Category"
+                      required
+                      completed={completedSections.has("Category Selection")}
+                    >
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Field label="Parent Category" htmlFor="category" required>
+                          <Select
+                            id="category"
+                            name="category"
+                            value={formData.category}
+                            onChange={handleChange}
+                            required
                           >
-                            <PhotoIcon className="w-6 h-6 text-admin-gray-400 group-hover:text-blue-500 dark:group-hover:text-blue-400" />
-                            <span className="text-sm text-admin-gray-500 dark:text-admin-gray-400 group-hover:text-blue-500 dark:group-hover:text-blue-400">
-                              Click to upload main image
+                            <option value="">Select a parent category</option>
+                            {parentCategories.map((c) => (
+                              <option key={c._id} value={c._id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="Sub Category" htmlFor="subCategory" hint="Optional">
+                          <Select
+                            id="subCategory"
+                            name="subCategory"
+                            value={formData.subCategory}
+                            onChange={handleChange}
+                            disabled={!formData.category || subCategories.length === 0}
+                          >
+                            <option value="">Select a subcategory</option>
+                            {subCategories.map((s) => (
+                              <option key={s._id} value={s._id}>
+                                {s.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        {(formData.category || formData.subCategory) && (
+                          <div className="md:col-span-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm dark:border-blue-500/30 dark:bg-blue-500/10">
+                            <span className="font-medium text-blue-800 dark:text-blue-300">
+                              Selected:{" "}
                             </span>
-                          </label>
-                        </div>
-
-                        {formData.mainImage && (
-                          <div className="relative inline-block">
-                            <div className="w-32 h-32 border-2 border-blue-500 rounded-lg overflow-hidden">
-                              <img
-                                src={formData.mainImage}
-                                alt="Main preview"
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  mainImage: "",
-                                }))
-                              }
-                              className="absolute -top-2 -right-2 bg-red-500 text-admin-white rounded-full p-1 hover:bg-red-600 transition shadow-lg"
-                            >
-                              <XMarkIcon className="w-4 h-4" />
-                            </button>
+                            <span className="text-slate-700 dark:text-slate-200">
+                              {getCategoryName(formData.category)}
+                              {formData.subCategory && (
+                                <> → {getCategoryName(formData.subCategory)}</>
+                              )}
+                            </span>
                           </div>
                         )}
                       </div>
-                    </div>
+                    </SectionCard>
 
-                    {/* Additional Images */}
-                    <div>
-                      <Label>Additional Images (Up to 5)</Label>
-                      <div className="flex flex-col gap-3">
-                        <div className="relative">
-                          <input
-                            type="file"
-                            id="additionalImagesUpload"
-                            accept="image/jpeg,image/png,image/gif,image/webp"
-                            multiple
-                            className="hidden"
-                            disabled={formData.images.length >= 5}
-                            onChange={async (e) => {
-                              const files = Array.from(e.target.files || []);
-                              if (formData.images.length + files.length > 5) {
-                                showToast(
-                                  "You can only upload up to 5 additional images.",
-                                  "error",
-                                );
-                                return;
-                              }
-                              const imageUrls: string[] = [];
-                              for (const file of files) {
-                                if (file.size > 5 * 1024 * 1024) {
-                                  showToast(
-                                    `Image ${file.name} is too large. Max 5MB`,
-                                    "error",
-                                  );
-                                  continue;
-                                }
-                                try {
-                                  imageUrls.push(await uploadImage(file, token || undefined));
-                                } catch (uploadError) {
-                                  showToast(
-                                    uploadError instanceof Error
-                                      ? uploadError.message
-                                      : `Failed to upload ${file.name}`,
-                                    "error",
-                                  );
-                                }
-                              }
-                              if (imageUrls.length) {
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  images: [...prev.images, ...imageUrls].slice(0, 5),
-                                }));
-                              }
-                            }}
-                          />
-                          <label
-                            htmlFor="additionalImagesUpload"
-                            className={`flex items-center justify-center gap-2 w-full p-4 border-2 border-dashed rounded-lg cursor-pointer transition-colors group ${
-                              formData.images.length >= 5
-                                ? "border-admin-gray-200 dark:border-admin-gray-700 bg-admin-gray-50 dark:bg-admin-gray-800/50 cursor-not-allowed"
-                                : "border-admin-gray-300 dark:border-admin-gray-600 hover:border-blue-500 dark:hover:border-blue-400"
-                            }`}
-                          >
-                            <PhotoIcon
-                              className={`w-6 h-6 ${
-                                formData.images.length >= 5
-                                  ? "text-admin-gray-300 dark:text-admin-gray-600"
-                                  : "text-admin-gray-400 group-hover:text-blue-500 dark:group-hover:text-blue-400"
-                              }`}
+                    <SectionCard
+                      title="Brand"
+                      required
+                      completed={completedSections.has("Brand Selection")}
+                    >
+                      <Field label="Brand" htmlFor="brand" required>
+                        <Select
+                          id="brand"
+                          name="brand"
+                          value={formData.brand}
+                          onChange={handleBrandChange}
+                          required
+                          disabled={brandsLoading}
+                        >
+                          <option value="">
+                            {brandsLoading ? "Loading brands…" : "Select a brand"}
+                          </option>
+                          {brands.map((b) => (
+                            <option key={b._id} value={b._id}>
+                              {b.name}
+                              {b.isPopular ? " ⭐" : ""}
+                              {b.productCount ? ` (${b.productCount})` : ""}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                      {formData.brand && (
+                        <div className="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                          {selectedBrandLogo && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={selectedBrandLogo}
+                              alt=""
+                              className="h-8 w-8 rounded object-contain ring-1 ring-slate-200 dark:ring-slate-700"
                             />
-                            <span
-                              className={`text-sm ${
-                                formData.images.length >= 5
-                                  ? "text-admin-gray-400 dark:text-admin-gray-500"
-                                  : "text-admin-gray-500 dark:text-admin-gray-400 group-hover:text-blue-500 dark:group-hover:text-blue-400"
-                              }`}
-                            >
-                              {formData.images.length >= 5
-                                ? "Maximum 5 images reached"
-                                : `Click to upload additional images (${formData.images.length}/5)`}
-                            </span>
-                          </label>
+                          )}
+                          <span>Selected: <strong>{getBrandName(formData.brand)}</strong></span>
                         </div>
+                      )}
+                    </SectionCard>
+                  </>
+                )}
 
-                        {formData.images.length > 0 && (
-                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 mt-4">
-                            {formData.images.map((img, index) => (
-                              <div key={index} className="relative group">
-                                <div className="aspect-square border-2 border-admin-gray-200 dark:border-admin-gray-700 rounded-lg overflow-hidden bg-admin-gray-50 dark:bg-admin-gray-800">
+                {/* ============ PRICING ============ */}
+                {activeTab === "pricing" && (
+                  <SectionCard
+                    title="Pricing & Stock"
+                    required
+                    completed={completedSections.has("Pricing & Stock")}
+                  >
+                    <div className="space-y-5">
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <Field label="Regular Price" htmlFor="price" required>
+                          <TextInput
+                            type="number"
+                            id="price"
+                            name="price"
+                            value={formData.price}
+                            onChange={handleNumberChange}
+                            min={0}
+                            required
+                          />
+                        </Field>
+                        <Field label="Currency" htmlFor="currency">
+                          <Select id="currency" name="currency" value={formData.currency} onChange={handleChange}>
+                            <option value="BDT">BDT (৳)</option>
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                          </Select>
+                        </Field>
+                        <Field label="Stock Quantity" htmlFor="stock">
+                          <TextInput
+                            type="number"
+                            id="stock"
+                            name="stock"
+                            value={formData.stock}
+                            onChange={handleNumberChange}
+                            min={0}
+                          />
+                        </Field>
+                        <Field label="Availability" htmlFor="availability">
+                          <Select
+                            id="availability"
+                            name="availability"
+                            value={formData.availability}
+                            onChange={handleChange}
+                          >
+                            <option value="in-stock">In Stock</option>
+                            <option value="out-of-stock">Out of Stock</option>
+                            <option value="pre-order">Pre-Order</option>
+                            <option value="coming-soon">Coming Soon</option>
+                          </Select>
+                        </Field>
+                        <Field label="Warranty (months)" htmlFor="warrantyMonths">
+                          <TextInput
+                            type="number"
+                            id="warrantyMonths"
+                            name="warrantyMonths"
+                            value={formData.warrantyMonths}
+                            onChange={handleNumberChange}
+                            min={0}
+                            max={120}
+                          />
+                        </Field>
+                        <Field label="Expiry Date" htmlFor="expiresAt">
+                          <TextInput
+                            type="date"
+                            id="expiresAt"
+                            name="expiresAt"
+                            value={formData.expiresAt}
+                            onChange={handleChange}
+                          />
+                        </Field>
+                      </div>
+
+                      <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                        <Checkbox
+                          id="isPerishable"
+                          name="isPerishable"
+                          label="Perishable product"
+                          checked={formData.isPerishable}
+                          onChange={handleChange}
+                        />
+                        <Checkbox
+                          id="isHygieneProduct"
+                          name="isHygieneProduct"
+                          label="Hygiene product"
+                          checked={formData.isHygieneProduct}
+                          onChange={handleChange}
+                        />
+                        <Checkbox
+                          id="isFinalSale"
+                          name="isFinalSale"
+                          label="Final sale / non-returnable"
+                          checked={formData.isFinalSale}
+                          onChange={handleChange}
+                        />
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                        <Checkbox
+                          id="isOnSale"
+                          name="isOnSale"
+                          label="This product is on sale"
+                          checked={formData.isOnSale}
+                          onChange={handleChange}
+                        />
+                        {formData.isOnSale && (
+                          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-4">
+                            <Field label="Discount Price" htmlFor="discountPrice">
+                              <TextInput
+                                type="number"
+                                id="discountPrice"
+                                name="discountPrice"
+                                value={formData.discountPrice}
+                                onChange={handleNumberChange}
+                                min={0}
+                              />
+                            </Field>
+                            <Field label="Discount %" htmlFor="discountPercentage">
+                              <TextInput
+                                type="number"
+                                id="discountPercentage"
+                                name="discountPercentage"
+                                value={formData.discountPercentage}
+                                onChange={handleNumberChange}
+                                min={0}
+                                max={100}
+                              />
+                            </Field>
+                            <Field label="Sale Start" htmlFor="saleStartDate">
+                              <TextInput
+                                type="datetime-local"
+                                id="saleStartDate"
+                                name="saleStartDate"
+                                value={formData.saleStartDate}
+                                onChange={handleChange}
+                              />
+                            </Field>
+                            <Field label="Sale End" htmlFor="saleEndDate">
+                              <TextInput
+                                type="datetime-local"
+                                id="saleEndDate"
+                                name="saleEndDate"
+                                value={formData.saleEndDate}
+                                onChange={handleChange}
+                              />
+                            </Field>
+                          </div>
+                        )}
+                      </div>
+
+                      <ProductVariantsEditor
+                        variants={formData.variants}
+                        onChange={(variants) =>
+                          setFormData((prev) => ({ ...prev, variants }))
+                        }
+                      />
+                    </div>
+                  </SectionCard>
+                )}
+
+                {/* ============ MEDIA ============ */}
+                {activeTab === "media" && (
+                  <>
+                    <SectionCard
+                      title="Images"
+                      required
+                      completed={completedSections.has("Images")}
+                    >
+                      <div className="space-y-6">
+                        {/* Main image */}
+                        <Field label="Main Image" required>
+                          <div className="flex flex-col gap-3">
+                            <label
+                              htmlFor="mainImageUpload"
+                              className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 px-4 py-8 text-center transition hover:border-orange-500 hover:bg-orange-50/40 dark:border-slate-700 dark:bg-slate-800/40 dark:hover:border-orange-500 dark:hover:bg-orange-500/5"
+                            >
+                              <PhotoIcon className="h-8 w-8 text-slate-400" />
+                              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                                Click to upload main image
+                              </p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                JPG, PNG, WEBP · max 5 MB
+                              </p>
+                            </label>
+                            <input
+                              id="mainImageUpload"
+                              type="file"
+                              accept="image/jpeg,image/png,image/gif,image/webp"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                if (file.size > 5 * 1024 * 1024)
+                                  return showToast("Image size should be less than 5 MB", "error");
+                                try {
+                                  const url = await uploadImage(file, token || undefined);
+                                  setFormData((prev) => ({ ...prev, mainImage: url }));
+                                } catch (err) {
+                                  showToast(
+                                    err instanceof Error ? err.message : "Failed to upload image",
+                                    "error"
+                                  );
+                                }
+                              }}
+                            />
+                            {formData.mainImage && (
+                              <div className="relative inline-block w-fit">
+                                <div className="h-32 w-32 overflow-hidden rounded-xl border border-slate-200 shadow-sm dark:border-slate-700">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
-                                    src={img}
-                                    alt={`Product ${index + 1}`}
-                                    className="w-full h-full object-cover"
+                                    src={formData.mainImage}
+                                    alt="Main preview"
+                                    className="h-full w-full object-cover"
                                   />
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    removeFromArray("images", index)
+                                    setFormData((prev) => ({ ...prev, mainImage: "" }))
                                   }
-                                  className="absolute -top-2 -right-2 bg-red-500 text-admin-white rounded-full p-1 hover:bg-red-600 transition shadow-lg opacity-0 group-hover:opacity-100"
+                                  className="absolute -right-2 -top-2 rounded-full bg-rose-500 p-1 text-white shadow-lg transition hover:bg-rose-600"
+                                  aria-label="Remove main image"
                                 >
-                                  <XMarkIcon className="w-4 h-4" />
+                                  <XMarkIcon className="h-4 w-4" />
                                 </button>
                               </div>
-                            ))}
+                            )}
                           </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>,
-                  true,
-                )}
-                {renderSection(
-                  "Product Videos",
-                  <div className="space-y-3">
-                    <Label htmlFor="productVideoUrl">Secure video URL (HTTPS)</Label>
-                    <div className="flex gap-2">
-                      <Input
-                        id="productVideoUrl"
-                        type="url"
-                        value={videoUrlInput}
-                        onChange={(event) => setVideoUrlInput(event.target.value)}
-                        placeholder="https://..."
-                      />
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          const url = videoUrlInput.trim();
-                          if (!/^https:\/\//i.test(url)) {
-                            showToast("Enter a secure HTTPS video URL", "error");
-                            return;
-                          }
-                          setFormData((previous) => ({
-                            ...previous,
-                            videos: previous.videos.includes(url)
-                              ? previous.videos
-                              : [...previous.videos, url],
-                          }));
-                          setVideoUrlInput("");
-                        }}
-                      >
-                        Add
-                      </Button>
-                    </div>
-                    {formData.videos.map((url, index) => (
-                      <div key={url} className="flex items-center justify-between gap-3 rounded-lg border border-admin-gray-200 p-3 dark:border-admin-gray-700">
-                        <a href={url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-600 dark:text-blue-400">
-                          {url}
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => setFormData((previous) => ({
-                            ...previous,
-                            videos: previous.videos.filter((_, current) => current !== index),
-                          }))}
-                          className="text-sm text-red-600 hover:text-red-700"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                  </div>,
-                  true,
-                )}
-              </>
-            )}
+                        </Field>
 
-            {/* Details Tab */}
-            {activeTab === "details" && (
-              <>
-                {renderSection(
-                  "Platforms & Genres",
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Platforms */}
-                    <div>
-                      <Label>Platforms</Label>
-                      <div className="flex gap-2 mb-2">
-                        <select
-                          value={platformInput}
-                          onChange={(e) => setPlatformInput(e.target.value)}
-                          className="flex-1 px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
+                        {/* Additional images */}
+                        <Field
+                          label={`Additional Images (${formData.images.length}/5)`}
+                          hint="Optional — shown in the product gallery"
                         >
-                          <option value="">Select platform</option>
-                          <option value="PS5">PS5</option>
-                          <option value="PS4">PS4</option>
-                          <option value="Xbox Series X">Xbox Series X</option>
-                          <option value="Xbox Series S">Xbox Series S</option>
-                          <option value="Xbox One">Xbox One</option>
-                          <option value="Nintendo Switch">
-                            Nintendo Switch
-                          </option>
-                          <option value="PC">PC</option>
-                          <option value="Mobile">Mobile</option>
-                          <option value="VR">VR</option>
-                        </select>
-                        <Button
-                          type="button"
-                          onClick={() => addToArray("platform", platformInput)}
-                          disabled={!platformInput}
-                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-admin-white rounded-lg disabled:opacity-50"
-                        >
-                          <PlusIcon className="w-5 h-5" />
-                        </Button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {formData.platform.map((item, index) => (
-                          <span
-                            key={index}
-                            className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded-full text-sm"
-                          >
-                            {item}
-                            <button
-                              type="button"
-                              onClick={() => removeFromArray("platform", index)}
-                              className="text-blue-600 dark:text-blue-400 hover:text-blue-800"
+                          <div className="space-y-3">
+                            <label
+                              htmlFor="additionalImagesUpload"
+                              className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-6 text-center transition ${formData.images.length >= 5
+                                  ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-800 dark:bg-slate-800/40"
+                                  : "border-slate-300 bg-slate-50/60 hover:border-orange-500 hover:bg-orange-50/40 dark:border-slate-700 dark:bg-slate-800/40 dark:hover:border-orange-500"
+                                }`}
                             >
-                              <XMarkIcon className="w-4 h-4" />
-                            </button>
-                          </span>
-                        ))}
+                              <PhotoIcon className="h-6 w-6 text-slate-400" />
+                              <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                                {formData.images.length >= 5
+                                  ? "Maximum reached"
+                                  : "Click to add more images"}
+                              </p>
+                            </label>
+                            <input
+                              id="additionalImagesUpload"
+                              type="file"
+                              accept="image/jpeg,image/png,image/gif,image/webp"
+                              multiple
+                              className="hidden"
+                              disabled={formData.images.length >= 5}
+                              onChange={async (e) => {
+                                const files = Array.from(e.target.files || []);
+                                if (formData.images.length + files.length > 5) {
+                                  showToast("Up to 5 additional images allowed", "error");
+                                  return;
+                                }
+                                const urls: string[] = [];
+                                for (const f of files) {
+                                  if (f.size > 5 * 1024 * 1024) {
+                                    showToast(`${f.name} is too large (max 5 MB)`, "error");
+                                    continue;
+                                  }
+                                  try {
+                                    urls.push(await uploadImage(f, token || undefined));
+                                  } catch (err) {
+                                    showToast(
+                                      err instanceof Error ? err.message : `Failed to upload ${f.name}`,
+                                      "error"
+                                    );
+                                  }
+                                }
+                                if (urls.length)
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    images: [...prev.images, ...urls].slice(0, 5),
+                                  }));
+                              }}
+                            />
+                            {formData.images.length > 0 && (
+                              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                                {formData.images.map((img, i) => (
+                                  <div key={i} className="group relative">
+                                    <div className="aspect-square overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img
+                                        src={img}
+                                        alt={`Preview ${i + 1}`}
+                                        className="h-full w-full object-cover"
+                                      />
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => removeFromArray("images", i)}
+                                      className="absolute -right-2 -top-2 rounded-full bg-rose-500 p-1 text-white opacity-0 shadow-lg transition group-hover:opacity-100"
+                                      aria-label="Remove image"
+                                    >
+                                      <TrashIcon className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </Field>
                       </div>
-                    </div>
+                    </SectionCard>
 
-                    {/* Genres */}
-                    <div>
-                      <Label>Genres</Label>
-                      <div className="flex gap-2 mb-2">
-                        <select
-                          value={genreInput}
-                          onChange={(e) => setGenreInput(e.target.value)}
-                          className="flex-1 px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        >
-                          <option value="">Select genre</option>
-                          <option value="Action">Action</option>
-                          <option value="Adventure">Adventure</option>
-                          <option value="RPG">RPG</option>
-                          <option value="Strategy">Strategy</option>
-                          <option value="Racing">Racing</option>
-                          <option value="Sports">Sports</option>
-                          <option value="Shooter">Shooter</option>
-                          <option value="Fighting">Fighting</option>
-                          <option value="Puzzle">Puzzle</option>
-                          <option value="Simulation">Simulation</option>
-                          <option value="Horror">Horror</option>
-                          <option value="Open World">Open World</option>
-                        </select>
-                        <Button
-                          type="button"
-                          onClick={() => addToArray("genre", genreInput)}
-                          disabled={!genreInput}
-                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-admin-white rounded-lg disabled:opacity-50"
-                        >
-                          <PlusIcon className="w-5 h-5" />
-                        </Button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {formData.genre.map((item, index) => (
-                          <span
-                            key={index}
-                            className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 rounded-full text-sm"
-                          >
-                            {item}
-                            <button
-                              type="button"
-                              onClick={() => removeFromArray("genre", index)}
-                              className="text-purple-600 dark:text-purple-400 hover:text-purple-800"
-                            >
-                              <XMarkIcon className="w-4 h-4" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>,
-                )}
-
-                {renderSection(
-                  "Features",
-                  <div>
-                    <div className="flex gap-2 mb-2">
-                      <Input
-                        type="text"
-                        value={featureInput}
-                        onChange={(e) => setFeatureInput(e.target.value)}
-                        placeholder="Add a feature"
-                        className="flex-1"
-                      />
-                      <Button
-                        type="button"
-                        onClick={() => addToArray("features", featureInput)}
-                        disabled={!featureInput}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-admin-white rounded-lg disabled:opacity-50"
+                    <SectionCard title="Product Videos" completed={completedSections.has("Images")}>
+                      <Field
+                        label="Video URL"
+                        htmlFor="productVideoUrl"
+                        hint="Must be a secure HTTPS URL (YouTube, Vimeo, or hosted MP4)"
                       >
-                        <PlusIcon className="w-5 h-5" />
-                      </Button>
-                    </div>
-                    <ul className="list-disc list-inside space-y-1">
-                      {formData.features.map((feature, index) => (
-                        <li
-                          key={index}
-                          className="text-admin-gray-700 dark:text-admin-gray-300 flex items-center gap-2"
-                        >
-                          <span>{feature}</span>
+                        <div className="flex gap-2">
+                          <TextInput
+                            id="productVideoUrl"
+                            type="url"
+                            value={videoUrlInput}
+                            onChange={(e) => setVideoUrlInput(e.target.value)}
+                            placeholder="https://…"
+                          />
                           <button
                             type="button"
-                            onClick={() => removeFromArray("features", index)}
-                            className="text-red-500 hover:text-red-700"
+                            onClick={() => {
+                              const url = videoUrlInput.trim();
+                              if (!/^https:\/\//i.test(url))
+                                return showToast("Enter a secure HTTPS video URL", "error");
+                              setFormData((prev) => ({
+                                ...prev,
+                                videos: prev.videos.includes(url)
+                                  ? prev.videos
+                                  : [...prev.videos, url],
+                              }));
+                              setVideoUrlInput("");
+                            }}
+                            className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-3 text-sm font-semibold text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700"
                           >
-                            <XMarkIcon className="w-4 h-4" />
+                            <PlusIcon className="h-4 w-4" /> Add
                           </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>,
-                )}
-
-                {renderSection(
-                  "Brand & Publisher",
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div>
-                      <Label htmlFor="publisher">Publisher</Label>
-                      <Input
-                        type="text"
-                        id="publisher"
-                        name="publisher"
-                        value={formData.publisher}
-                        onChange={handleChange}
-                        placeholder="Enter publisher name"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="releaseDate">Release Date</Label>
-                      <Input
-                        type="datetime-local"
-                        id="releaseDate"
-                        name="releaseDate"
-                        value={formData.releaseDate}
-                        onChange={handleChange}
-                      />
-                    </div>
-                  </div>,
-                )}
-
-                {renderSection(
-                  "Age Range & Players",
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <Label>Age Range</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          type="number"
-                          name="ageRange.min"
-                          value={formData.ageRange.min}
-                          onChange={handleNumberChange}
-                          placeholder="Min age"
-                          min="0"
-                          max="18"
-                          className="flex-1"
-                        />
-                        <Input
-                          type="number"
-                          name="ageRange.max"
-                          value={formData.ageRange.max}
-                          onChange={handleNumberChange}
-                          placeholder="Max age"
-                          min="3"
-                          max="99"
-                          className="flex-1"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label>Players</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          type="number"
-                          name="players.min"
-                          value={formData.players.min}
-                          onChange={handleNumberChange}
-                          placeholder="Min players"
-                          min="1"
-                          className="flex-1"
-                        />
-                        <Input
-                          type="number"
-                          name="players.max"
-                          value={formData.players.max}
-                          onChange={handleNumberChange}
-                          placeholder="Max players"
-                          min="1"
-                          className="flex-1"
-                        />
-                      </div>
-                    </div>
-                  </div>,
-                )}
-              </>
-            )}
-
-            {/* Specifications Tab */}
-            {activeTab === "specs" && (
-              <>
-                {renderSection(
-                  "Dimensions & Weight",
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <div>
-                        <Label>Dimensions (L x W x H)</Label>
-                        <div className="grid grid-cols-3 gap-2">
-                          <Input
-                            type="number"
-                            name="dimensions.length"
-                            value={formData.dimensions.length}
-                            onChange={handleNumberChange}
-                            placeholder="L"
-                            step={0.1}
-                          />
-                          <Input
-                            type="number"
-                            name="dimensions.width"
-                            value={formData.dimensions.width}
-                            onChange={handleNumberChange}
-                            placeholder="W"
-                            step={0.1}
-                          />
-                          <Input
-                            type="number"
-                            name="dimensions.height"
-                            value={formData.dimensions.height}
-                            onChange={handleNumberChange}
-                            placeholder="H"
-                            step={0.1}
-                          />
                         </div>
-                      </div>
-                      <div>
-                        <Label htmlFor="dimensions.unit">Unit</Label>
-                        <select
-                          name="dimensions.unit"
-                          value={formData.dimensions.unit}
-                          onChange={handleChange}
-                          className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        >
-                          <option value="cm">Centimeters (cm)</option>
-                          <option value="inch">Inches (inch)</option>
-                          <option value="mm">Millimeters (mm)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <Label htmlFor="weight">Weight (g)</Label>
-                        <Input
-                          type="number"
-                          id="weight"
-                          name="weight"
-                          value={formData.weight}
-                          onChange={handleNumberChange}
-                          placeholder="Weight in grams"
-                          step={0.1}
-                        />
-                      </div>
-                    </div>
-                  </div>,
+                      </Field>
+                      {formData.videos.length > 0 && (
+                        <ul className="mt-3 space-y-2">
+                          {formData.videos.map((url, i) => (
+                            <li
+                              key={url}
+                              className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
+                            >
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="truncate text-blue-600 dark:text-blue-400"
+                              >
+                                {url}
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFormData((p) => ({
+                                    ...p,
+                                    videos: p.videos.filter((_, idx) => idx !== i),
+                                  }))
+                                }
+                                className="rounded p-1 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                                aria-label="Remove video"
+                              >
+                                <TrashIcon className="h-4 w-4" />
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </SectionCard>
+                  </>
                 )}
 
-                {renderSection(
-                  "Rating",
-                  <div>
-                    <Label htmlFor="rating">Rating (e.g., PEGI 16, E, M)</Label>
-                    <Input
-                      type="text"
-                      id="rating"
-                      name="rating"
-                      value={formData.rating}
-                      onChange={handleChange}
-                      placeholder="Enter rating"
-                    />
-                  </div>,
-                )}
+                {/* ============ DETAILS ============ */}
+                {activeTab === "details" && (
+                  <>
+                    <SectionCard
+                      title="Platforms & Genres"
+                      completed={completedSections.has("Platforms & Genres")}
+                    >
+                      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                        <Field label="Platforms">
+                          <div className="flex gap-2">
+                            <Select value={platformInput} onChange={(e) => setPlatformInput(e.target.value)}>
+                              <option value="">Select platform</option>
+                              {PLATFORM_OPTIONS.map((p) => (
+                                <option key={p} value={p}>
+                                  {p}
+                                </option>
+                              ))}
+                            </Select>
+                            <button
+                              type="button"
+                              onClick={() => addToArray("platform", platformInput)}
+                              disabled={!platformInput}
+                              className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-3 text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700 disabled:opacity-50"
+                            >
+                              <PlusIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                          {formData.platform.length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {formData.platform.map((item, i) => (
+                                <span
+                                  key={i}
+                                  className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30"
+                                >
+                                  {item}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeFromArray("platform", i)}
+                                    className="rounded p-0.5 hover:bg-white/30"
+                                    aria-label={`Remove ${item}`}
+                                  >
+                                    <XMarkIcon className="h-3 w-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </Field>
 
-                {renderSection(
-                  "Storage",
-                  <div>
-                    <Label htmlFor="storageRequired">Storage Required</Label>
-                    <Input
-                      type="text"
-                      id="storageRequired"
-                      name="storageRequired"
-                      value={formData.storageRequired}
-                      onChange={handleChange}
-                      placeholder="e.g., 90 GB"
-                    />
-                  </div>,
-                )}
-              </>
-            )}
+                        <Field label="Genres">
+                          <div className="flex gap-2">
+                            <Select value={genreInput} onChange={(e) => setGenreInput(e.target.value)}>
+                              <option value="">Select genre</option>
+                              {GENRE_OPTIONS.map((g) => (
+                                <option key={g} value={g}>
+                                  {g}
+                                </option>
+                              ))}
+                            </Select>
+                            <button
+                              type="button"
+                              onClick={() => addToArray("genre", genreInput)}
+                              disabled={!genreInput}
+                              className="inline-flex items-center justify-center rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-3 text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700 disabled:opacity-50"
+                            >
+                              <PlusIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                          {formData.genre.length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {formData.genre.map((item, i) => (
+                                <span
+                                  key={i}
+                                  className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700 ring-1 ring-inset ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30"
+                                >
+                                  {item}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeFromArray("genre", i)}
+                                    className="rounded p-0.5 hover:bg-white/30"
+                                    aria-label={`Remove ${item}`}
+                                  >
+                                    <XMarkIcon className="h-3 w-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </Field>
+                      </div>
+                    </SectionCard>
 
-            {/* Offers Tab */}
-            {activeTab === "offers" && (
-              <>
-                {renderSection(
-                  "Offer Settings",
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                      <Label htmlFor="offerType">Offer Type</Label>
-                      <select
-                        id="offerType"
-                        name="offerType"
-                        value={formData.offerType}
-                        onChange={handleChange}
-                        className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                      >
-                        <option value="none">None</option>
-                        <option value="hot-deal">Hot Deal</option>
-                        <option value="best-deal">Best Deal</option>
-                        <option value="special-offer">Special Offer</option>
-                        <option value="flash-sale">Flash Sale</option>
-                        <option value="featured">Featured</option>
-                      </select>
-                    </div>
+                    <SectionCard
+                      title="Features"
+                      completed={completedSections.has("Features")}
+                    >
+                      <ChipInput
+                        items={formData.features}
+                        inputValue={featureInput}
+                        onInputChange={setFeatureInput}
+                        onAdd={(v) => addToArray("features", v)}
+                        onRemove={(i) => removeFromArray("features", i)}
+                        placeholder="e.g. 4K 60 FPS support"
+                        accent="slate"
+                      />
+                    </SectionCard>
 
-                    {formData.offerType !== "none" && (
-                      <>
-                        <div>
-                          <Label htmlFor="offerBadge">Badge Text</Label>
-                          <select
-                            id="offerBadge"
-                            name="offerBadge"
-                            value={formData.offerBadge}
+                    <SectionCard
+                      title="Publisher & Release"
+                      completed={completedSections.has("Brand & Publisher")}
+                    >
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Field label="Publisher" htmlFor="publisher">
+                          <TextInput
+                            id="publisher"
+                            name="publisher"
+                            value={formData.publisher}
                             onChange={handleChange}
-                            className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
+                            placeholder="e.g. Sony Interactive Entertainment"
+                          />
+                        </Field>
+                        <Field label="Release Date" htmlFor="releaseDate">
+                          <TextInput
+                            type="datetime-local"
+                            id="releaseDate"
+                            name="releaseDate"
+                            value={formData.releaseDate}
+                            onChange={handleChange}
+                          />
+                        </Field>
+                      </div>
+                    </SectionCard>
+
+                    <SectionCard
+                      title="Age Range & Players"
+                      completed={completedSections.has("Age Range & Players")}
+                    >
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Field label="Age Range">
+                          <div className="flex gap-2">
+                            <TextInput
+                              type="number"
+                              name="ageRange.min"
+                              value={formData.ageRange.min}
+                              onChange={handleNumberChange}
+                              placeholder="Min age"
+                              min={0}
+                              max={18}
+                            />
+                            <TextInput
+                              type="number"
+                              name="ageRange.max"
+                              value={formData.ageRange.max}
+                              onChange={handleNumberChange}
+                              placeholder="Max age"
+                              min={3}
+                              max={99}
+                            />
+                          </div>
+                        </Field>
+                        <Field label="Players">
+                          <div className="flex gap-2">
+                            <TextInput
+                              type="number"
+                              name="players.min"
+                              value={formData.players.min}
+                              onChange={handleNumberChange}
+                              placeholder="Min"
+                              min={1}
+                            />
+                            <TextInput
+                              type="number"
+                              name="players.max"
+                              value={formData.players.max}
+                              onChange={handleNumberChange}
+                              placeholder="Max"
+                              min={1}
+                            />
+                          </div>
+                        </Field>
+                      </div>
+                    </SectionCard>
+                  </>
+                )}
+
+                {/* ============ SPECS ============ */}
+                {activeTab === "specs" && (
+                  <>
+                    <SectionCard
+                      title="Dimensions & Weight"
+                      completed={completedSections.has("Dimensions & Weight")}
+                    >
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                        <Field label="Dimensions (L × W × H)">
+                          <div className="grid grid-cols-3 gap-2">
+                            <TextInput
+                              type="number"
+                              name="dimensions.length"
+                              value={formData.dimensions.length}
+                              onChange={handleNumberChange}
+                              placeholder="L"
+                              step={0.1}
+                            />
+                            <TextInput
+                              type="number"
+                              name="dimensions.width"
+                              value={formData.dimensions.width}
+                              onChange={handleNumberChange}
+                              placeholder="W"
+                              step={0.1}
+                            />
+                            <TextInput
+                              type="number"
+                              name="dimensions.height"
+                              value={formData.dimensions.height}
+                              onChange={handleNumberChange}
+                              placeholder="H"
+                              step={0.1}
+                            />
+                          </div>
+                        </Field>
+                        <Field label="Unit" htmlFor="dimensions.unit">
+                          <Select
+                            name="dimensions.unit"
+                            value={formData.dimensions.unit}
+                            onChange={handleChange}
+                          >
+                            <option value="cm">Centimeters (cm)</option>
+                            <option value="inch">Inches (inch)</option>
+                            <option value="mm">Millimeters (mm)</option>
+                          </Select>
+                        </Field>
+                        <Field label="Weight (g)" htmlFor="weight">
+                          <TextInput
+                            type="number"
+                            id="weight"
+                            name="weight"
+                            value={formData.weight}
+                            onChange={handleNumberChange}
+                            placeholder="Weight in grams"
+                            step={0.1}
+                          />
+                        </Field>
+                      </div>
+                    </SectionCard>
+
+                    <SectionCard title="Rating" completed={completedSections.has("Rating")}>
+                      <Field label="Rating" htmlFor="rating" hint="e.g. PEGI 16, ESRB M, E10+">
+                        <TextInput
+                          id="rating"
+                          name="rating"
+                          value={formData.rating}
+                          onChange={handleChange}
+                          placeholder="Enter rating"
+                        />
+                      </Field>
+                    </SectionCard>
+
+                    <SectionCard title="Storage" completed={completedSections.has("Storage")}>
+                      <Field label="Storage Required" htmlFor="storageRequired">
+                        <TextInput
+                          id="storageRequired"
+                          name="storageRequired"
+                          value={formData.storageRequired}
+                          onChange={handleChange}
+                          placeholder="e.g. 90 GB"
+                        />
+                      </Field>
+                    </SectionCard>
+                  </>
+                )}
+
+                {/* ============ OFFERS ============ */}
+                {activeTab === "offers" && (
+                  <>
+                    <SectionCard title="Offer Settings" completed={completedSections.has("Offer Settings")}>
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <Field label="Offer Type" htmlFor="offerType">
+                          <Select
+                            id="offerType"
+                            name="offerType"
+                            value={formData.offerType}
+                            onChange={handleChange}
                           >
                             <option value="none">None</option>
-                            <option value="Hot">Hot</option>
-                            <option value="Best Deal">Best Deal</option>
-                            <option value="Special">Special</option>
-                            <option value="Sale">Sale</option>
-                            <option value="Limited">Limited</option>
-                            <option value="New">New</option>
-                          </select>
-                        </div>
-                        <div>
-                          <Label htmlFor="offerBadgeColor">Badge Color</Label>
-                          <select
-                            id="offerBadgeColor"
-                            name="offerBadgeColor"
-                            value={formData.offerBadgeColor}
-                            onChange={handleChange}
-                            className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                          >
-                            <option value="red">Red</option>
-                            <option value="blue">Blue</option>
-                            <option value="green">Green</option>
-                            <option value="orange">Orange</option>
-                            <option value="purple">Purple</option>
-                            <option value="yellow">Yellow</option>
-                          </select>
-                        </div>
-                        <div>
-                          <Label htmlFor="offerPriority">Priority (1-10)</Label>
-                          <Input
-                            type="number"
-                            id="offerPriority"
-                            name="offerPriority"
-                            value={formData.offerPriority}
-                            onChange={handleNumberChange}
-                            min="1"
-                            max="10"
-                          />
-                        </div>
+                            <option value="hot-deal">Hot Deal</option>
+                            <option value="best-deal">Best Deal</option>
+                            <option value="special-offer">Special Offer</option>
+                            <option value="flash-sale">Flash Sale</option>
+                            <option value="featured">Featured</option>
+                          </Select>
+                        </Field>
 
-                        {/* Flash Sale Fields */}
-                        {formData.offerType === "flash-sale" && (
-                          <div className="col-span-2 grid grid-cols-2 gap-4 mt-4 p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg">
-                            <div>
-                              <Label htmlFor="flashSaleQuantity">
-                                Flash Sale Quantity
-                              </Label>
-                              <Input
+                        {formData.offerType !== "none" && (
+                          <>
+                            <Field label="Badge Text" htmlFor="offerBadge">
+                              <Select
+                                id="offerBadge"
+                                name="offerBadge"
+                                value={formData.offerBadge}
+                                onChange={handleChange}
+                              >
+                                <option value="none">None</option>
+                                <option value="Hot">Hot</option>
+                                <option value="Best Deal">Best Deal</option>
+                                <option value="Special">Special</option>
+                                <option value="Sale">Sale</option>
+                                <option value="Limited">Limited</option>
+                                <option value="New">New</option>
+                              </Select>
+                            </Field>
+                            <Field label="Badge Color" htmlFor="offerBadgeColor">
+                              <Select
+                                id="offerBadgeColor"
+                                name="offerBadgeColor"
+                                value={formData.offerBadgeColor}
+                                onChange={handleChange}
+                              >
+                                <option value="red">Red</option>
+                                <option value="blue">Blue</option>
+                                <option value="green">Green</option>
+                                <option value="orange">Orange</option>
+                                <option value="purple">Purple</option>
+                                <option value="yellow">Yellow</option>
+                              </Select>
+                            </Field>
+                            <Field label="Priority (1–10)" htmlFor="offerPriority">
+                              <TextInput
                                 type="number"
-                                id="flashSaleQuantity"
-                                name="flashSaleQuantity"
-                                value={formData.flashSaleQuantity}
+                                id="offerPriority"
+                                name="offerPriority"
+                                value={formData.offerPriority}
                                 onChange={handleNumberChange}
-                                min="0"
+                                min={1}
+                                max={10}
                               />
-                            </div>
-                            <div>
-                              <Label htmlFor="flashSaleSold">
-                                Already Sold
-                              </Label>
-                              <Input
-                                type="number"
-                                id="flashSaleSold"
-                                name="flashSaleSold"
-                                value={formData.flashSaleSold}
-                                onChange={handleNumberChange}
-                                min="0"
-                                disabled
-                              />
-                            </div>
-                          </div>
+                            </Field>
+
+                            {formData.offerType === "flash-sale" && (
+                              <div className="md:col-span-2 grid grid-cols-1 gap-4 rounded-xl border border-orange-200 bg-orange-50 p-4 md:grid-cols-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+                                <Field label="Flash Sale Quantity" htmlFor="flashSaleQuantity">
+                                  <TextInput
+                                    type="number"
+                                    id="flashSaleQuantity"
+                                    name="flashSaleQuantity"
+                                    value={formData.flashSaleQuantity}
+                                    onChange={handleNumberChange}
+                                    min={0}
+                                  />
+                                </Field>
+                                <Field label="Already Sold" htmlFor="flashSaleSold">
+                                  <TextInput
+                                    type="number"
+                                    id="flashSaleSold"
+                                    name="flashSaleSold"
+                                    value={formData.flashSaleSold}
+                                    disabled
+                                  />
+                                </Field>
+                              </div>
+                            )}
+                          </>
                         )}
-                      </>
-                    )}
-                  </div>,
-                )}
+                      </div>
+                    </SectionCard>
 
-                {renderSection(
-                  "Tags",
-                  <div>
-                    <div className="flex gap-2 mb-2">
-                      <Input
-                        type="text"
-                        value={tagInput}
-                        onChange={(e) => setTagInput(e.target.value)}
+                    <SectionCard title="Tags" completed={completedSections.has("Tags")}>
+                      <ChipInput
+                        items={formData.tags.map((t) => `#${t}`)}
+                        inputValue={tagInput}
+                        onInputChange={setTagInput}
+                        onAdd={(v) => addToArray("tags", v)}
+                        onRemove={(i) => removeFromArray("tags", i)}
                         placeholder="Add a tag"
-                        className="flex-1"
+                        accent="slate"
                       />
-                      <Button
+                    </SectionCard>
+                  </>
+                )}
+
+                {/* ============ SEO ============ */}
+                {activeTab === "seo" && (
+                  <>
+                    <SectionCard title="SEO Meta" completed={completedSections.has("SEO Meta Data")}>
+                      <div className="space-y-4">
+                        <Field label="Meta Title" htmlFor="metaTitle">
+                          <TextInput
+                            id="metaTitle"
+                            name="metaTitle"
+                            value={formData.metaTitle}
+                            onChange={handleChange}
+                            placeholder="SEO title"
+                          />
+                        </Field>
+                        <Field label="Meta Description" htmlFor="metaDescription">
+                          <TextArea
+                            id="metaDescription"
+                            name="metaDescription"
+                            value={formData.metaDescription}
+                            onChange={handleChange}
+                            rows={3}
+                            placeholder="SEO description"
+                          />
+                        </Field>
+                        <Field label="Meta Keywords">
+                          <ChipInput
+                            items={formData.metaKeywords}
+                            inputValue={keywordInput}
+                            onInputChange={setKeywordInput}
+                            onAdd={(v) => addToArray("metaKeywords", v)}
+                            onRemove={(i) => removeFromArray("metaKeywords", i)}
+                            placeholder="Add a keyword"
+                            accent="green"
+                          />
+                        </Field>
+                      </div>
+                    </SectionCard>
+
+                    <SectionCard title="Visibility">
+                      <Checkbox
+                        id="isFeatured"
+                        name="isFeatured"
+                        label="Feature this product on homepage"
+                        checked={formData.isFeatured}
+                        onChange={handleChange}
+                      />
+                    </SectionCard>
+                  </>
+                )}
+
+                {/* Sticky footer actions */}
+                <div className="pointer-events-none sticky bottom-4 z-20 mt-8">
+                  <div className="pointer-events-auto flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+                    <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
+                      {completedSections.size}/{TOTAL_SECTIONS} sections completed
+                    </p>
+                    <div className="ml-auto flex items-center gap-2">
+                      <button
                         type="button"
-                        onClick={() => addToArray("tags", tagInput)}
-                        disabled={!tagInput}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-admin-white rounded-lg disabled:opacity-50"
+                        onClick={handleBack}
+                        disabled={loading}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
-                        <PlusIcon className="w-5 h-5" />
-                      </Button>
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={loading}
+                        className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700 disabled:opacity-60"
+                      >
+                        {loading ? (
+                          <>
+                            <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                            Creating…
+                          </>
+                        ) : (
+                          "Create Product"
+                        )}
+                      </button>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {formData.tags.map((tag, index) => (
-                        <span
-                          key={index}
-                          className="inline-flex items-center gap-1 px-3 py-1 bg-admin-gray-100 dark:bg-admin-gray-700 text-admin-gray-800 dark:text-admin-gray-300 rounded-full text-sm"
-                        >
-                          #{tag}
-                          <button
-                            type="button"
-                            onClick={() => removeFromArray("tags", index)}
-                            className="text-admin-gray-600 dark:text-admin-gray-400 hover:text-admin-gray-800"
-                          >
-                            <XMarkIcon className="w-4 h-4" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>,
-                )}
-              </>
-            )}
-
-            {/* SEO Tab */}
-            {activeTab === "seo" && (
-              <>
-                {renderSection(
-                  "SEO Meta Data",
-                  <div className="space-y-4">
-                    <div>
-                      <Label htmlFor="metaTitle">Meta Title</Label>
-                      <Input
-                        type="text"
-                        id="metaTitle"
-                        name="metaTitle"
-                        value={formData.metaTitle}
-                        onChange={handleChange}
-                        placeholder="SEO title"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="metaDescription">Meta Description</Label>
-                      <textarea
-                        id="metaDescription"
-                        name="metaDescription"
-                        value={formData.metaDescription}
-                        onChange={handleChange}
-                        rows={3}
-                        className="w-full px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                        placeholder="SEO description"
-                      />
-                    </div>
-                    <div>
-                      <Label>Meta Keywords</Label>
-                      <div className="flex gap-2 mb-2">
-                        <Input
-                          type="text"
-                          value={keywordInput}
-                          onChange={(e) => setKeywordInput(e.target.value)}
-                          placeholder="Add a keyword"
-                          className="flex-1"
-                        />
-                        <Button
-                          type="button"
-                          onClick={() =>
-                            addToArray("metaKeywords", keywordInput)
-                          }
-                          disabled={!keywordInput}
-                          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-admin-white rounded-lg disabled:opacity-50"
-                        >
-                          <PlusIcon className="w-5 h-5" />
-                        </Button>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {formData.metaKeywords.map((keyword, index) => (
-                          <span
-                            key={index}
-                            className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 rounded-full text-sm"
-                          >
-                            {keyword}
-                            <button
-                              type="button"
-                              onClick={() =>
-                                removeFromArray("metaKeywords", index)
-                              }
-                              className="text-green-600 dark:text-green-400 hover:text-green-800"
-                            >
-                              <XMarkIcon className="w-4 h-4" />
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>,
-                )}
-
-                {/* Featured Checkbox */}
-                <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      id="isFeatured"
-                      name="isFeatured"
-                      checked={formData.isFeatured}
-                      onChange={handleChange}
-                      className="w-4 h-4 text-blue-600 border-admin-gray-300 rounded focus:ring-blue-500"
-                    />
-                    <Label htmlFor="isFeatured">
-                      Feature this product on homepage
-                    </Label>
                   </div>
                 </div>
-              </>
-            )}
-
-            {/* Error Display */}
-            {error && (
-              <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
-                <p className="text-red-600 dark:text-red-400 text-sm">
-                  {error}
-                </p>
-              </div>
-            )}
-
-            {/* Form Actions */}
-            <div className="flex justify-end gap-3 sticky bottom-4 bg-admin-white dark:bg-admin-gray-800 p-4 rounded-lg shadow-lg border border-admin-gray-200 dark:border-admin-gray-700">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleBack}
-                disabled={loading}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={loading}
-                className="bg-blue-600 hover:bg-blue-700 text-admin-white min-w-[120px]"
-              >
-                {loading ? (
-                  <div className="flex items-center gap-2">
-                    <div className="w-4 h-4 border-2 border-admin-white border-t-transparent rounded-full animate-spin"></div>
-                    <span>Creating...</span>
-                  </div>
-                ) : (
-                  "Create Product"
-                )}
-              </Button>
+              </form>
             </div>
-          </form>
+          </div>
         </div>
       </div>
+
+      <style>{`
+        @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      `}</style>
     </>
   );
 }
+
+/* ---------------------------------------------------------------- */
+/* Static tab → sections map (moved out of component)                */
+/* ---------------------------------------------------------------- */
+
+const TABS_MAP = {
+  basic: "basic",
+  pricing: "pricing",
+  media: "media",
+  details: "details",
+  specs: "specs",
+  offers: "offers",
+  seo: "seo",
+} as const;
+
+const tabSections = (tabId: keyof typeof TABS_MAP): string[] => {
+  switch (tabId) {
+    case "basic":
+      return ["Basic Information", "Category Selection", "Brand Selection"];
+    case "pricing":
+      return ["Pricing & Stock"];
+    case "media":
+      return ["Images"];
+    case "details":
+      return ["Platforms & Genres", "Features", "Brand & Publisher", "Age Range & Players"];
+    case "specs":
+      return ["Dimensions & Weight", "Rating", "Storage"];
+    case "offers":
+      return ["Offer Settings", "Tags"];
+    case "seo":
+      return ["SEO Meta Data"];
+    default:
+      return [];
+  }
+};

@@ -10,21 +10,29 @@ const LayoutContent: React.FC<{ children: React.ReactNode }> = ({
 }) => {
   const { isExpanded, isHovered, isMobileOpen } = useSidebar();
 
+  const isSidebarWide = isExpanded || isHovered;
+
   return (
-    <div className="min-h-screen xl:flex">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      {/* Sidebar + mobile backdrop */}
       <div>
         <AppSidebar />
         <Backdrop />
       </div>
+
+      {/* Main content area — offset by sidebar width on desktop */}
       <div
-        className={`flex-1 transition-all duration-300 ease-in-out ${
-          isExpanded || isHovered ? "lg:ml-[290px]" : "lg:ml-[90px]"
-        } ${isMobileOpen ? "ml-0" : ""}`}
+        className={`flex min-h-screen flex-1 flex-col transition-[margin] duration-300 ease-in-out will-change-[margin] ${isSidebarWide ? "lg:ml-[290px]" : "lg:ml-[90px]"
+          } ${isMobileOpen ? "ml-0" : ""}`}
       >
         <AppHeader />
-        <div className="mx-auto">
-          {children}
-        </div>
+
+        {/* Page content */}
+        <main className="flex-1">
+          <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            {children}
+          </div>
+        </main>
       </div>
     </div>
   );

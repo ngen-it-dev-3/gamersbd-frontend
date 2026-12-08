@@ -1,14 +1,21 @@
 "use client";
+
 import { useState, useEffect } from "react";
-import { API_ROOT_URL } from "@/services/apiBase";
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  BoxIconLine,
-  GroupIcon,
-} from "../../icons";
-import Badge from "../ui/badge/Badge";
-import { DollarSignIcon, TrendingUpIcon } from "lucide-react";
+  Users,
+  ShoppingBag,
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
+  ArrowUpRight,
+  ArrowDownRight,
+  RefreshCw,
+} from "lucide-react";
+import { API_ROOT_URL } from "@/services/apiBase";
+
+/* ---------------------------------------------------------------- */
+/* Types                                                             */
+/* ---------------------------------------------------------------- */
 
 interface OrderStats {
   totalOrders: number;
@@ -24,11 +31,7 @@ interface OrderStats {
     refunded: number;
     on_hold: number;
   };
-  byPayment: {
-    paid: number;
-    pending: number;
-    failed: number;
-  };
+  byPayment: { paid: number; pending: number; failed: number };
   totalRevenue: number;
 }
 
@@ -45,137 +48,211 @@ interface DashboardStats {
   conversionRate: number;
 }
 
+/* ---------------------------------------------------------------- */
+/* Helpers                                                           */
+/* ---------------------------------------------------------------- */
+
+const fmtCurrency = (n: number) =>
+  `৳${(n || 0).toLocaleString("en-BD", { maximumFractionDigits: 0 })}`;
+
+const fmtNumber = (n: number) => (n || 0).toLocaleString("en-US");
+
+/* ---------------------------------------------------------------- */
+/* Sub-components                                                    */
+/* ---------------------------------------------------------------- */
+
+const MetricCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  icon: React.ReactNode;
+  accent: string;
+  delta?: number | null;
+  hint?: string;
+  loading?: boolean;
+}> = ({ label, value, icon, accent, delta, hint, loading }) => {
+  const showDelta = typeof delta === "number" && delta !== 0;
+  const positive = (delta ?? 0) > 0;
+  const DeltaIcon = positive ? ArrowUpRight : ArrowDownRight;
+
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
+      <div
+        className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`}
+      />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {label}
+          </p>
+          {loading ? (
+            <div className="mt-2 h-7 w-24 animate-pulse rounded-md bg-slate-200 dark:bg-slate-700" />
+          ) : (
+            <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              {value}
+            </p>
+          )}
+          {hint && (
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{hint}</p>
+          )}
+        </div>
+        <div
+          className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}
+        >
+          {icon}
+        </div>
+      </div>
+
+      {showDelta && !loading && (
+        <div className="mt-3 flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${positive
+                ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30"
+                : "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30"
+              }`}
+          >
+            <DeltaIcon className="h-3 w-3" />
+            {Math.abs(delta!).toFixed(1)}%
+          </span>
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">
+            vs last month
+          </span>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const SkeletonGrid: React.FC = () => (
+  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 md:gap-6">
+    {Array.from({ length: 4 }).map((_, i) => (
+      <div
+        key={i}
+        className="animate-pulse rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      >
+        <div className="flex items-start justify-between">
+          <div className="space-y-2">
+            <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-700" />
+            <div className="h-7 w-32 rounded bg-slate-200 dark:bg-slate-700" />
+          </div>
+          <div className="h-11 w-11 rounded-xl bg-slate-200 dark:bg-slate-700" />
+        </div>
+        <div className="mt-3 h-5 w-24 rounded-full bg-slate-200 dark:bg-slate-700" />
+      </div>
+    ))}
+  </div>
+);
+
+/* ---------------------------------------------------------------- */
+/* Main                                                              */
+/* ---------------------------------------------------------------- */
+
 export default function EcommerceMetrics() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Get auth token
+  /* ------------------ auth ------------------ */
   const getAuthToken = () => {
     const sessionToken = sessionStorage.getItem("token");
     if (sessionToken) return sessionToken;
-
     try {
       const authUserStr = localStorage.getItem("authUser");
       if (authUserStr) {
         const authUser = JSON.parse(authUserStr);
         if (authUser.token) return authUser.token;
       }
-    } catch (error) {
-      console.error("Error parsing authUser:", error);
+    } catch (err) {
+      console.error("Error parsing authUser:", err);
     }
-
     return localStorage.getItem("token");
   };
 
-  // Fetch users count
+  /* ------------------ fetchers ------------------ */
   const fetchUsers = async (token: string) => {
     try {
-      const response = await fetch(
-        `${API_ROOT_URL}/users`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
+      const res = await fetch(`${API_ROOT_URL}/users`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
-      if (response.ok) {
-        const data = await response.json();
+      });
+      if (res.ok) {
+        const data = await res.json();
         return data.data?.length || 0;
       }
       return 0;
-    } catch (error) {
-      console.error("Error fetching users:", error);
+    } catch (err) {
+      console.error("Error fetching users:", err);
       return 0;
     }
   };
 
-  // Fetch order stats
   const fetchOrderStats = async (token: string): Promise<OrderStats | null> => {
     try {
-      const response = await fetch(
-        `${API_ROOT_URL}/orders/stats/dashboard`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
+      const res = await fetch(`${API_ROOT_URL}/orders/stats/dashboard`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success) {
-          return data.stats;
-        }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) return data.stats;
       }
       return null;
-    } catch (error) {
-      console.error("Error fetching order stats:", error);
+    } catch (err) {
+      console.error("Error fetching order stats:", err);
       return null;
     }
   };
 
-  // Fetch all orders for previous period calculation
   const fetchAllOrders = async (token: string) => {
     try {
-      const response = await fetch(
-        `${API_ROOT_URL}/orders?page=1&limit=1000`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
+      const res = await fetch(`${API_ROOT_URL}/orders?page=1&limit=1000`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
-
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success) {
-          return data.orders || [];
-        }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) return data.orders || [];
       }
       return [];
-    } catch (error) {
-      console.error("Error fetching orders:", error);
+    } catch (err) {
+      console.error("Error fetching orders:", err);
       return [];
     }
   };
 
-  // Calculate percentage change
-  const calculateChange = (current: number, previous: number): number => {
+  /* ------------------ calculations ------------------ */
+  const calculateChange = (current: number, previous: number) => {
     if (previous === 0) return current > 0 ? 100 : 0;
     return ((current - previous) / previous) * 100;
   };
 
-  // Get previous month's data
   const getPreviousPeriodData = (orders: any[]) => {
     const now = new Date();
     const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const previousMonthStart = new Date(
-      now.getFullYear(),
-      now.getMonth() - 1,
-      1,
-    );
+    const previousMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const previousMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
 
     const currentMonthOrders = orders.filter(
-      (order) => new Date(order.createdAt) >= currentMonthStart,
+      (o) => new Date(o.createdAt) >= currentMonthStart
     );
     const previousMonthOrders = orders.filter(
-      (order) =>
-        new Date(order.createdAt) >= previousMonthStart &&
-        new Date(order.createdAt) <= previousMonthEnd,
+      (o) =>
+        new Date(o.createdAt) >= previousMonthStart &&
+        new Date(o.createdAt) <= previousMonthEnd
     );
 
     const currentRevenue = currentMonthOrders.reduce(
-      (sum, order) => sum + (order.total || 0),
-      0,
+      (s, o) => s + (o.total || 0),
+      0
     );
     const previousRevenue = previousMonthOrders.reduce(
-      (sum, order) => sum + (order.total || 0),
-      0,
+      (s, o) => s + (o.total || 0),
+      0
     );
 
     return {
@@ -186,6 +263,7 @@ export default function EcommerceMetrics() {
     };
   };
 
+  /* ------------------ main fetch ------------------ */
   const fetchDashboardData = async () => {
     const token = getAuthToken();
     if (!token) {
@@ -193,9 +271,9 @@ export default function EcommerceMetrics() {
       setLoading(false);
       return;
     }
-
     try {
       setLoading(true);
+      setError(null);
 
       const [totalCustomers, orderStats, allOrders] = await Promise.all([
         fetchUsers(token),
@@ -211,24 +289,23 @@ export default function EcommerceMetrics() {
 
       const totalOrders = orderStats?.totalOrders || 0;
       const totalRevenue = orderStats?.totalRevenue || 0;
-      const averageOrderValue =
-        totalOrders > 0 ? totalRevenue / totalOrders : 0;
+      const averageOrderValue = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
       setStats({
-        totalCustomers: totalCustomers,
-        totalOrders: totalOrders,
-        totalRevenue: totalRevenue,
-        averageOrderValue: averageOrderValue,
+        totalCustomers,
+        totalOrders,
+        totalRevenue,
+        averageOrderValue,
         pendingOrders: orderStats?.byStatus?.pending || 0,
         deliveredOrders: orderStats?.byStatus?.delivered || 0,
         customersChange: 0,
-        ordersChange: ordersChange,
-        revenueChange: revenueChange,
+        ordersChange,
+        revenueChange,
         conversionRate:
           totalCustomers > 0 ? (totalOrders / totalCustomers) * 100 : 0,
       });
-    } catch (error) {
-      console.error("Error fetching dashboard data:", error);
+    } catch (err) {
+      console.error("Error fetching dashboard data:", err);
       setError("Failed to load dashboard data");
     } finally {
       setLoading(false);
@@ -236,37 +313,26 @@ export default function EcommerceMetrics() {
   };
 
   useEffect(() => {
-    fetchDashboardData();
+    void fetchDashboardData();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 md:gap-6">
-        {[...Array(4)].map((_, i) => (
-          <div
-            key={i}
-            className="rounded-2xl border border-admin-gray-200 bg-admin-white p-5 dark:border-admin-gray-800 dark:bg-admin-white/[0.03] md:p-6 animate-pulse"
-          >
-            <div className="w-12 h-12 bg-admin-gray-200 rounded-xl dark:bg-admin-gray-700"></div>
-            <div className="mt-5">
-              <div className="h-4 bg-admin-gray-200 rounded w-20 dark:bg-admin-gray-700"></div>
-              <div className="h-8 bg-admin-gray-200 rounded w-32 mt-2 dark:bg-admin-gray-700"></div>
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
+  /* ------------------ render ------------------ */
+  if (loading) return <SkeletonGrid />;
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-center dark:border-red-800 dark:bg-red-900/20">
-        <p className="text-red-600 dark:text-red-400">{error}</p>
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center dark:border-rose-500/30 dark:bg-rose-500/10">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/20">
+          <RefreshCw className="h-6 w-6 text-rose-600 dark:text-rose-400" />
+        </div>
+        <p className="text-sm font-medium text-rose-700 dark:text-rose-300">
+          {error}
+        </p>
         <button
-          onClick={fetchDashboardData}
-          className="mt-3 px-4 py-2 bg-red-600 text-admin-white rounded-lg hover:bg-red-700 transition"
+          onClick={() => void fetchDashboardData()}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-rose-500/20 transition hover:bg-rose-700"
         >
-          Retry
+          <RefreshCw className="h-4 w-4" /> Retry
         </button>
       </div>
     );
@@ -278,101 +344,38 @@ export default function EcommerceMetrics() {
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 md:gap-6">
-      {/* Total Customers */}
-      <div className="rounded-2xl border border-admin-gray-200 bg-admin-white p-5 dark:border-admin-gray-800 dark:bg-admin-white/[0.03] md:p-6">
-        <div className="flex items-end justify-between">
-          <div className="flex items-center justify-center w-12 h-12 bg-admin-gray-100 rounded-xl dark:bg-admin-gray-800">
-            <GroupIcon className="text-admin-gray-800 size-6 dark:text-admin-white/90" />
-          </div>
-
-          <div>
-            {customersChange !== 0 && (
-              <Badge color={customersChange > 0 ? "success" : "error"}>
-                {customersChange > 0 ? <ArrowUpIcon /> : <ArrowDownIcon />}
-                {Math.abs(customersChange).toFixed(1)}%
-              </Badge>
-            )}
-          </div>
-        </div>
-
-        <div className="flex items-end justify-between mt-5 flex-column">
-          <div>
-            <span className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Customers
-            </span>
-            <h4 className="mt-2 font-bold text-admin-gray-800 text-title-sm dark:text-admin-white/90">
-              {stats?.totalCustomers?.toLocaleString() || 0}
-            </h4>
-          </div>
-        </div>
-      </div>
-
-      {/* Total Orders */}
-      <div className="rounded-2xl border border-admin-gray-200 bg-admin-white p-5 dark:border-admin-gray-800 dark:bg-admin-white/[0.03] md:p-6">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center justify-center w-12 h-12 bg-admin-gray-100 rounded-xl dark:bg-admin-gray-800">
-            <BoxIconLine className="text-admin-gray-800 size-6 dark:text-admin-white/90" />
-          </div>
-          <div>
-            <Badge color={ordersChange > 0 ? "success" : "error"}>
-              {ordersChange > 0 ? <ArrowUpIcon /> : <ArrowDownIcon />}
-              {Math.abs(ordersChange).toFixed(1)}%
-            </Badge>
-          </div>
-        </div>
-        <div className="mt-5">
-          <div>
-            <span className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Orders
-            </span>
-            <h4 className="mt-2 font-bold text-admin-gray-800 text-title-sm dark:text-admin-white/90">
-              {stats?.totalOrders?.toLocaleString() || 0}
-            </h4>
-          </div>
-        </div>
-      </div>
-
-      {/* Total Revenue */}
-      <div className="rounded-2xl border border-admin-gray-200 bg-admin-white p-5 dark:border-admin-gray-800 dark:bg-admin-white/[0.03] md:p-6">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center justify-center w-12 h-12 bg-admin-gray-100 rounded-xl dark:bg-admin-gray-800">
-            <DollarSignIcon className="text-admin-gray-800 size-6 dark:text-admin-white/90" />
-          </div>
-          <div>
-            <Badge color={revenueChange > 0 ? "success" : "error"}>
-              {revenueChange > 0 ? <ArrowUpIcon /> : <ArrowDownIcon />}
-              {Math.abs(revenueChange).toFixed(1)}%
-            </Badge>
-          </div>
-        </div>
-        <div className="mt-5">
-          <div className="mb-3">
-            <span className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Revenue
-            </span>
-            <h4 className="mt-2 font-bold text-admin-gray-800 text-title-sm dark:text-admin-white/90">
-              ৳{(stats?.totalRevenue || 0).toLocaleString()}
-            </h4>
-          </div>
-        </div>
-      </div>
-
-      {/* Average Order Value */}
-      <div className="rounded-2xl border border-admin-gray-200 bg-admin-white p-5 dark:border-admin-gray-800 dark:bg-admin-white/[0.03] md:p-6">
-        <div className="flex items-center justify-center w-12 h-12 bg-admin-gray-100 rounded-xl dark:bg-admin-gray-800">
-          <TrendingUpIcon className="text-admin-gray-800 size-6 dark:text-admin-white/90" />
-        </div>
-        <div className="flex items-end justify-between mt-5">
-          <div>
-            <span className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Avg. Order Value
-            </span>
-            <h4 className="mt-2 font-bold text-admin-gray-800 text-title-sm dark:text-admin-white/90">
-              ৳{(stats?.averageOrderValue || 0).toLocaleString()}
-            </h4>
-          </div>
-        </div>
-      </div>
+      <MetricCard
+        label="Total Customers"
+        value={fmtNumber(stats?.totalCustomers || 0)}
+        delta={customersChange}
+        icon={<Users className="h-5 w-5 text-blue-600" />}
+        accent="bg-blue-500 text-blue-600"
+      />
+      <MetricCard
+        label="Total Orders"
+        value={fmtNumber(stats?.totalOrders || 0)}
+        delta={ordersChange}
+        icon={<ShoppingBag className="h-5 w-5 text-orange-600" />}
+        accent="bg-orange-500 text-orange-600"
+      />
+      <MetricCard
+        label="Total Revenue"
+        value={fmtCurrency(stats?.totalRevenue || 0)}
+        delta={revenueChange}
+        icon={<DollarSign className="h-5 w-5 text-emerald-600" />}
+        accent="bg-emerald-500 text-emerald-600"
+      />
+      <MetricCard
+        label="Avg. Order Value"
+        value={fmtCurrency(stats?.averageOrderValue || 0)}
+        icon={<TrendingUp className="h-5 w-5 text-violet-600" />}
+        accent="bg-violet-500 text-violet-600"
+        hint={
+          stats?.conversionRate
+            ? `${stats.conversionRate.toFixed(1)}% conversion`
+            : undefined
+        }
+      />
     </div>
   );
 }

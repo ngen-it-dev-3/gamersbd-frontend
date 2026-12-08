@@ -1,70 +1,107 @@
 // pages/UserManagement/UserManagement.tsx
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useAuth } from "../../context/AuthContext";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
-import Button from "../../components/ui/button/Button";
 import { userService, User, CreateUserDto, UpdateUserDto } from "@/services/admin/user.service";
-import { PlusIcon, PencilIcon, TrashBinIcon } from "../../icons";
-import { MagnifyingGlassIcon } from "@heroicons/react/24/outline";
-import AddUserModal from "./AddUserModal";
-import EditUserModal from "./EditUserModal";
-import DeleteUserModal from "./DeleteUserModal";
-import { useRouter } from "next/navigation";
 import {
   getUserRoleOptions,
   roleService,
   type AdminRole,
 } from "@/services/admin/role.service";
+import {
+  MagnifyingGlassIcon,
+  PlusIcon,
+  PencilSquareIcon,
+  TrashIcon,
+  XMarkIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  UsersIcon,
+  ShieldCheckIcon,
+  UserIcon,
+} from "@heroicons/react/24/outline";
+import AddUserModal from "./AddUserModal";
+import EditUserModal from "./EditUserModal";
+import DeleteUserModal from "./DeleteUserModal";
+
+/* ---------------------------------------------------------------- */
+/* Helpers                                                           */
+/* ---------------------------------------------------------------- */
+
+const formatDate = (dateString?: string) => {
+  if (!dateString) return "—";
+  try {
+    return new Date(dateString).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } catch {
+    return "—";
+  }
+};
+
+const getUserInitials = (user: User) => {
+  if (user.firstName && user.lastName) {
+    return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
+  }
+  if (user.name) {
+    return user.name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  }
+  return user.email.substring(0, 2).toUpperCase();
+};
+
+/* ---------------------------------------------------------------- */
+/* Main Component                                                    */
+/* ---------------------------------------------------------------- */
 
 export default function UserManagement() {
   const { token, isLoading: authLoading } = useAuth();
   const router = useRouter();
+
   const [users, setUsers] = useState<User[]>([]);
   const [customRoles, setCustomRoles] = useState<AdminRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const roleOptions = getUserRoleOptions(customRoles);
 
-  // Modal states
+  // Modals
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
-  // Toast notification
+  // Toast
   const [toast, setToast] = useState<{
     show: boolean;
     message: string;
     type: "success" | "error";
-  }>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  }>({ show: false, message: "", type: "success" });
+  const toastTimer = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!token) {
-      setError("No authentication token found. Please login again.");
-      setLoading(false);
-    }
-  }, [authLoading, token]);
-
-  const showToast = (message: string, type: "success" | "error") => {
+  const showToast = useCallback((message: string, type: "success" | "error") => {
     setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: "", type: "success" });
-    }, 3000);
-  };
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(
+      () => setToast({ show: false, message: "", type: "success" }),
+      3200
+    );
+  }, []);
 
-  // Fetch users
+  /* ------------------ Fetch ------------------ */
   const fetchUsers = useCallback(async () => {
-    if (!token) {
-      return;
-    }
+    if (!token) return;
 
     try {
       setLoading(true);
@@ -77,111 +114,97 @@ export default function UserManagement() {
       setCustomRoles(roles);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to load users";
-      console.error("Error fetching users:", err);
-      
+      console.error(err);
       setError(errorMessage);
       showToast(errorMessage, "error");
-      
-      // If unauthorized, redirect to login
+
       if (errorMessage.includes("Unauthorized") || errorMessage.includes("login")) {
-        setTimeout(() => router.push('/admin/signin'), 2000);
+        setTimeout(() => router.push("/admin/signin"), 2000);
       }
     } finally {
       setLoading(false);
     }
-  }, [token, router]);
+  }, [token, router, showToast]);
 
   useEffect(() => {
-    if (!authLoading && token) void fetchUsers();
+    if (!authLoading) {
+      if (token) {
+        void fetchUsers();
+      } else {
+        setError("No authentication token found. Please login again.");
+        setLoading(false);
+      }
+    }
   }, [authLoading, fetchUsers, token]);
 
-  // Filter users based on search and role
-  const filteredUsers = users.filter((user) => {
-    const searchTerm = search.toLowerCase();
-    const matchesSearch = 
-      (user.name?.toLowerCase() || '').includes(searchTerm) ||
-      (user.email?.toLowerCase() || '').includes(searchTerm) ||
-      (user.firstName?.toLowerCase() || '').includes(searchTerm) ||
-      (user.lastName?.toLowerCase() || '').includes(searchTerm) ||
-      (user.phone?.toLowerCase() || '').includes(searchTerm);
+  /* ------------------ Debounce Search ------------------ */
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
-    const matchesRole = roleFilter === "all" || user.role === roleFilter;
+  /* ------------------ Filter ------------------ */
+  const filteredUsers = useMemo(() => {
+    return users.filter((user) => {
+      const term = debouncedSearch.toLowerCase();
+      const matchesSearch =
+        (user.name?.toLowerCase() || "").includes(term) ||
+        (user.email?.toLowerCase() || "").includes(term) ||
+        (user.firstName?.toLowerCase() || "").includes(term) ||
+        (user.lastName?.toLowerCase() || "").includes(term) ||
+        (user.phone?.toLowerCase() || "").includes(term);
 
-    return matchesSearch && matchesRole;
-  });
+      const matchesRole = roleFilter === "all" || user.role === roleFilter;
 
-  // Handle user actions
+      return matchesSearch && matchesRole;
+    });
+  }, [users, debouncedSearch, roleFilter]);
+
+  /* ------------------ Stats ------------------ */
+  const stats = useMemo(() => ({
+    total: users.length,
+    admins: users.filter((u) => u.role === "admin").length,
+    regular: users.filter((u) => u.role === "user").length,
+  }), [users]);
+
+  /* ------------------ CRUD Handlers ------------------ */
   const handleAddUser = async (userData: CreateUserDto) => {
-  if (!token) {
-    showToast("Authentication token not found", "error");
-    return;
-  }
-
-  try {
-    console.log("Creating user with data:", userData); // Debug log
-    const newUser = await userService.createUser(token, userData);
-    console.log("User created successfully:", newUser); // Debug log
-    
-    setUsers([newUser, ...users]);
-    showToast("User created successfully!", "success");
-    setAddModalOpen(false);
-  } catch (err) {
-    const errorMessage = err instanceof Error ? err.message : "Failed to create user";
-    console.error("Error in handleAddUser:", err); // Debug log
-    showToast(errorMessage, "error");
-    throw err; // Re-throw to let modal handle loading state
-  }
-};
+    if (!token) return showToast("Authentication token not found", "error");
+    try {
+      const newUser = await userService.createUser(token, userData);
+      setUsers([newUser, ...users]);
+      showToast("User created successfully", "success");
+      setAddModalOpen(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to create user", "error");
+      throw err;
+    }
+  };
 
   const handleEditUser = async (userData: UpdateUserDto) => {
-    if (!token) {
-      showToast("Authentication token not found", "error");
-      return;
-    }
-    
-    if (!selectedUser) {
-      showToast("No user selected for editing", "error");
-      return;
-    }
-
+    if (!token || !selectedUser) return showToast("Missing user or token", "error");
     try {
-      const updatedUser = await userService.updateUser(
-        token,
-        selectedUser._id,
-        userData,
-      );
-      
+      const updatedUser = await userService.updateUser(token, selectedUser._id, userData);
       setUsers(users.map((u) => (u._id === updatedUser._id ? updatedUser : u)));
-      showToast("User updated successfully!", "success");
+      showToast("User updated successfully", "success");
       setEditModalOpen(false);
       setSelectedUser(null);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to update user";
-      showToast(errorMessage, "error");
+      showToast(err instanceof Error ? err.message : "Failed to update user", "error");
       throw err;
     }
   };
 
   const handleDeleteUser = async () => {
-    if (!token) {
-      showToast("Authentication token not found", "error");
-      return;
-    }
-    
-    if (!selectedUser) {
-      showToast("No user selected for deletion", "error");
-      return;
-    }
-
+    if (!token || !selectedUser) return showToast("Missing user or token", "error");
     try {
       await userService.deleteUser(token, selectedUser._id);
       setUsers(users.filter((u) => u._id !== selectedUser._id));
-      showToast("User deleted successfully!", "success");
+      showToast("User deleted successfully", "success");
       setDeleteModalOpen(false);
       setSelectedUser(null);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Failed to delete user";
-      showToast(errorMessage, "error");
+      showToast(err instanceof Error ? err.message : "Failed to delete user", "error");
       throw err;
     }
   };
@@ -196,296 +219,298 @@ export default function UserManagement() {
     setDeleteModalOpen(true);
   };
 
-  // Format date
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "-";
-    try {
-      return new Date(dateString).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      });
-    } catch {
-      return "-";
-    }
-  };
-
-  // Get user initials for avatar
-  const getUserInitials = (user: User) => {
-    if (user.firstName && user.lastName) {
-      return `${user.firstName[0]}${user.lastName[0]}`.toUpperCase();
-    }
-    
-    if (user.name) {
-      return user.name
-        .split(" ")
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-    }
-    
-    return user.email.substring(0, 2).toUpperCase();
-  };
-
-  // Loading state
+  /* ------------------ Render: Loading ------------------ */
   if (loading && users.length === 0) {
     return (
       <>
-        <PageMeta
-          title="User Management | GamersBD Admin"
-          description="Manage system users"
-        />
+        <PageMeta title="User Management | GamersBD Admin" description="Manage system users" />
         <PageBreadcrumb pageTitle="User Management" />
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-28 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />
+              ))}
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="space-y-4">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4">
+                    <div className="h-10 w-10 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                    <div className="flex-1">
+                      <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="mt-1.5 h-3 w-48 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                    <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </>
     );
   }
 
-  // Error state
+  /* ------------------ Render: Error ------------------ */
   if (error && users.length === 0) {
     return (
       <>
-        <PageMeta
-          title="User Management | GamersBD Admin"
-          description="Manage system users"
-        />
-        <PageBreadcrumb pageTitle="User Management" />
-        <div className="flex flex-col items-center justify-center min-h-[400px]">
-          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-6 max-w-md text-center">
-            <p className="text-red-600 dark:text-red-400 font-medium mb-2">Error Loading Users</p>
-            <p className="text-admin-gray-600 dark:text-admin-gray-400 text-sm mb-4">{error}</p>
-            <Button
-              onClick={() => window.location.reload()}
-              className="bg-red-600 hover:bg-red-700 text-admin-white"
+        <PageMeta title="User Management | GamersBD Admin" description="Manage system users" />
+        {/* <PageBreadcrumb pageTitle="User Management" /> */}
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/10">
+              <XCircleIcon className="h-8 w-8 text-rose-600 dark:text-rose-400" />
+            </div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">Error Loading Users</h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{error}</p>
+            <button
+              onClick={() => void fetchUsers()}
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/25 transition hover:bg-rose-700"
             >
               Retry
-            </Button>
+            </button>
           </div>
         </div>
       </>
     );
   }
 
+  /* ------------------ Render: Main ------------------ */
   return (
     <>
-      <PageMeta
-        title="User Management | GamersBD Admin"
-        description="Manage system users"
-      />
-      <PageBreadcrumb pageTitle="User Management" />
+      <PageMeta title="User Management | GamersBD Admin" description="Manage system users" />
+      {/* <PageBreadcrumb pageTitle="User Management" /> */}
 
-      {/* Toast Notification */}
+      {/* Toast */}
       {toast.show && (
         <div
-          className={`fixed top-4 right-4 z-[100] p-4 rounded-lg shadow-lg transition-all transform animate-slide-in ${
-            toast.type === "success"
-              ? "bg-green-50 text-green-800 border border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800"
-              : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800"
-          }`}
+          className={`fixed bottom-6 right-6 z-[100] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.type === "success" ? "bg-emerald-600" : "bg-rose-600"
+            }`}
+          style={{ animation: "toastIn .25s ease-out" }}
         >
-          <p className="text-sm font-medium">{toast.message}</p>
+          {toast.type === "success" ? <CheckCircleIcon className="h-4 w-4" /> : <XCircleIcon className="h-4 w-4" />}
+          <span className="flex-1">{toast.message}</span>
+          <button
+            onClick={() => setToast({ show: false, message: "", type: "success" })}
+            className="rounded p-0.5 hover:bg-white/10"
+          >
+            <XMarkIcon className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      <div className="space-y-6">
-        {/* Header with Stats */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Users
-            </p>
-            <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-              {users.length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Admins</p>
-            <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-              {users.filter((u) => u.role === "admin").length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Regular Users
-            </p>
-            <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-              {users.filter((u) => u.role === "user").length}
-            </p>
-          </div>
-        </div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
 
-        {/* Actions Bar */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            {/* Search */}
-            <div className="relative flex-1 max-w-md">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-admin-gray-400" />
-              <input
-                type="text"
-                placeholder="Search users by name, email, or phone..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-              />
+          {/* Header */}
+          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <UsersIcon className="h-3.5 w-3.5" />
+                Administration
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                User Management
+              </h1>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Manage staff accounts and platform access roles.
+              </p>
             </div>
+            <button
+              onClick={() => setAddModalOpen(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-700 hover:to-red-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+            >
+              <PlusIcon className="h-4 w-4" /> Add User
+            </button>
+          </header>
 
-            <div className="flex gap-3">
-              {/* Role Filter */}
-              <select
-                value={roleFilter}
-                onChange={(e) =>
-                  setRoleFilter(                  e.target.value)
-                }
-                className="px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-              >
-                <option value="all">All Roles</option>
-                <option value="admin">Admins</option>
-                <option value="product_editor">Product Editors</option>
-                <option value="marketing">Marketing</option>
-                <option value="support">Support</option>
-                <option value="editor">Legacy Editor</option>
-                <option value="moderator">Legacy Moderator</option>
-                <option value="user">Users</option>
-                {customRoles.map((role) => (
-                  <option key={role._id} value={role.slug}>{role.name}</option>
-                ))}
-              </select>
+          {/* Stat Cards */}
+          <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard
+              label="Total Users"
+              value={stats.total}
+              accent="bg-orange-500 text-orange-600"
+              icon={<UsersIcon className="h-5 w-5 text-orange-600" />}
+            />
+            <StatCard
+              label="Admins"
+              value={stats.admins}
+              accent="bg-violet-500 text-violet-600"
+              icon={<ShieldCheckIcon className="h-5 w-5 text-violet-600" />}
+            />
+            <StatCard
+              label="Regular Users"
+              value={stats.regular}
+              accent="bg-emerald-500 text-emerald-600"
+              icon={<UserIcon className="h-5 w-5 text-emerald-600" />}
+            />
+          </section>
 
-              {/* Add User Button */}
-              <Button
-                onClick={() => setAddModalOpen(true)}
-                className="flex items-center gap-2"
-              >
-                <PlusIcon className="w-5 h-5" />
-                <span>Add User</span>
-              </Button>
+          {/* Filters */}
+          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by name, email, or phone…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
+                  >
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="relative">
+                <select
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className="appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-sm font-medium text-slate-700 transition focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <option value="all">All Roles</option>
+                  <option value="admin">Admins</option>
+                  <option value="product_editor">Product Editors</option>
+                  <option value="marketing">Marketing</option>
+                  <option value="support">Support</option>
+                  <option value="editor">Legacy Editor</option>
+                  <option value="moderator">Legacy Moderator</option>
+                  <option value="user">Users</option>
+                  {customRoles.map((role) => (
+                    <option key={role._id} value={role.slug}>{role.name}</option>
+                  ))}
+                </select>
+                <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* Users Table */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-admin-gray-50 dark:bg-admin-gray-900/50 border-y border-admin-gray-200 dark:border-admin-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    User
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Role
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Joined
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
-                {filteredUsers.length > 0 ? (
-                  filteredUsers.map((user) => (
-                    <tr
-                      key={user._id}
-                      className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors"
-                    >
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-admin-white text-sm font-semibold overflow-hidden">
-                            {user.avatar ? (
-                              <img
-                                src={user.avatar}
-                                alt={user.name}
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  // Fallback to initials if image fails to load
-                                  e.currentTarget.style.display = "none";
-                                  e.currentTarget.parentElement!.innerHTML = getUserInitials(user);
-                                }}
-                              />
-                            ) : (
-                              getUserInitials(user)
-                            )}
-                          </div>
-                          <span className="text-sm font-medium text-admin-gray-900 dark:text-admin-white">
-                            {user.name || `${user.firstName} ${user.lastName}`.trim()}
-                          </span>
+          {/* Table */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="sticky top-0 z-10 bg-slate-50/80 backdrop-blur dark:bg-slate-900/80">
+                  <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="px-6 py-3.5">User</th>
+                    <th className="px-6 py-3.5">Email</th>
+                    <th className="px-6 py-3.5">Role</th>
+                    <th className="px-6 py-3.5">Joined</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredUsers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-16 text-center">
+                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
+                          <UsersIcon className="h-7 w-7 text-slate-400" />
                         </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {user.email}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            user.role === "admin"
-                              ? "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400"
-                              : "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-                          }`}
-                        >
-                          {roleOptions.find((role) => role.value === user.role)?.label || user.role}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {formatDate(user.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex items-center gap-2">
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">
+                          {search || roleFilter !== "all" ? "No users found" : "No users yet"}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                          {search || roleFilter !== "all"
+                            ? "Try adjusting your search or filter."
+                            : "Add your first staff member to get started."}
+                        </p>
+                        {!search && roleFilter === "all" && users.length === 0 && (
                           <button
-                            onClick={() => openEditModal(user)}
-                            className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30 rounded-full transition"
-                            title="Edit user"
+                            onClick={() => setAddModalOpen(true)}
+                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700"
                           >
-                            <PencilIcon className="w-5 h-5" />
+                            <PlusIcon className="h-4 w-4" /> Add First User
                           </button>
-                          <button
-                            onClick={() => openDeleteModal(user)}
-                            className="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30 rounded-full transition"
-                            title="Delete user"
-                          >
-                            <TrashBinIcon className="w-5 h-5" />
-                          </button>
-                        </div>
+                        )}
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center">
-                        <p className="text-admin-gray-500 dark:text-admin-gray-400 text-sm font-medium">
-                          {search || roleFilter !== "all"
-                            ? "No users found matching your criteria"
-                            : "No users yet"}
-                        </p>
-                        {(search || roleFilter !== "all") && (
-                          <p className="text-admin-gray-400 dark:text-admin-gray-500 text-xs mt-1">
-                            Try adjusting your search or filter
-                          </p>
-                        )}
-                        {!search && roleFilter === "all" && users.length === 0 && (
-                          <Button
-                            onClick={() => setAddModalOpen(true)}
-                            className="mt-4 flex items-center gap-2"
-                          >
-                            <PlusIcon className="w-4 h-4" />
-                            <span>Add Your First User</span>
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    filteredUsers.map((user) => {
+                      const roleLabel = roleOptions.find((r) => r.value === user.role)?.label || user.role;
+                      const isAdmin = user.role === "admin";
+
+                      return (
+                        <tr
+                          key={user._id}
+                          className="group transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                        >
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-9 w-9 flex-none items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-orange-500 to-rose-500 text-xs font-bold text-white shadow-sm">
+                                {user.avatar ? (
+                                  <img
+                                    src={user.avatar}
+                                    alt={user.name}
+                                    className="h-full w-full object-cover"
+                                    onError={(e) => {
+                                      const img = e.currentTarget;
+                                      img.style.display = "none";
+                                      img.parentElement!.innerText = getUserInitials(user);
+                                    }}
+                                  />
+                                ) : (
+                                  getUserInitials(user)
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                                  {user.name || `${user.firstName} ${user.lastName}`.trim()}
+                                </p>
+                                <p className="text-xs text-slate-500 md:hidden dark:text-slate-400">
+                                  {user.email}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="hidden whitespace-nowrap px-6 py-4 text-sm text-slate-500 md:table-cell dark:text-slate-400">
+                            {user.email}
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4">
+                            <span
+                              className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${isAdmin
+                                  ? "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30"
+                                  : "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30"
+                                }`}
+                            >
+                              {roleLabel}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                            {formatDate(user.createdAt)}
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() => openEditModal(user)}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"
+                                title="Edit user"
+                              >
+                                <PencilSquareIcon className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => openDeleteModal(user)}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                                title="Delete user"
+                              >
+                                <TrashIcon className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
 
@@ -496,7 +521,6 @@ export default function UserManagement() {
         onSave={handleAddUser}
         roles={roleOptions}
       />
-
       <EditUserModal
         isOpen={editModalOpen}
         user={selectedUser}
@@ -507,7 +531,6 @@ export default function UserManagement() {
         onSave={handleEditUser}
         roles={roleOptions}
       />
-
       <DeleteUserModal
         isOpen={deleteModalOpen}
         user={selectedUser}
@@ -517,6 +540,43 @@ export default function UserManagement() {
         }}
         onConfirm={handleDeleteUser}
       />
+
+      <style>{`
+        @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      `}</style>
     </>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Small components                                                  */
+/* ---------------------------------------------------------------- */
+
+function ChevronDownIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg {...props} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+    </svg>
+  );
+}
+
+function StatCard({ label, value, accent, icon }: { label: string; value: number; accent: string; icon: React.ReactNode }) {
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
+      <div className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {label}
+          </p>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            {value}
+          </p>
+        </div>
+        <div className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}>
+          {icon}
+        </div>
+      </div>
+    </div>
   );
 }

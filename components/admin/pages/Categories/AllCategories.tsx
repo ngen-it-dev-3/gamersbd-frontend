@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { getStoredAuthToken } from "@/services/imageUpload.service";
 import {
@@ -9,19 +9,32 @@ import {
   ChevronDoubleRightIcon,
   FunnelIcon,
   ArrowsUpDownIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
   HomeIcon,
   PlusIcon,
   ArrowLeftIcon,
-  PencilIcon,
+  PencilSquareIcon,
   TrashIcon,
-  CheckIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  DocumentIcon,
+  Squares2X2Icon,
+  ArrowPathIcon,
+  TagIcon,
+  QueueListIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
 import EditCategoryModal from "../../components/categories/EditCategoryModal";
 import AddCategoryModal from "../../components/categories/AddCategoryModal";
 import DeleteCategoryModal from "../../components/categories/DeleteCategoryModal";
 
-// Type definitions
+/* ---------------------------------------------------------------- */
+/* Types                                                             */
+/* ---------------------------------------------------------------- */
+
 interface Category {
   _id: string;
   name: string;
@@ -39,10 +52,7 @@ interface Category {
     guideTitle?: string;
     guideDescription?: string;
   };
-  parent: {
-    _id: string;
-    name: string;
-  } | null;
+  parent: { _id: string; name: string } | null;
   level: number;
   createdAt: string;
   __v: number;
@@ -55,222 +65,196 @@ interface ApiResponse {
   message?: string;
 }
 
-// Sort configuration type
 interface SortConfig {
   key: keyof Category | "parentName" | null;
   direction: "asc" | "desc" | null;
 }
 
-const AllCategories = () => {
+/* ---------------------------------------------------------------- */
+/* Main                                                              */
+/* ---------------------------------------------------------------- */
+
+const AllCategories: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [search, setSearch] = useState<string>("");
-  const [pageSize, setPageSize] = useState<number>(10);
-  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
   const [sortConfig, setSortConfig] = useState<SortConfig>({
     key: null,
     direction: null,
   });
-  const [levelFilter, setLevelFilter] = useState<string>("all");
-  const [showHierarchy, setShowHierarchy] = useState<boolean>(false);
+  const [levelFilter, setLevelFilter] = useState("all");
+  const [showHierarchy, setShowHierarchy] = useState(false);
 
-  // Modal states
   const [deleteModal, setDeleteModal] = useState<{
     isOpen: boolean;
     categoryId: string | null;
     categoryName: string;
-  }>({
-    isOpen: false,
-    categoryId: null,
-    categoryName: "",
-  });
+  }>({ isOpen: false, categoryId: null, categoryName: "" });
 
   const [editModal, setEditModal] = useState<{
     isOpen: boolean;
     category: Category | null;
-  }>({
-    isOpen: false,
-    category: null,
-  });
+  }>({ isOpen: false, category: null });
 
-  const [addModal, setAddModal] = useState<{
-    isOpen: boolean;
-  }>({
-    isOpen: false,
-  });
+  const [addModal, setAddModal] = useState({ isOpen: false });
 
-  // Toast notification
   const [toast, setToast] = useState<{
     show: boolean;
     message: string;
     type: "success" | "error";
-  }>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  }>({ show: false, message: "", type: "success" });
+  const toastTimer = useRef<number | null>(null);
 
-  // Fetch categories from API
-  const fetchCategories = async () => {
+  const showToast = useCallback(
+    (message: string, type: "success" | "error") => {
+      setToast({ show: true, message, type });
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(
+        () => setToast({ show: false, message: "", type: "success" }),
+        3200
+      );
+    },
+    []
+  );
+
+  /* ------------------------- fetch ------------------------- */
+  const fetchCategories = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const response = await fetch(`${API_ROOT_URL}/categories`, {
+      const res = await fetch(`${API_ROOT_URL}/categories`, {
         cache: "no-store",
       });
-      const data: ApiResponse = await response.json();
-
-      if (response.ok && data.success) {
-        setCategories(data.data);
-      } else {
-        setError(data.message || "Failed to fetch categories");
-      }
+      const data: ApiResponse = await res.json();
+      if (res.ok && data.success) setCategories(data.data);
+      else setError(data.message || "Failed to fetch categories");
     } catch (err) {
-      setError("Error connecting to server");
       console.error("Fetch error:", err);
+      setError("Error connecting to server");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchCategories();
   }, []);
 
-  // Show toast notification
-  const showToast = (message: string, type: "success" | "error") => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: "", type: "success" });
-    }, 3000);
-  };
+  useEffect(() => {
+    void fetchCategories();
+  }, [fetchCategories]);
 
-  // 🔍 Filtered Data
+  /* ------------------ debounce search ------------------ */
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  /* ------------------ filter / sort ------------------ */
   const filteredData = useMemo(() => {
-    let filtered = [...categories];
+    let result = [...categories];
 
-    // Apply search filter
-    if (search) {
-      filtered = filtered.filter(
-        (item) =>
-          item.name.toLowerCase().includes(search.toLowerCase()) ||
-          (item.description &&
-            item.description.toLowerCase().includes(search.toLowerCase())) ||
-          (item.parent?.name &&
-            item.parent.name.toLowerCase().includes(search.toLowerCase())),
+    if (debouncedSearch) {
+      const q = debouncedSearch.toLowerCase();
+      result = result.filter(
+        (c) =>
+          c.name.toLowerCase().includes(q) ||
+          (c.description && c.description.toLowerCase().includes(q)) ||
+          (c.parent?.name && c.parent.name.toLowerCase().includes(q))
       );
     }
 
-    // Apply level filter
     if (levelFilter !== "all") {
-      filtered = filtered.filter(
-        (item) => item.level === parseInt(levelFilter),
-      );
+      result = result.filter((c) => c.level === parseInt(levelFilter));
     }
 
-    // Apply sorting
     if (sortConfig.key) {
-      filtered.sort((a, b) => {
-        let aValue: any = a[sortConfig.key as keyof Category];
-        let bValue: any = b[sortConfig.key as keyof Category];
-
+      result.sort((a, b) => {
+        let av: any = a[sortConfig.key as keyof Category];
+        let bv: any = b[sortConfig.key as keyof Category];
         if (sortConfig.key === "parentName") {
-          aValue = a.parent?.name || "";
-          bValue = b.parent?.name || "";
+          av = a.parent?.name || "";
+          bv = b.parent?.name || "";
         }
-
         if (sortConfig.key === "createdAt") {
-          aValue = new Date(aValue).getTime();
-          bValue = new Date(bValue).getTime();
+          av = new Date(av).getTime();
+          bv = new Date(bv).getTime();
         }
-
-        if (aValue < bValue) {
-          return sortConfig.direction === "asc" ? -1 : 1;
-        }
-        if (aValue > bValue) {
-          return sortConfig.direction === "asc" ? 1 : -1;
-        }
+        if (av < bv) return sortConfig.direction === "asc" ? -1 : 1;
+        if (av > bv) return sortConfig.direction === "asc" ? 1 : -1;
         return 0;
       });
-    }
-
-    // Hierarchy view
-    if (showHierarchy && !sortConfig.key) {
-      filtered.sort((a, b) => {
+    } else if (showHierarchy) {
+      result.sort((a, b) => {
         if (!a.parent && b.parent) return -1;
         if (a.parent && !b.parent) return 1;
         if (a.parent && b.parent) {
-          if (a.parent.name < b.parent.name) return -1;
-          if (a.parent.name > b.parent.name) return 1;
+          const c = a.parent.name.localeCompare(b.parent.name);
+          if (c !== 0) return c;
         }
         return a.name.localeCompare(b.name);
       });
+    } else {
+      result.sort((a, b) => a.name.localeCompare(b.name));
     }
 
-    return filtered;
-  }, [categories, search, levelFilter, sortConfig, showHierarchy]);
+    return result;
+  }, [categories, debouncedSearch, levelFilter, sortConfig, showHierarchy]);
 
-  // Pagination
-  const totalPages = Math.ceil(filteredData.length / pageSize);
-  const startIndex = (currentPage - 1) * pageSize;
+  /* ------------------ pagination ------------------ */
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * pageSize;
   const endIndex = Math.min(startIndex + pageSize, filteredData.length);
+  const paginatedData = filteredData.slice(startIndex, endIndex);
 
-  const paginatedData = useMemo(() => {
-    return filteredData.slice(startIndex, startIndex + pageSize);
-  }, [currentPage, pageSize, filteredData]);
+  useEffect(() => setCurrentPage(1), [debouncedSearch, levelFilter, pageSize]);
 
-  const handlePageChange = (page: number) => {
+  const handlePageChange = (page: number) =>
     setCurrentPage(Math.min(Math.max(1, page), totalPages));
-  };
 
   const handleSort = (key: keyof Category | "parentName") => {
     setSortConfig({
       key,
       direction:
-        sortConfig.key === key && sortConfig.direction === "asc"
-          ? "desc"
-          : "asc",
+        sortConfig.key === key && sortConfig.direction === "asc" ? "desc" : "asc",
     });
     setShowHierarchy(false);
   };
 
-  const getSortIcon = (key: keyof Category | "parentName") => {
-    if (sortConfig.key !== key) {
-      return <ArrowsUpDownIcon className="w-4 h-4 ml-1 text-admin-gray-400" />;
-    }
-    return (
-      <span className="ml-1">{sortConfig.direction === "asc" ? "↑" : "↓"}</span>
+  const renderSortIcon = (key: keyof Category | "parentName") => {
+    if (sortConfig.key !== key)
+      return <ArrowsUpDownIcon className="ml-1 h-3.5 w-3.5 text-slate-400" />;
+    return sortConfig.direction === "asc" ? (
+      <ArrowUpIcon className="ml-1 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+    ) : (
+      <ArrowDownIcon className="ml-1 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
     );
   };
 
-  // Handlers
-  const handleBack = () => {
-    window.history.back();
-  };
+  /* ------------------ stats ------------------ */
+  const stats = useMemo(
+    () => ({
+      total: categories.length,
+      parents: categories.filter((c) => c.level === 0).length,
+      children: categories.filter((c) => c.level === 1).length,
+      withDesc: categories.filter((c) => c.description).length,
+    }),
+    [categories]
+  );
 
-  const handleCreateCategory = () => {
-    setAddModal({ isOpen: true });
-  };
-
-  const handleEditCategory = (category: Category) => {
-    setEditModal({ isOpen: true, category });
-  };
-
+  /* ------------------ CRUD handlers ------------------ */
   const handleSaveEdit = async (updatedData: any) => {
     if (!editModal.category) return;
-
     try {
-      // Make sure parent is null when empty string
       const dataToSend = {
         ...updatedData,
         parent: updatedData.parent === "" ? null : updatedData.parent,
       };
       const token = getStoredAuthToken();
       if (!token) throw new Error("Please sign in again to manage categories");
-
-      const response = await fetch(
+      const res = await fetch(
         `${API_ROOT_URL}/categories/${editModal.category._id}`,
         {
           method: "PUT",
@@ -279,23 +263,21 @@ const AllCategories = () => {
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify(dataToSend),
-        },
+        }
       );
-
-      const data = await response.json();
-
-      if (response.ok && data.success) {
+      const data = await res.json();
+      if (res.ok && data.success) {
         await fetchCategories();
-        showToast("Category updated successfully!", "success");
+        showToast("Category updated successfully", "success");
         setEditModal({ isOpen: false, category: null });
       } else {
         showToast(data.message || "Failed to update category", "error");
       }
     } catch (err) {
-      console.error("Error updating category:", err);
+      console.error(err);
       showToast(
         err instanceof Error ? err.message : "Error connecting to server",
-        "error",
+        "error"
       );
     }
   };
@@ -304,526 +286,512 @@ const AllCategories = () => {
     try {
       const token = getStoredAuthToken();
       if (!token) throw new Error("Please sign in again to manage categories");
-      const response = await fetch(
-        `${API_ROOT_URL}/categories`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(categoryData),
+      const res = await fetch(`${API_ROOT_URL}/categories`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-      );
-
-      const data = await response.json();
-
-      if (response.ok) {
-        await fetchCategories(); // Refresh the list
-        showToast("Category created successfully!", "success");
+        body: JSON.stringify(categoryData),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        await fetchCategories();
+        showToast("Category created successfully", "success");
         setAddModal({ isOpen: false });
       } else {
         showToast(data.message || "Failed to create category", "error");
       }
-    } catch (err) {
+    } catch {
       showToast("Error connecting to server", "error");
     }
   };
 
-  const handleDeleteClick = (category: Category) => {
-    setDeleteModal({
-      isOpen: true,
-      categoryId: category._id,
-      categoryName: category.name,
-    });
-  };
-
   const confirmDelete = async () => {
     if (!deleteModal.categoryId) return;
-
     try {
       const token = getStoredAuthToken();
       if (!token) throw new Error("Please sign in again to manage categories");
-      const response = await fetch(
+      const res = await fetch(
         `${API_ROOT_URL}/categories/${deleteModal.categoryId}`,
         {
           method: "DELETE",
           headers: { Authorization: `Bearer ${token}` },
-        },
+        }
       );
-
-      if (response.ok) {
-        setCategories(
-          categories.filter((c) => c._id !== deleteModal.categoryId),
+      if (res.ok) {
+        setCategories((prev) =>
+          prev.filter((c) => c._id !== deleteModal.categoryId)
         );
-        showToast("Category deleted successfully!", "success");
+        showToast("Category deleted successfully", "success");
       } else {
-        const data = await response.json();
+        const data = await res.json();
         showToast(data.message || "Failed to delete category", "error");
       }
-    } catch (err) {
+    } catch {
       showToast("Error connecting to server", "error");
     } finally {
       setDeleteModal({ isOpen: false, categoryId: null, categoryName: "" });
     }
   };
 
-  // Format date
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
+  /* ------------------ helpers ------------------ */
+  const fmtDate = (s: string) =>
+    new Date(s).toLocaleDateString("en-US", {
       year: "numeric",
       month: "short",
       day: "numeric",
     });
+
+  const LevelBadge: React.FC<{ level: number }> = ({ level }) => {
+    const map = {
+      0: {
+        label: "Parent",
+        cls: "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30",
+        Icon: FolderIcon,
+      },
+      1: {
+        label: "Child",
+        cls: "bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30",
+        Icon: DocumentIcon,
+      },
+    } as Record<number, { label: string; cls: string; Icon: any }>;
+    const cfg = map[level] ?? {
+      label: `Level ${level}`,
+      cls: "bg-slate-100 text-slate-700 ring-slate-600/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30",
+      Icon: TagIcon,
+    };
+    const Icon = cfg.Icon;
+    return (
+      <span
+        className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${cfg.cls}`}
+      >
+        <Icon className="h-3 w-3" />
+        {cfg.label}
+      </span>
+    );
   };
 
-  // Get level badge
-  const getLevelBadge = (level: number) => {
-    switch (level) {
-      case 0:
-        return (
-          <span className="bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded-full">
-            Parent
-          </span>
-        );
-      case 1:
-        return (
-          <span className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full">
-            Child
-          </span>
-        );
-      default:
-        return (
-          <span className="bg-admin-gray-100 text-admin-gray-800 text-xs px-2 py-1 rounded-full">
-            Level {level}
-          </span>
-        );
-    }
-  };
-
+  /* ------------------ render: loading ------------------ */
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-admin-gray-600">Loading categories...</p>
+      <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-8 h-9 w-72 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-28 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900"
+              />
+            ))}
+          </div>
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+            <div className="space-y-4">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-4">
+                  <div className="h-4 w-8 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  <div className="flex-1">
+                    <div className="h-4 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                    <div className="mt-1.5 h-3 w-56 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                  </div>
+                  <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
     );
   }
 
+  /* ------------------ render: error ------------------ */
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center bg-admin-white p-8 rounded-xl shadow-lg">
-          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <span className="text-red-600 text-2xl">!</span>
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/10">
+            <XCircleIcon className="h-8 w-8 text-rose-600 dark:text-rose-400" />
           </div>
-          <h3 className="text-lg font-semibold text-admin-gray-900 mb-2">
-            Error Loading Categories
-          </h3>
-          <p className="text-admin-gray-600 mb-4">{error}</p>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+            Unable to load categories
+          </h2>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{error}</p>
           <button
             onClick={() => void fetchCategories()}
-            className="px-4 py-2 bg-blue-600 text-admin-white rounded-lg hover:bg-blue-700 transition"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-700 hover:to-red-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
           >
-            Try Again
+            <ArrowPathIcon className="h-4 w-4" /> Try Again
           </button>
         </div>
       </div>
     );
   }
 
+  /* ------------------ render: main ------------------ */
   return (
-    <div className="min-h-screen bg-base-100 dark:bg-admin-gray-900 text-admin-gray-900 dark:text-admin-gray-100">
-      <div className="container mx-auto px-4 py-8">
-        {/* Toast Notification - Dark mode support */}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+        {/* Toast */}
         {toast.show && (
           <div
-            className={`fixed top-4 right-4 z-[100] p-4 rounded-lg shadow-lg transition-all transform animate-slide-in ${
-              toast.type === "success"
-                ? "bg-green-50 dark:bg-green-900/30 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800"
-                : "bg-red-50 dark:bg-red-900/30 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800"
-            }`}
+            className={`fixed bottom-6 right-6 z-[100] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.type === "success" ? "bg-emerald-600" : "bg-rose-600"
+              }`}
+            style={{ animation: "toastIn 0.25s ease-out" }}
           >
-            <div className="flex items-center gap-2">
-              {toast.type === "success" ? (
-                <CheckIcon className="w-5 h-5 text-green-600 dark:text-green-400" />
-              ) : (
-                <XMarkIcon className="w-5 h-5 text-red-600 dark:text-red-400" />
-              )}
-              <p className="text-sm font-medium">{toast.message}</p>
-            </div>
+            {toast.type === "success" ? (
+              <CheckCircleIcon className="h-4 w-4" />
+            ) : (
+              <XCircleIcon className="h-4 w-4" />
+            )}
+            {toast.message}
           </div>
         )}
 
-        {/* Header Section */}
-        <div className="mb-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-            <div className="flex items-center gap-3">
-              {/* Back Button - Fixed dark mode */}
-              <button
-                onClick={handleBack}
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 bg-admin-white dark:bg-admin-gray-800 border border-admin-gray-200 dark:border-admin-gray-700 rounded-lg hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700 hover:text-admin-gray-900 dark:hover:text-admin-white transition-all duration-200 shadow-sm hover:shadow"
-              >
-                <ArrowLeftIcon className="w-4 h-4" />
-                <span className="hidden sm:inline">Back</span>
-              </button>
-
-              {/* Title with Icon */}
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                  <span className="text-blue-600 dark:text-blue-400 font-semibold text-lg">
-                    📁
-                  </span>
-                </div>
-                <h1 className="text-xl sm:text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-                  All Categories
-                </h1>
-              </div>
-            </div>
-
-            {/* Create Button - Keep as is (gradient) */}
+        {/* Header */}
+        <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
             <button
-              onClick={handleCreateCategory}
-              className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-admin-white bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
+              onClick={() => window.history.back()}
+              className="mb-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium text-slate-500 transition hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
             >
-              <PlusIcon className="w-5 h-5" />
-              <span>Create Category</span>
+              <ArrowLeftIcon className="h-3.5 w-3.5" />
+              Back
             </button>
+            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+              <FolderOpenIcon className="h-3.5 w-3.5" />
+              Catalog
+            </div>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+              All Categories
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Organize your product catalog with hierarchical categories.
+            </p>
           </div>
-
-          {/* Breadcrumb */}
-          <nav
-            className="flex items-center gap-2 text-sm"
-            aria-label="Breadcrumb"
+          <button
+            onClick={() => setAddModal({ isOpen: true })}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-700 hover:to-red-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
           >
-            <ol className="flex items-center flex-wrap gap-2">
+            <PlusIcon className="h-4 w-4" /> Create Category
+          </button>
+        </header>
+
+        {/* Breadcrumb + stats */}
+        <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <nav aria-label="Breadcrumb">
+            <ol className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <li>
                 <a
                   href="/admin/dashboard"
-                  className="flex items-center gap-1 text-admin-gray-500 dark:text-admin-gray-400 hover:text-admin-gray-700 dark:hover:text-admin-gray-300 transition-colors"
+                  className="flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200"
                 >
-                  <HomeIcon className="w-4 h-4" />
-                  <span className="hidden sm:inline">Dashboard</span>
+                  <HomeIcon className="h-3.5 w-3.5" /> Dashboard
                 </a>
               </li>
-              <li className="flex items-center">
-                <svg
-                  className="w-4 h-4 text-admin-gray-400 dark:text-admin-gray-600"
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
-                >
-                  <path
-                    fillRule="evenodd"
-                    d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                    clipRule="evenodd"
-                  />
-                </svg>
-                <span
-                  className="ml-2 text-admin-gray-700 dark:text-admin-gray-300 font-medium"
-                  aria-current="page"
-                >
-                  All Categories
-                </span>
+              <li className="text-slate-300 dark:text-slate-600">/</li>
+              <li
+                className="font-medium text-slate-700 dark:text-slate-200"
+                aria-current="page"
+              >
+                All Categories
               </li>
             </ol>
-
-            {/* Quick Stats - Dark mode support */}
-            <div className="hidden md:flex items-center gap-3 ml-auto">
-              <span className="flex items-center gap-1 text-xs bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 px-2 py-1 rounded-full">
-                <span className="w-1.5 h-1.5 bg-blue-600 dark:bg-blue-400 rounded-full"></span>
-                Total: {categories.length}
-              </span>
-              <span className="flex items-center gap-1 text-xs bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 px-2 py-1 rounded-full">
-                <span className="w-1.5 h-1.5 bg-purple-600 dark:bg-purple-400 rounded-full"></span>
-                Parent: {categories.filter((c) => c.level === 0).length}
-              </span>
-              <span className="flex items-center gap-1 text-xs bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 px-2 py-1 rounded-full">
-                <span className="w-1.5 h-1.5 bg-green-600 dark:bg-green-400 rounded-full"></span>
-                Child: {categories.filter((c) => c.level === 1).length}
-              </span>
-            </div>
           </nav>
+          <div className="hidden items-center gap-2 text-xs md:flex">
+            <span className="rounded-full bg-blue-50 px-2 py-0.5 font-medium text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+              {stats.total} total
+            </span>
+            <span className="rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">
+              {stats.parents} parents
+            </span>
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+              {stats.children} children
+            </span>
+          </div>
         </div>
 
-        {/* Stats Cards - Update StatCard component */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
+        {/* Stats cards */}
+        <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            title="Total Categories"
-            value={categories.length}
-            color="blue"
-            icon="📊"
+            label="Total Categories"
+            value={stats.total}
+            accent="bg-blue-500 text-blue-600"
+            icon={<Squares2X2Icon className="h-5 w-5 text-blue-600" />}
           />
           <StatCard
-            title="Parent Categories"
-            value={categories.filter((c) => c.level === 0).length}
-            color="purple"
-            icon="📂"
+            label="Parent Categories"
+            value={stats.parents}
+            accent="bg-violet-500 text-violet-600"
+            icon={<FolderIcon className="h-5 w-5 text-violet-600" />}
           />
           <StatCard
-            title="Child Categories"
-            value={categories.filter((c) => c.level === 1).length}
-            color="green"
-            icon="📄"
+            label="Child Categories"
+            value={stats.children}
+            accent="bg-emerald-500 text-emerald-600"
+            icon={<DocumentIcon className="h-5 w-5 text-emerald-600" />}
           />
           <StatCard
-            title="With Description"
-            value={categories.filter((c) => c.description).length}
-            color="orange"
-            icon="📝"
+            label="With Description"
+            value={stats.withDesc}
+            accent="bg-orange-500 text-orange-600"
+            icon={<QueueListIcon className="h-5 w-5 text-orange-600" />}
           />
-        </div>
+        </section>
 
-        {/* Main Table Card */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-lg border border-admin-gray-200 dark:border-admin-gray-700 overflow-hidden">
-          {/* Filters Bar */}
-          <div className="p-4 border-b border-admin-gray-200 dark:border-admin-gray-700 bg-admin-gray-50 dark:bg-admin-gray-900/50">
-            <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
-              {/* Search */}
-              <div className="relative flex-1 max-w-md">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-admin-gray-400 dark:text-admin-gray-500" />
-                <input
-                  type="text"
-                  placeholder="Search by name, description, or parent..."
-                  className="w-full pl-10 pr-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100 placeholder-admin-gray-500 dark:placeholder-admin-gray-400"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                />
-              </div>
-
-              {/* Filters */}
-              <div className="flex gap-3 w-full sm:w-auto">
-                <select
-                  className="px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                  value={levelFilter}
-                  onChange={(e) => {
-                    setLevelFilter(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                >
-                  <option value="all">All Levels</option>
-                  <option value="0">Parent Categories Only</option>
-                  <option value="1">Child Categories Only</option>
-                </select>
-
-                <select
-                  className="px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-800 text-admin-gray-900 dark:text-admin-gray-100"
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                >
-                  <option value={5}>5 per page</option>
-                  <option value={10}>10 per page</option>
-                  <option value={20}>20 per page</option>
-                  <option value={50}>50 per page</option>
-                </select>
-
+        {/* Filters */}
+        <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+            <div className="relative flex-1">
+              <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search by name, description, or parent…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+              />
+              {search && (
                 <button
-                  onClick={() => {
-                    setShowHierarchy(!showHierarchy);
-                    setSortConfig({ key: null, direction: null });
-                  }}
-                  className={`px-3 py-2 rounded-lg border transition ${
-                    showHierarchy
-                      ? "bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400"
-                      : "bg-admin-white dark:bg-admin-gray-800 border-admin-gray-300 dark:border-admin-gray-600 text-admin-gray-600 dark:text-admin-gray-400 hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700"
-                  }`}
-                  title="Show hierarchical view"
+                  onClick={() => setSearch("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
+                  aria-label="Clear search"
                 >
-                  <span className="flex items-center gap-1">
-                    <span>📊</span>
-                    <span className="hidden sm:inline">Hierarchy</span>
-                  </span>
+                  <XMarkIcon className="h-4 w-4" />
                 </button>
-              </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={levelFilter}
+                onChange={(e) => setLevelFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <option value="all">All Levels</option>
+                <option value="0">Parent Only</option>
+                <option value="1">Child Only</option>
+              </select>
+
+              <select
+                value={pageSize}
+                onChange={(e) => setPageSize(Number(e.target.value))}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-medium text-slate-700 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <option value={5}>5 / page</option>
+                <option value={10}>10 / page</option>
+                <option value={20}>20 / page</option>
+                <option value={50}>50 / page</option>
+              </select>
+
+              <button
+                onClick={() => {
+                  setShowHierarchy((v) => !v);
+                  setSortConfig({ key: null, direction: null });
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-medium transition ${showHierarchy
+                    ? "border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  }`}
+                title="Toggle hierarchical view"
+              >
+                <FunnelIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">Hierarchy</span>
+              </button>
             </div>
           </div>
+        </section>
 
-          {/* Table */}
+        {/* Table */}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-admin-gray-100 dark:bg-admin-gray-900/50 border-y border-admin-gray-200 dark:border-admin-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-600 dark:text-admin-gray-400 uppercase tracking-wider w-16">
-                    #
+              <thead className="sticky top-0 z-10 bg-slate-50/80 backdrop-blur dark:bg-slate-900/80">
+                <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <th className="w-12 px-6 py-3.5">#</th>
+                  <th className="px-6 py-3.5">
+                    <button
+                      onClick={() => handleSort("name")}
+                      className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                    >
+                      Name {renderSortIcon("name")}
+                    </button>
                   </th>
-                  <th
-                    className="px-6 py-3 text-left text-xs font-medium text-admin-gray-600 dark:text-admin-gray-400 uppercase tracking-wider cursor-pointer hover:bg-admin-gray-200 dark:hover:bg-admin-gray-700 transition"
-                    onClick={() => handleSort("name")}
-                  >
-                    <div className="flex items-center">
-                      Name {getSortIcon("name")}
-                    </div>
+                  <th className="px-6 py-3.5">Description</th>
+                  <th className="px-6 py-3.5">
+                    <button
+                      onClick={() => handleSort("parentName")}
+                      className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                    >
+                      Parent {renderSortIcon("parentName")}
+                    </button>
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-600 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Description
+                  <th className="px-6 py-3.5">
+                    <button
+                      onClick={() => handleSort("level")}
+                      className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                    >
+                      Level {renderSortIcon("level")}
+                    </button>
                   </th>
-                  <th
-                    className="px-6 py-3 text-left text-xs font-medium text-admin-gray-600 dark:text-admin-gray-400 uppercase tracking-wider cursor-pointer hover:bg-admin-gray-200 dark:hover:bg-admin-gray-700 transition"
-                    onClick={() => handleSort("parentName")}
-                  >
-                    <div className="flex items-center">
-                      Parent Category {getSortIcon("parentName")}
-                    </div>
+                  <th className="px-6 py-3.5">
+                    <button
+                      onClick={() => handleSort("createdAt")}
+                      className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                    >
+                      Created {renderSortIcon("createdAt")}
+                    </button>
                   </th>
-                  <th
-                    className="px-6 py-3 text-left text-xs font-medium text-admin-gray-600 dark:text-admin-gray-400 uppercase tracking-wider cursor-pointer hover:bg-admin-gray-200 dark:hover:bg-admin-gray-700 transition"
-                    onClick={() => handleSort("level")}
-                  >
-                    <div className="flex items-center">
-                      Level {getSortIcon("level")}
-                    </div>
-                  </th>
-                  <th
-                    className="px-6 py-3 text-left text-xs font-medium text-admin-gray-600 dark:text-admin-gray-400 uppercase tracking-wider cursor-pointer hover:bg-admin-gray-200 dark:hover:bg-admin-gray-700 transition"
-                    onClick={() => handleSort("createdAt")}
-                  >
-                    <div className="flex items-center">
-                      Created {getSortIcon("createdAt")}
-                    </div>
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-600 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Actions
-                  </th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
-                {paginatedData.length > 0 ? (
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {paginatedData.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-16 text-center">
+                      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
+                        <FolderOpenIcon className="h-7 w-7 text-slate-400" />
+                      </div>
+                      <p className="text-sm font-medium text-slate-900 dark:text-white">
+                        No categories found
+                      </p>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                        Try adjusting your search or filters.
+                      </p>
+                    </td>
+                  </tr>
+                ) : (
                   paginatedData.map((item, index) => (
                     <tr
                       key={item._id}
-                      className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors group"
+                      className="group transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
                     >
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
+                      <td className="px-6 py-4 text-xs text-slate-400 dark:text-slate-500">
                         {startIndex + index + 1}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          {item.level === 1 && (
-                            <span className="text-admin-gray-400 dark:text-admin-gray-500 text-xs ml-2">
+                          {item.level > 0 && (
+                            <span className="text-slate-300 dark:text-slate-600">
                               ↳
                             </span>
                           )}
-                          <div
-                            className={`text-sm font-medium text-admin-gray-900 dark:text-admin-gray-100 ${item.level === 1 ? "ml-2" : ""}`}
-                          >
-                            {item.name}
+                          <div>
+                            <p className="text-sm font-medium text-slate-900 dark:text-white">
+                              {item.name}
+                            </p>
+                            {item.landingPage?.title && (
+                              <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                                {item.landingPage.title}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm text-admin-gray-500 dark:text-admin-gray-400 max-w-xs truncate">
-                          {item.description || "-"}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                          {item.parent ? (
-                            <span className="flex items-center gap-1">
-                              <span className="w-1.5 h-1.5 bg-admin-gray-400 dark:bg-admin-gray-500 rounded-full"></span>
-                              {item.parent.name}
-                            </span>
-                          ) : (
-                            <span className="text-admin-gray-400 dark:text-admin-gray-600">
+                        <p className="max-w-xs truncate text-sm text-slate-600 dark:text-slate-300">
+                          {item.description || (
+                            <span className="text-slate-400 dark:text-slate-500">
                               —
                             </span>
                           )}
-                        </div>
+                        </p>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {getLevelBadge(item.level)}
+                      <td className="px-6 py-4">
+                        {item.parent ? (
+                          <span className="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
+                            {item.parent.name}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300 dark:text-slate-600">—</span>
+                        )}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {formatDate(item.createdAt)}
+                      <td className="px-6 py-4">
+                        <LevelBadge level={item.level} />
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex items-center gap-2">
+                      <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                        {fmtDate(item.createdAt)}
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center justify-end gap-1">
                           <button
-                            onClick={() => handleEditCategory(item)}
-                            className="p-1 text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition"
+                            onClick={() =>
+                              setEditModal({ isOpen: true, category: item })
+                            }
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"
                             title="Edit category"
                           >
-                            <PencilIcon className="w-5 h-5" />
+                            <PencilSquareIcon className="h-4 w-4" />
                           </button>
                           <button
-                            onClick={() => handleDeleteClick(item)}
-                            className="p-1 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition"
+                            onClick={() =>
+                              setDeleteModal({
+                                isOpen: true,
+                                categoryId: item._id,
+                                categoryName: item.name,
+                              })
+                            }
+                            className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
                             title="Delete category"
                           >
-                            <TrashIcon className="w-5 h-5" />
+                            <TrashIcon className="h-4 w-4" />
                           </button>
                         </div>
                       </td>
                     </tr>
                   ))
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center">
-                        <FunnelIcon className="w-12 h-12 text-admin-gray-400 dark:text-admin-gray-600 mb-3" />
-                        <p className="text-admin-gray-500 dark:text-admin-gray-400 text-sm font-medium">
-                          No categories found
-                        </p>
-                        <p className="text-admin-gray-400 dark:text-admin-gray-500 text-xs mt-1">
-                          Try adjusting your search or filter
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
                 )}
               </tbody>
             </table>
           </div>
 
-          {/* Footer */}
-          <div className="px-6 py-4 bg-admin-gray-50 dark:bg-admin-gray-900/50 border-t border-admin-gray-200 dark:border-admin-gray-700">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-              <p className="text-sm text-admin-gray-600 dark:text-admin-gray-400">
-                Showing <span className="font-medium">{startIndex + 1}</span> to{" "}
-                <span className="font-medium">{endIndex}</span> of{" "}
-                <span className="font-medium">{filteredData.length}</span>{" "}
-                results
+          {/* Pagination */}
+          {filteredData.length > 0 && (
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-6 py-4 sm:flex-row dark:border-slate-800">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Showing{" "}
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {startIndex + 1}–{endIndex}
+                </span>{" "}
+                of{" "}
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {filteredData.length}
+                </span>{" "}
+                categories
               </p>
-
-              <div className="flex items-center gap-2">
-                <PaginationButton
+              <div className="flex items-center gap-1">
+                <PageBtn
                   onClick={() => handlePageChange(1)}
-                  disabled={currentPage === 1}
-                  icon={<ChevronDoubleLeftIcon className="w-5 h-5" />}
+                  disabled={safePage === 1}
+                  icon={<ChevronDoubleLeftIcon className="h-3.5 w-3.5" />}
                 />
-                <PaginationButton
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  disabled={currentPage === 1}
-                  icon={<ChevronLeftIcon className="w-5 h-5" />}
+                <PageBtn
+                  onClick={() => handlePageChange(safePage - 1)}
+                  disabled={safePage === 1}
+                  icon={<ChevronLeftIcon className="h-3.5 w-3.5" />}
                 />
-
-                <span className="px-4 py-2 text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                  Page {currentPage} of {totalPages || 1}
+                <span className="px-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  {safePage} / {totalPages}
                 </span>
-
-                <PaginationButton
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  disabled={currentPage === totalPages || totalPages === 0}
-                  icon={<ChevronRightIcon className="w-5 h-5" />}
+                <PageBtn
+                  onClick={() => handlePageChange(safePage + 1)}
+                  disabled={safePage === totalPages}
+                  icon={<ChevronRightIcon className="h-3.5 w-3.5" />}
                 />
-                <PaginationButton
+                <PageBtn
                   onClick={() => handlePageChange(totalPages)}
-                  disabled={currentPage === totalPages || totalPages === 0}
-                  icon={<ChevronDoubleRightIcon className="w-5 h-5" />}
+                  disabled={safePage === totalPages}
+                  icon={<ChevronDoubleRightIcon className="h-3.5 w-3.5" />}
                 />
               </div>
             </div>
-          </div>
-        </div>
+          )}
+        </section>
       </div>
 
-      {/* Modals (they already have dark mode support from previous code) */}
+      {/* Modals */}
       <EditCategoryModal
         isOpen={editModal.isOpen}
         category={editModal.category}
@@ -831,14 +799,12 @@ const AllCategories = () => {
         onSave={handleSaveEdit}
         categories={categories}
       />
-
       <AddCategoryModal
         isOpen={addModal.isOpen}
         onClose={() => setAddModal({ isOpen: false })}
         onSave={handleSaveAdd}
         categories={categories}
       />
-
       <DeleteCategoryModal
         isOpen={deleteModal.isOpen}
         categoryName={deleteModal.categoryName}
@@ -847,64 +813,55 @@ const AllCategories = () => {
         }
         onConfirm={confirmDelete}
       />
+
+      <style>{`
+        @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      `}</style>
     </div>
   );
 };
 
-// Helper Components
-const StatCard = ({
-  title,
-  value,
-  color,
-  icon,
-}: {
-  title: string;
-  value: number;
-  color: string;
-  icon: string;
-}) => {
-  const colorClasses = {
-    blue: "bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400",
-    purple:
-      "bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400",
-    green:
-      "bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400",
-    orange:
-      "bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400",
-  };
+/* ---------------------------------------------------------------- */
+/* Small internal components                                         */
+/* ---------------------------------------------------------------- */
 
-  return (
-    <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-4 hover:shadow-md transition-shadow">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">{title}</p>
-          <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-            {value}
-          </p>
-        </div>
-        <div
-          className={`w-10 h-10 ${colorClasses[color as keyof typeof colorClasses]} rounded-lg flex items-center justify-center`}
-        >
-          <span className="text-xl">{icon}</span>
-        </div>
+const StatCard: React.FC<{
+  label: string;
+  value: number;
+  accent: string;
+  icon: React.ReactNode;
+}> = ({ label, value, accent, icon }) => (
+  <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
+    <div
+      className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`}
+    />
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          {label}
+        </p>
+        <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          {value}
+        </p>
+      </div>
+      <div
+        className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}
+      >
+        {icon}
       </div>
     </div>
-  );
-};
+  </div>
+);
 
-const PaginationButton = ({
-  onClick,
-  disabled,
-  icon,
-}: {
+const PageBtn: React.FC<{
   onClick: () => void;
   disabled: boolean;
   icon: React.ReactNode;
-}) => (
+}> = ({ onClick, disabled, icon }) => (
   <button
-    className="p-2 rounded-lg border border-admin-gray-300 dark:border-admin-gray-600 bg-admin-white dark:bg-admin-gray-800 hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700 disabled:opacity-50 disabled:cursor-not-allowed transition text-admin-gray-600 dark:text-admin-gray-400"
     onClick={onClick}
     disabled={disabled}
+    className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
   >
     {icon}
   </button>
