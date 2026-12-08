@@ -35,6 +35,12 @@ export default function Header() {
   const mainHeaderRef = useRef<HTMLDivElement>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
   const usesRouteTheme = theme.route !== "/";
+  const useWhiteLogo = usesRouteTheme
+    ? theme.headerLogo === "light"
+    : !isDarkMode;
+  const configuredLogo = useWhiteLogo
+    ? settings?.siteLogoWhite || settings?.siteLogo
+    : settings?.siteLogoDark || settings?.siteLogo;
   const headerText = usesRouteTheme
     ? theme.headerText
     : isDarkMode
@@ -354,10 +360,10 @@ export default function Header() {
 
               {/* Dynamic Logo based on theme */}
               <Link href="/" className="p-0 pt-2 flex items-center">
-                {settings?.siteLogo ? (
+                {configuredLogo ? (
                   <img
-                    src={settings.siteLogo}
-                    alt={settings.siteName || "GamersBD"}
+                    src={configuredLogo}
+                    alt={settings?.siteName || "GamersBD"}
                     width={isSticky ? 160 : 180}
                     height={isSticky ? 45 : 50}
                     className="h-auto max-h-12 w-auto max-w-[180px] object-contain transition-all duration-300"
