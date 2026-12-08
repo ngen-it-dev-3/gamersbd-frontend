@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -14,6 +20,11 @@ import {
   Package,
   Sparkles,
   Baby,
+  SlidersHorizontal,
+  Check,
+  ArrowUpDown,
+  Heart,
+  ShoppingBag,
 } from "lucide-react";
 import Link from "next/link";
 import { toast, Toaster } from "react-hot-toast";
@@ -21,6 +32,10 @@ import axios from "axios";
 import AddToCartButton from "../ui/AddToCartButton";
 import { useCart } from "../../app/contexts/CartContext";
 import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
+
+/* ---------------------------------------------------------------- */
+/* Types                                                             */
+/* ---------------------------------------------------------------- */
 
 interface Category {
   _id: string;
@@ -55,29 +70,32 @@ interface Product {
   slug?: string;
   platform?: string[];
   description?: string;
-  ageRange?: {
-    min: number;
-    max: number;
-  };
+  ageRange?: { min: number; max: number };
 }
+
+/* ---------------------------------------------------------------- */
+/* Constants                                                         */
+/* ---------------------------------------------------------------- */
 
 const BATCH_SIZE = 10;
 const MAX_PRICE_LIMIT = 100000;
+
+/* ---------------------------------------------------------------- */
+/* Helpers                                                           */
+/* ---------------------------------------------------------------- */
 
 const detectBase64Mime = (cleanBase64: string): string => {
   if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
   if (cleanBase64.startsWith("iVBORw0KGgo")) return "image/png";
   if (cleanBase64.startsWith("R0lGOD")) return "image/gif";
   if (cleanBase64.startsWith("UklGR")) return "image/webp";
-  if (cleanBase64.startsWith("PHN2Zy") || cleanBase64.startsWith("PD94bWw")) {
+  if (cleanBase64.startsWith("PHN2Zy") || cleanBase64.startsWith("PD94bWw"))
     return "image/svg+xml";
-  }
   return "image/png";
 };
 
 const convertToImageSrc = (input: unknown, apiUrl: string): string | null => {
   if (!input) return null;
-
   if (typeof input === "object" && !Array.isArray(input)) {
     const obj = input as Record<string, unknown>;
     const candidate =
@@ -90,7 +108,6 @@ const convertToImageSrc = (input: unknown, apiUrl: string): string | null => {
       obj.image;
     return convertToImageSrc(candidate, apiUrl);
   }
-
   if (Array.isArray(input)) {
     for (const item of input) {
       const converted = convertToImageSrc(item, apiUrl);
@@ -98,18 +115,12 @@ const convertToImageSrc = (input: unknown, apiUrl: string): string | null => {
     }
     return null;
   }
-
   if (typeof input !== "string") return null;
   const trimmed = input.trim();
   if (!trimmed || trimmed.includes("via.placeholder.com")) return null;
-
-  if (trimmed.startsWith("data:image/")) {
+  if (trimmed.startsWith("data:image/")) return trimmed;
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://"))
     return trimmed;
-  }
-
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    return trimmed;
-  }
 
   const compactBase64 = trimmed.replace(/\s+/g, "");
   if (compactBase64.length >= 64 && /^[A-Za-z0-9+/=]+$/.test(compactBase64)) {
@@ -124,12 +135,10 @@ const convertToImageSrc = (input: unknown, apiUrl: string): string | null => {
 
 const resolveProductImage = (product: Product, apiUrl: string): string => {
   const sources = [product.mainImage, product.images, product.image];
-
   for (const source of sources) {
     const resolved = convertToImageSrc(source, apiUrl);
     if (resolved) return resolved;
   }
-
   return NO_IMAGE_FALLBACK;
 };
 
@@ -138,14 +147,10 @@ const collectCategoryNames = (
   targetName: string
 ): Set<string> => {
   const matched = new Set<string>();
-
   const collectDescendants = (cat: Category) => {
     matched.add(cat.name.toLowerCase());
-    if (Array.isArray(cat.subcategories)) {
-      cat.subcategories.forEach(collectDescendants);
-    }
+    cat.subcategories?.forEach(collectDescendants);
   };
-
   const search = (list: Category[]) => {
     for (const cat of list) {
       if (cat.name.toLowerCase() === targetName.toLowerCase()) {
@@ -155,334 +160,329 @@ const collectCategoryNames = (
       }
     }
   };
-
   search(categories);
-  if (matched.size === 0) {
-    matched.add(targetName.toLowerCase());
-  }
+  if (matched.size === 0) matched.add(targetName.toLowerCase());
   return matched;
 };
 
-const ModernAccordion = ({
-  title,
-  children,
-  isOpen,
-  onToggle,
-  count,
-  icon,
-}: {
+const formatPrice = (n: number) => `$${n.toFixed(2)}`;
+
+/* ---------------------------------------------------------------- */
+/* Sidebar primitives                                                */
+/* ---------------------------------------------------------------- */
+
+const Accordion: React.FC<{
   title: string;
-  children: React.ReactNode;
+  icon: React.ReactNode;
+  count?: number;
   isOpen: boolean;
   onToggle: () => void;
-  count?: number;
-  icon?: React.ReactNode;
-}) => {
-  return (
-    <div className="border-b border-gray-800/60 last:border-0">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="w-full flex items-center justify-between py-3 text-white hover:text-purple-400 transition-colors group"
-      >
-        <span className="flex items-center gap-3">
-          <span className="text-purple-400">{icon}</span>
-          <span className="font-semibold text-sm uppercase tracking-wide">
-            {title}
-          </span>
-          {count !== undefined && (
-            <span className="text-xs text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full">
-              {count}
-            </span>
-          )}
+  children: React.ReactNode;
+}> = ({ title, icon, count, isOpen, onToggle, children }) => (
+  <div className="border-b border-slate-800 last:border-0">
+    <button
+      type="button"
+      onClick={onToggle}
+      className="group flex w-full items-center justify-between gap-2 py-3.5 text-left transition-colors hover:text-purple-300"
+      aria-expanded={isOpen}
+    >
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-7 w-7 flex-none items-center justify-center rounded-lg bg-purple-500/10 text-purple-400">
+          {icon}
         </span>
-        <ChevronDown
-          className={`w-4 h-4 text-gray-400 group-hover:text-purple-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""
-            }`}
-        />
-      </button>
-      {isOpen && <div className="pb-4 pt-1">{children}</div>}
+        <span className="truncate text-sm font-semibold uppercase tracking-wider text-slate-200">
+          {title}
+        </span>
+        {count !== undefined && (
+          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-300">
+            {count}
+          </span>
+        )}
+      </span>
+      <ChevronDown
+        className={`h-4 w-4 flex-none text-slate-400 transition-transform duration-200 group-hover:text-purple-400 ${
+          isOpen ? "rotate-180" : ""
+        }`}
+      />
+    </button>
+    <div
+      className={`grid transition-all duration-300 ${
+        isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+      }`}
+    >
+      <div className="overflow-hidden">
+        <div className="pb-4 pt-1">{children}</div>
+      </div>
     </div>
-  );
-};
+  </div>
+);
 
-const PriceRangeSlider = ({
-  minPrice,
-  maxPrice,
-  onPriceChange,
-}: {
+const PriceRangeSlider: React.FC<{
   minPrice: number;
   maxPrice: number;
   onPriceChange: (min: number, max: number) => void;
-}) => {
-  const absoluteMin = 0;
-  const absoluteMax = MAX_PRICE_LIMIT;
-
-  const handleMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Math.min(Number(e.target.value), maxPrice - 1);
-    onPriceChange(Math.max(absoluteMin, value), maxPrice);
+}> = ({ minPrice, maxPrice, onPriceChange }) => {
+  const handleMin = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = Math.min(Number(e.target.value), maxPrice - 1);
+    onPriceChange(Math.max(0, v), maxPrice);
   };
-
-  const handleMaxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Math.max(Number(e.target.value), minPrice + 1);
-    onPriceChange(minPrice, Math.min(absoluteMax, value));
+  const handleMax = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = Math.max(Number(e.target.value), minPrice + 1);
+    onPriceChange(minPrice, Math.min(MAX_PRICE_LIMIT, v));
   };
+  const leftPct = (minPrice / MAX_PRICE_LIMIT) * 100;
+  const rightPct = 100 - (maxPrice / MAX_PRICE_LIMIT) * 100;
 
   return (
-    <div className="space-y-4 mt-3">
-      <div className="relative h-5 flex items-center">
-        <div className="w-full h-1.5 bg-gray-700 rounded-full relative">
+    <div className="mt-3 space-y-4">
+      <div className="relative flex h-5 items-center">
+        <div className="relative h-1.5 w-full rounded-full bg-slate-700">
           <div
-            className="absolute h-1.5 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full"
-            style={{
-              left: `${(minPrice / absoluteMax) * 100}%`,
-              right: `${100 - (maxPrice / absoluteMax) * 100}%`,
-            }}
+            className="absolute h-1.5 rounded-full bg-gradient-to-r from-purple-500 to-pink-500"
+            style={{ left: `${leftPct}%`, right: `${rightPct}%` }}
           />
         </div>
         <input
           type="range"
-          min={absoluteMin}
-          max={absoluteMax}
+          min={0}
+          max={MAX_PRICE_LIMIT}
           value={minPrice}
-          onChange={handleMinChange}
+          onChange={handleMin}
           aria-label="Minimum price"
-          className="absolute inset-0 w-full h-full bg-transparent appearance-none pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-purple-500"
+          className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-purple-500 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg"
         />
         <input
           type="range"
-          min={absoluteMin}
-          max={absoluteMax}
+          min={0}
+          max={MAX_PRICE_LIMIT}
           value={maxPrice}
-          onChange={handleMaxChange}
+          onChange={handleMax}
           aria-label="Maximum price"
-          className="absolute inset-0 w-full h-full bg-transparent appearance-none pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-purple-500"
+          className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-purple-500 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg"
         />
       </div>
-      <div className="flex justify-between items-center gap-3">
-        <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
-          <span className="text-xs text-gray-400">Min</span>
-          <p className="text-white font-semibold text-sm">${minPrice}</p>
+      <div className="flex items-center gap-3">
+        <div className="flex-1 rounded-xl border border-slate-700 bg-slate-800/60 px-3 py-2">
+          <span className="text-[10px] uppercase tracking-wider text-slate-400">
+            Min
+          </span>
+          <p className="text-sm font-semibold text-white">${minPrice}</p>
         </div>
-        <span className="text-gray-500">—</span>
-        <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
-          <span className="text-xs text-gray-400">Max</span>
-          <p className="text-white font-semibold text-sm">${maxPrice}</p>
+        <span className="text-slate-500">—</span>
+        <div className="flex-1 rounded-xl border border-slate-700 bg-slate-800/60 px-3 py-2">
+          <span className="text-[10px] uppercase tracking-wider text-slate-400">
+            Max
+          </span>
+          <p className="text-sm font-semibold text-white">${maxPrice}</p>
         </div>
       </div>
     </div>
   );
 };
 
-const QuickPriceChips = ({
-  onSelect,
-}: {
+const QuickChips: React.FC<{
+  chips: { label: string; min: number; max: number }[];
   onSelect: (min: number, max: number) => void;
-}) => {
-  const chips = [
-    { label: "Under $50", min: 0, max: 50 },
-    { label: "$50–$100", min: 50, max: 100 },
-    { label: "$100–$200", min: 100, max: 200 },
-    { label: "$200–$500", min: 200, max: 500 },
-    { label: "All Prices", min: 0, max: MAX_PRICE_LIMIT },
-  ];
+  accent?: "purple" | "orange";
+}> = ({ chips, onSelect, accent = "purple" }) => (
+  <div className="mt-3 flex flex-wrap gap-2">
+    {chips.map((c) => (
+      <button
+        key={c.label}
+        type="button"
+        onClick={() => onSelect(c.min, c.max)}
+        className={`rounded-full border px-3 py-1.5 text-xs transition-colors ${
+          accent === "purple"
+            ? "border-slate-700 bg-slate-800/60 text-slate-300 hover:border-purple-500/50 hover:bg-purple-600/20 hover:text-purple-300"
+            : "border-slate-700 bg-slate-800/60 text-slate-300 hover:border-orange-500/50 hover:bg-orange-600/20 hover:text-orange-300"
+        }`}
+      >
+        {c.label}
+      </button>
+    ))}
+  </div>
+);
 
-  return (
-    <div className="flex flex-wrap gap-2 mt-3">
-      {chips.map((chip) => (
-        <button
-          type="button"
-          key={chip.label}
-          onClick={() => onSelect(chip.min, chip.max)}
-          className="px-3 py-1.5 text-xs rounded-full bg-gray-800/70 text-gray-300 hover:bg-purple-600/20 hover:text-purple-300 transition-colors border border-gray-700 hover:border-purple-500/50"
-        >
-          {chip.label}
-        </button>
-      ))}
-    </div>
-  );
-};
-
-const QuickAgeChips = ({
-  onSelect,
-}: {
-  onSelect: (min: number, max: number) => void;
-}) => {
-  const chips = [
-    { label: "0–3 yrs", min: 0, max: 3 },
-    { label: "4–7 yrs", min: 4, max: 7 },
-    { label: "8–12 yrs", min: 8, max: 12 },
-    { label: "13–17 yrs", min: 13, max: 17 },
-    { label: "18+ yrs", min: 18, max: 100 },
-  ];
-
-  return (
-    <div className="flex flex-wrap gap-2 mt-3">
-      {chips.map((chip) => (
-        <button
-          type="button"
-          key={chip.label}
-          onClick={() => onSelect(chip.min, chip.max)}
-          className="px-3 py-1.5 text-xs rounded-full bg-gray-800/70 text-gray-300 hover:bg-orange-600/20 hover:text-orange-300 transition-colors border border-gray-700 hover:border-orange-500/50"
-        >
-          {chip.label}
-        </button>
-      ))}
-    </div>
-  );
-};
-
-const AgeRangeSlider = ({
-  minAge,
-  maxAge,
-  onAgeChange,
-}: {
+const AgeRangeSlider: React.FC<{
   minAge: number;
   maxAge: number;
   onAgeChange: (min: number, max: number) => void;
-}) => {
-  const absoluteMin = 0;
-  const absoluteMax = 100;
-
-  const handleMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Math.min(Number(e.target.value), maxAge - 1);
-    onAgeChange(Math.max(absoluteMin, value), maxAge);
+}> = ({ minAge, maxAge, onAgeChange }) => {
+  const handleMin = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = Math.min(Number(e.target.value), maxAge - 1);
+    onAgeChange(Math.max(0, v), maxAge);
   };
-
-  const handleMaxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Math.max(Number(e.target.value), minAge + 1);
-    onAgeChange(minAge, Math.min(absoluteMax, value));
+  const handleMax = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = Math.max(Number(e.target.value), minAge + 1);
+    onAgeChange(minAge, Math.min(100, v));
   };
-
   return (
-    <div className="space-y-4 mt-3">
-      <div className="relative h-5 flex items-center">
-        <div className="w-full h-1.5 bg-gray-700 rounded-full relative">
+    <div className="mt-3 space-y-4">
+      <div className="relative flex h-5 items-center">
+        <div className="relative h-1.5 w-full rounded-full bg-slate-700">
           <div
-            className="absolute h-1.5 bg-gradient-to-r from-orange-500 to-amber-500 rounded-full"
+            className="absolute h-1.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500"
             style={{
-              left: `${(minAge / absoluteMax) * 100}%`,
-              right: `${100 - (maxAge / absoluteMax) * 100}%`,
+              left: `${minAge}%`,
+              right: `${100 - maxAge}%`,
             }}
           />
         </div>
         <input
           type="range"
-          min={absoluteMin}
-          max={absoluteMax}
+          min={0}
+          max={100}
           value={minAge}
-          onChange={handleMinChange}
+          onChange={handleMin}
           aria-label="Minimum age"
-          className="absolute inset-0 w-full h-full bg-transparent appearance-none pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-orange-500"
+          className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-orange-500 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg"
         />
         <input
           type="range"
-          min={absoluteMin}
-          max={absoluteMax}
+          min={0}
+          max={100}
           value={maxAge}
-          onChange={handleMaxChange}
+          onChange={handleMax}
           aria-label="Maximum age"
-          className="absolute inset-0 w-full h-full bg-transparent appearance-none pointer-events-none [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-orange-500"
+          className="pointer-events-none absolute inset-0 h-full w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:pointer-events-auto [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:cursor-pointer [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-orange-500 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-lg"
         />
       </div>
-      <div className="flex justify-between items-center gap-3">
-        <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
-          <span className="text-xs text-gray-400">Min Age</span>
-          <p className="text-white font-semibold text-sm">{minAge} yrs</p>
+      <div className="flex items-center gap-3">
+        <div className="flex-1 rounded-xl border border-slate-700 bg-slate-800/60 px-3 py-2">
+          <span className="text-[10px] uppercase tracking-wider text-slate-400">
+            Min
+          </span>
+          <p className="text-sm font-semibold text-white">{minAge} yrs</p>
         </div>
-        <span className="text-gray-500">—</span>
-        <div className="flex-1 bg-gray-800/70 rounded-lg px-3 py-2 border border-gray-700">
-          <span className="text-xs text-gray-400">Max Age</span>
-          <p className="text-white font-semibold text-sm">{maxAge} yrs</p>
+        <span className="text-slate-500">—</span>
+        <div className="flex-1 rounded-xl border border-slate-700 bg-slate-800/60 px-3 py-2">
+          <span className="text-[10px] uppercase tracking-wider text-slate-400">
+            Max
+          </span>
+          <p className="text-sm font-semibold text-white">{maxAge} yrs</p>
         </div>
       </div>
     </div>
   );
 };
 
-const CategoryTree = ({
+const CategoryTree: React.FC<{
+  categories: Category[];
+  selectedCategory: string;
+  onCategoryChange: (name: string) => void;
+  getProductCountByCategory: (name: string) => number;
+}> = ({
   categories,
   selectedCategory,
   onCategoryChange,
   getProductCountByCategory,
-}: {
-  categories: Category[];
-  selectedCategory: string;
-  onCategoryChange: (categoryName: string) => void;
-  getProductCountByCategory: (categoryName: string) => number;
 }) => {
-  const [expandedCategories, setExpandedCategories] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState<string[]>([]);
 
-  const toggleCategory = (categoryId: string, e: React.MouseEvent) => {
+  const toggle = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    setExpandedCategories((prev) =>
-      prev.includes(categoryId)
-        ? prev.filter((id) => id !== categoryId)
-        : [...prev, categoryId]
+    setExpanded((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
 
-  const renderCategoryItem = (category: Category, level: number = 0) => {
-    const hasSubcategories =
-      Array.isArray(category.subcategories) && category.subcategories.length > 0;
-    const isExpanded = expandedCategories.includes(category._id);
-    const isSelected = selectedCategory === category.name;
+  const Row: React.FC<{
+    id: string;
+    label: string;
+    level: number;
+    selected: boolean;
+    hasChildren?: boolean;
+    expanded?: boolean;
+    onToggle?: (e: React.MouseEvent) => void;
+    count: number;
+    onSelect: () => void;
+  }> = ({
+    id,
+    label,
+    level,
+    selected,
+    hasChildren,
+    expanded,
+    onToggle,
+    count,
+    onSelect,
+  }) => (
+    <div
+      className={`flex items-center gap-1.5 rounded-lg transition-colors ${
+        selected
+          ? "bg-purple-500/15 ring-1 ring-inset ring-purple-500/30"
+          : "hover:bg-slate-800/60"
+      }`}
+      style={{ paddingLeft: `${level * 14}px` }}
+    >
+      {hasChildren ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          className="flex h-6 w-6 flex-none items-center justify-center rounded-md text-slate-400 transition hover:bg-purple-500/15 hover:text-purple-300"
+          aria-label="Toggle subcategory"
+        >
+          {expanded ? (
+            <ChevronDown className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5" />
+          )}
+        </button>
+      ) : (
+        <span className="h-6 w-6 flex-none" />
+      )}
+
+      <button
+        type="button"
+        onClick={onSelect}
+        className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-left"
+      >
+        <span
+          className={`flex h-4 w-4 flex-none items-center justify-center rounded-full border transition ${
+            selected
+              ? "border-purple-500 bg-purple-500"
+              : "border-slate-600 bg-slate-900"
+          }`}
+        >
+          {selected && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
+        </span>
+        <span
+          className={`truncate text-sm ${
+            selected
+              ? "font-medium text-purple-200"
+              : "text-slate-300 hover:text-white"
+          }`}
+        >
+          {label}
+        </span>
+        <span className="ml-auto flex-none rounded-full bg-slate-900/70 px-2 py-0.5 text-[11px] text-slate-400">
+          {count}
+        </span>
+      </button>
+    </div>
+  );
+
+  const renderItem = (cat: Category, level = 0): React.ReactNode => {
+    const hasChildren = !!cat.subcategories?.length;
+    const isExpanded = expanded.includes(cat._id);
+    const isSelected = selectedCategory === cat.name;
 
     return (
-      <div key={category._id} className="mb-1">
-        <div
-          className={`flex items-center gap-2 rounded-lg transition-colors ${isSelected
-            ? "bg-purple-600/20 border border-purple-500/30"
-            : "hover:bg-gray-800/60"
-            }`}
-          style={{ paddingLeft: `${level * 16}px` }}
-        >
-          {hasSubcategories ? (
-            <button
-              type="button"
-              onClick={(e) => toggleCategory(category._id, e)}
-              className="p-1.5 hover:bg-purple-600/20 rounded-md transition-colors shrink-0"
-              aria-label="Toggle subcategory"
-            >
-              {isExpanded ? (
-                <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
-              )}
-            </button>
-          ) : (
-            <span className="w-6 shrink-0" />
-          )}
-
-          <input
-            type="radio"
-            name="category"
-            id={`cat-${category._id}`}
-            checked={isSelected}
-            onChange={() => onCategoryChange(category.name)}
-            className="w-4 h-4 accent-purple-600 cursor-pointer shrink-0"
-          />
-
-          <label
-            htmlFor={`cat-${category._id}`}
-            className={`flex-1 py-2 text-sm cursor-pointer truncate ${isSelected
-              ? "text-purple-300 font-medium"
-              : "text-gray-300 hover:text-white"
-              }`}
-          >
-            {category.name}
-          </label>
-
-          <span className="text-xs text-gray-400 bg-gray-900/70 px-2 py-0.5 rounded-full mr-2">
-            {getProductCountByCategory(category.name)}
-          </span>
-        </div>
-
-        {hasSubcategories && isExpanded && (
+      <div key={cat._id} className="mb-1">
+        <Row
+          id={cat._id}
+          label={cat.name}
+          level={level}
+          selected={isSelected}
+          hasChildren={hasChildren}
+          expanded={isExpanded}
+          onToggle={(e) => toggle(cat._id, e)}
+          count={getProductCountByCategory(cat.name)}
+          onSelect={() => onCategoryChange(cat.name)}
+        />
+        {hasChildren && isExpanded && (
           <div className="mt-1 space-y-1">
-            {category.subcategories!.map((sub) =>
-              renderCategoryItem(sub, level + 1)
-            )}
+            {cat.subcategories!.map((sub) => renderItem(sub, level + 1))}
           </div>
         )}
       </div>
@@ -491,53 +491,30 @@ const CategoryTree = ({
 
   return (
     <div className="space-y-1">
-      <div
-        className={`flex items-center gap-2 rounded-lg ${selectedCategory === "All"
-          ? "bg-purple-600/20 border border-purple-500/30"
-          : "hover:bg-gray-800/60"
-          }`}
-      >
-        <span className="w-6 shrink-0" />
-        <input
-          type="radio"
-          name="category"
-          id="cat-all"
-          checked={selectedCategory === "All"}
-          onChange={() => onCategoryChange("All")}
-          className="w-4 h-4 accent-purple-600 cursor-pointer shrink-0"
-        />
-        <label
-          htmlFor="cat-all"
-          className={`flex-1 py-2 text-sm cursor-pointer ${selectedCategory === "All"
-            ? "text-purple-300 font-medium"
-            : "text-gray-300 hover:text-white"
-            }`}
-        >
-          All Products
-        </label>
-        <span className="text-xs text-gray-400 bg-gray-900/70 px-2 py-0.5 rounded-full mr-2">
-          {getProductCountByCategory("All")}
-        </span>
-      </div>
-
-      {categories.map((category) => renderCategoryItem(category))}
+      <Row
+        id="cat-all"
+        label="All Products"
+        level={0}
+        selected={selectedCategory === "All"}
+        count={getProductCountByCategory("All")}
+        onSelect={() => onCategoryChange("All")}
+      />
+      {categories.map((c) => renderItem(c))}
     </div>
   );
 };
 
+/* ---------------------------------------------------------------- */
+/* Product Card                                                      */
+/* ---------------------------------------------------------------- */
+
 const ProductCard = React.memo(
-  ({
-    product,
-    apiUrl,
-  }: {
-    product: Product;
-    apiUrl: string;
-  }) => {
+  ({ product, apiUrl }: { product: Product; apiUrl: string }) => {
     const router = useRouter();
     const { addToCart } = useCart();
-    const [isBuyingNow, setIsBuyingNow] = useState(false);
-
-    const [imgSrc, setImgSrc] = useState<string>(() =>
+    const [isBuying, setIsBuying] = useState(false);
+    const [wishlisted, setWishlisted] = useState(false);
+    const [imgSrc, setImgSrc] = useState(() =>
       resolveProductImage(product, apiUrl)
     );
 
@@ -550,22 +527,18 @@ const ProductCard = React.memo(
       typeof product.discountPrice === "number" &&
       product.discountPrice > 0 &&
       product.discountPrice < basePrice;
-
     const finalPrice = hasValidDiscount ? product.discountPrice! : basePrice;
-    const originalPrice = basePrice;
-
     const discount = hasValidDiscount
-      ? Math.round(((originalPrice - finalPrice) / originalPrice) * 100)
+      ? Math.round(((basePrice - finalPrice) / basePrice) * 100)
       : product.discountPercentage && product.discountPercentage > 0
-        ? Math.round(product.discountPercentage)
-        : 0;
+      ? Math.round(product.discountPercentage)
+      : 0;
 
     const categoryName = useMemo(() => {
       if (!product.category) return "General";
-      if (typeof product.category === "object") {
-        return product.category.name || "General";
-      }
-      return product.category;
+      return typeof product.category === "object"
+        ? product.category.name || "General"
+        : product.category;
     }, [product.category]);
 
     const cartProduct = useMemo(
@@ -587,176 +560,217 @@ const ProductCard = React.memo(
     const handleBuyNow = async (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault();
       e.stopPropagation();
-      if (!product.inStock || isBuyingNow) return;
-
-      setIsBuyingNow(true);
+      if (!product.inStock || isBuying) return;
+      setIsBuying(true);
       try {
         const success = await addToCart(cartProduct, 1);
-        if (success) {
-          router.push("/checkout");
-        }
-      } catch (error) {
-        console.error("Failed to buy now:", error);
+        if (success) router.push("/checkout");
+      } catch (err) {
+        console.error(err);
         toast.error("Failed to proceed to checkout");
       } finally {
-        setIsBuyingNow(false);
+        setIsBuying(false);
       }
     };
 
     return (
-      <div className="group flex flex-col justify-between rounded-2xl bg-gray-800/70 border border-gray-700/80 hover:border-purple-500/50 overflow-hidden transition-colors duration-200">
-        <div>
-          <Link href={`/product/${product._id}`} className="block relative">
-            <div className="relative w-full aspect-square overflow-hidden bg-gray-900">
-              <img
-                src={imgSrc}
-                alt={product.name || "Product"}
-                onError={() => setImgSrc(NO_IMAGE_FALLBACK)}
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 will-change-transform"
-              />
+      <div className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 transition-all duration-300 hover:-translate-y-0.5 hover:border-purple-500/40 hover:shadow-xl hover:shadow-purple-900/20">
+        {/* Image */}
+        <Link href={`/product/${product._id}`} className="relative block">
+          <div className="relative aspect-square overflow-hidden bg-slate-800">
+            <img
+              src={imgSrc}
+              alt={product.name || "Product"}
+              onError={() => setImgSrc(NO_IMAGE_FALLBACK)}
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 will-change-transform"
+            />
 
-              {discount > 0 && (
-                <span className="absolute top-3 left-3 bg-gradient-to-r from-red-500 to-pink-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow">
-                  -{discount}%
-                </span>
-              )}
-
-              {!product.inStock && (
-                <div className="absolute inset-0 bg-black/75 flex items-center justify-center">
-                  <span className="px-3 py-1 bg-red-500/90 text-white text-xs font-semibold rounded-full">
-                    Out of Stock
+            {/* Top badges */}
+            <div className="absolute inset-x-3 top-3 flex items-start justify-between">
+              <div className="flex flex-col items-start gap-1.5">
+                {discount > 0 && (
+                  <span className="rounded-full bg-gradient-to-r from-rose-500 to-pink-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg shadow-rose-500/30">
+                    -{discount}%
                   </span>
-                </div>
-              )}
-            </div>
-          </Link>
+                )}
+                {product.badge && (
+                  <span className="rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-purple-300 backdrop-blur">
+                    {product.badge}
+                  </span>
+                )}
+              </div>
 
-          <div className="p-4 pb-2">
-            <p className="text-xs text-purple-300/90 font-medium mb-1 truncate">
-              {categoryName}
-            </p>
-
-            <div className="flex items-start justify-between gap-2">
-              <Link
-                href={`/product/${product._id}`}
-                className="text-base font-bold text-white hover:text-purple-300 transition-colors line-clamp-1 flex-1"
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setWishlisted((v) => !v);
+                }}
+                aria-label="Add to wishlist"
+                className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur transition ${
+                  wishlisted
+                    ? "bg-rose-500 text-white"
+                    : "bg-slate-900/70 text-slate-300 hover:bg-rose-500/20 hover:text-rose-300"
+                }`}
               >
-                {product.name || "Unnamed Product"}
-              </Link>
-
-              {product.inStock && (
-                <AddToCartButton
-                  product={cartProduct}
-                  quantity={1}
-                  variant="ghost"
-                  size="sm"
-                  showIcon={true}
-                  className="!w-auto !rounded-full hover:bg-gray-700/60 shrink-0"
+                <Heart
+                  className={`h-4 w-4 ${wishlisted ? "fill-current" : ""}`}
                 />
-              )}
+              </button>
             </div>
 
-            <div className="flex items-baseline gap-2 mt-2">
-              <span className="text-white font-extrabold text-lg">
-                ${finalPrice.toFixed(2)}
-              </span>
-              {hasValidDiscount && (
-                <span className="text-xs text-gray-400 line-through">
-                  ${originalPrice.toFixed(2)}
+            {!product.inStock && (
+              <div className="absolute inset-0 flex items-center justify-center bg-slate-950/75">
+                <span className="rounded-full bg-rose-500/90 px-3 py-1 text-xs font-semibold text-white">
+                  Out of stock
                 </span>
+              </div>
+            )}
+          </div>
+        </Link>
+
+        {/* Info */}
+        <div className="flex flex-1 flex-col p-4">
+          <p className="mb-1 truncate text-[11px] font-medium uppercase tracking-wider text-purple-300/90">
+            {categoryName}
+          </p>
+
+          <div className="flex items-start justify-between gap-2">
+            <Link
+              href={`/product/${product._id}`}
+              className="line-clamp-2 flex-1 text-sm font-semibold leading-snug text-white transition-colors hover:text-purple-200"
+            >
+              {product.name || "Unnamed Product"}
+            </Link>
+            {product.inStock && (
+              <AddToCartButton
+                product={cartProduct}
+                quantity={1}
+                variant="ghost"
+                size="sm"
+                showIcon
+                className="!w-auto shrink-0 !rounded-full hover:bg-slate-700/60"
+              />
+            )}
+          </div>
+
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-lg font-extrabold text-white">
+              {formatPrice(finalPrice)}
+            </span>
+            {hasValidDiscount && (
+              <span className="text-xs text-slate-400 line-through">
+                {formatPrice(basePrice)}
+              </span>
+            )}
+          </div>
+
+          {typeof product.rating === "number" && product.rating > 0 && (
+            <div className="mt-1 flex items-center gap-1 text-[11px] text-amber-400">
+              <span>★</span>
+              <span className="font-medium text-slate-300">
+                {product.rating.toFixed(1)}
+              </span>
+              {product.reviews !== undefined && (
+                <span className="text-slate-500">({product.reviews})</span>
               )}
             </div>
-          </div>
-        </div>
-
-        <div className="p-4 pt-2">
-          {product.inStock ? (
-            <button
-              type="button"
-              onClick={handleBuyNow}
-              disabled={isBuyingNow}
-              className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isBuyingNow ? (
-                <Loader2 className="w-4 h-4 animate-spin mx-auto" />
-              ) : (
-                "Buy Now"
-              )}
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled
-              className="w-full py-2.5 bg-gray-900 text-gray-500 text-sm font-medium rounded-xl cursor-not-allowed border border-gray-800"
-            >
-              Out of Stock
-            </button>
           )}
+
+          {/* Buy Now */}
+          <div className="mt-4">
+            {product.inStock ? (
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                disabled={isBuying}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-purple-900/30 transition hover:from-purple-500 hover:to-pink-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isBuying ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <ShoppingBag className="h-4 w-4" />
+                    Buy Now
+                  </>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="w-full rounded-xl border border-slate-800 bg-slate-900 py-2.5 text-sm font-medium text-slate-500"
+              >
+                Out of stock
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
   }
 );
-
 ProductCard.displayName = "ProductCard";
 
 const SkeletonCard = () => (
-  <div className="bg-gray-800/70 rounded-2xl overflow-hidden border border-gray-700 animate-pulse">
-    <div className="aspect-square bg-gray-700/70" />
-    <div className="p-4 space-y-3">
-      <div className="h-3 w-20 bg-gray-700 rounded" />
-      <div className="h-5 w-36 bg-gray-700 rounded" />
-      <div className="h-6 w-24 bg-gray-700 rounded" />
-      <div className="h-10 w-full bg-gray-700 rounded-xl" />
+  <div className="animate-pulse overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60">
+    <div className="aspect-square bg-slate-800" />
+    <div className="space-y-3 p-4">
+      <div className="h-3 w-20 rounded bg-slate-800" />
+      <div className="h-4 w-full rounded bg-slate-800" />
+      <div className="h-6 w-24 rounded bg-slate-800" />
+      <div className="h-10 w-full rounded-xl bg-slate-800" />
     </div>
   </div>
 );
 
-const AllProducts = () => {
+/* ---------------------------------------------------------------- */
+/* Main                                                              */
+/* ---------------------------------------------------------------- */
+
+const AllProducts: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
+
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [priceRange, setPriceRange] = useState({ min: 0, max: MAX_PRICE_LIMIT });
   const [ageRange, setAgeRange] = useState({ min: 0, max: 100 });
   const [showInStockOnly, setShowInStockOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [sortBy, setSortBy] = useState("featured");
-  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-  const [openAccordion, setOpenAccordion] = useState<string>("categories");
 
-  // Load 10 items initially and 10 more on scroll
-  const [visibleCount, setVisibleCount] = useState<number>(BATCH_SIZE);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [openAccordion, setOpenAccordion] = useState("categories");
+
+  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
+  /* ------------------------- fetch ------------------------- */
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
 
-    const fetchCategoriesAndProducts = async () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
         const [catRes, prodRes] = await Promise.allSettled([
           axios.get(`${apiUrl}/api/categories/tree`, {
             signal: controller.signal,
           }),
-          axios.get(`${apiUrl}/api/products`, {
-            signal: controller.signal,
-          }),
+          axios.get(`${apiUrl}/api/products`, { signal: controller.signal }),
         ]);
-
         if (!active) return;
 
         if (catRes.status === "fulfilled" && catRes.value.data?.success) {
           setCategories(catRes.value.data.data || []);
         }
-
         if (prodRes.status === "fulfilled" && prodRes.value.data?.success) {
           const list = Array.isArray(prodRes.value.data.data)
             ? prodRes.value.data.data
@@ -775,48 +789,47 @@ const AllProducts = () => {
         } else {
           toast.error("Failed to load products");
         }
-      } catch (error: any) {
+      } catch (err: any) {
         if (
-          error?.name !== "CanceledError" &&
-          error?.name !== "AbortError" &&
+          err?.name !== "CanceledError" &&
+          err?.name !== "AbortError" &&
           active
         ) {
-          console.error("Failed to load shop data:", error);
+          console.error("Failed to load shop data:", err);
           toast.error("Failed to load products");
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     };
 
-    fetchCategoriesAndProducts();
-
+    fetchData();
     return () => {
       active = false;
       controller.abort();
     };
   }, [apiUrl]);
 
-  const handleAccordionToggle = (accordionId: string) => {
-    setOpenAccordion((prev) => (prev === accordionId ? "" : accordionId));
-  };
+  /* ------------------ debounce search ------------------ */
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchQuery), 250);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
 
-  const getEffectivePrice = (product: Product): number => {
+  /* ------------------ helpers ------------------ */
+  const getEffectivePrice = useCallback((product: Product): number => {
     const base = Number(product.price ?? 0);
     if (
       typeof product.discountPrice === "number" &&
       product.discountPrice > 0 &&
       product.discountPrice < base
-    ) {
+    )
       return product.discountPrice;
-    }
     return base;
-  };
+  }, []);
 
   const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const query = debouncedSearch.trim().toLowerCase();
     const allowedCategories =
       selectedCategory !== "All"
         ? collectCategoryNames(categories, selectedCategory)
@@ -828,30 +841,17 @@ const AllProducts = () => {
           typeof product.category === "object" && product.category !== null
             ? product.category.name
             : product.category;
-        if (!prodCat || !allowedCategories.has(prodCat.toLowerCase())) {
+        if (!prodCat || !allowedCategories.has(prodCat.toLowerCase()))
           return false;
-        }
       }
-
       const activePrice = getEffectivePrice(product);
-      if (activePrice < priceRange.min || activePrice > priceRange.max) {
+      if (activePrice < priceRange.min || activePrice > priceRange.max)
         return false;
-      }
-
       const pMinAge = product.ageRange?.min ?? 0;
       const pMaxAge = product.ageRange?.max ?? 100;
-      if (pMinAge > ageRange.max || pMaxAge < ageRange.min) {
-        return false;
-      }
-
-      if (showInStockOnly && !product.inStock) {
-        return false;
-      }
-
-      if (query && !product.name?.toLowerCase().includes(query)) {
-        return false;
-      }
-
+      if (pMinAge > ageRange.max || pMaxAge < ageRange.min) return false;
+      if (showInStockOnly && !product.inStock) return false;
+      if (query && !product.name?.toLowerCase().includes(query)) return false;
       return true;
     });
 
@@ -865,7 +865,9 @@ const AllProducts = () => {
           (a, b) => getEffectivePrice(b) - getEffectivePrice(a)
         );
       case "rating":
-        return [...filtered].sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+        return [...filtered].sort(
+          (a, b) => (b.rating ?? 0) - (a.rating ?? 0)
+        );
       case "newest":
         return [...filtered].sort(
           (a, b) =>
@@ -882,11 +884,12 @@ const AllProducts = () => {
     priceRange,
     ageRange,
     showInStockOnly,
-    searchQuery,
+    debouncedSearch,
     sortBy,
+    getEffectivePrice,
   ]);
 
-  // Reset visible count to 10 whenever filters/search/sort change
+  /* ------------------ infinite scroll ------------------ */
   useEffect(() => {
     setVisibleCount(BATCH_SIZE);
     setIsLoadingMore(false);
@@ -895,7 +898,7 @@ const AllProducts = () => {
     priceRange,
     ageRange,
     showInStockOnly,
-    searchQuery,
+    debouncedSearch,
     sortBy,
   ]);
 
@@ -905,25 +908,22 @@ const AllProducts = () => {
     if (!hasMore || isLoadingMore) return;
     setIsLoadingMore(true);
     setTimeout(() => {
-      setVisibleCount((prev) => Math.min(prev + BATCH_SIZE, filteredProducts.length));
+      setVisibleCount((prev) =>
+        Math.min(prev + BATCH_SIZE, filteredProducts.length)
+      );
       setIsLoadingMore(false);
     }, 180);
   }, [hasMore, isLoadingMore, filteredProducts.length]);
 
-  // IntersectionObserver for on-scroll 10-by-10 loading
   useEffect(() => {
     const target = loadMoreRef.current;
     if (!target || !hasMore || loading) return;
-
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting) {
-          loadNextBatch();
-        }
+        if (entries[0]?.isIntersecting) loadNextBatch();
       },
-      { rootMargin: "200px" }
+      { rootMargin: "300px" }
     );
-
     observer.observe(target);
     return () => observer.disconnect();
   }, [hasMore, loading, loadNextBatch]);
@@ -934,9 +934,9 @@ const AllProducts = () => {
   );
 
   const getProductCountByCategory = useCallback(
-    (categoryName: string): number => {
-      if (categoryName === "All") return products.length;
-      const allowed = collectCategoryNames(categories, categoryName);
+    (name: string): number => {
+      if (name === "All") return products.length;
+      const allowed = collectCategoryNames(categories, name);
       return products.filter((p) => {
         const prodCat =
           typeof p.category === "object" && p.category !== null
@@ -958,67 +958,102 @@ const AllProducts = () => {
     setVisibleCount(BATCH_SIZE);
   };
 
+  /* ------------------ render ------------------ */
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-gray-900 to-black">
+    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-black">
       <Toaster position="bottom-right" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="lg:hidden mb-4">
+
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        {/* Page heading */}
+        <header className="mb-8">
+          <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-purple-400">
+            <Sparkles className="h-3.5 w-3.5" />
+            Storefront
+          </div>
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            Discover products
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            Browse, filter, and shop our curated collection.
+          </p>
+        </header>
+
+        {/* Mobile filter toggle */}
+        <div className="mb-4 lg:hidden">
           <button
             type="button"
-            onClick={() => setMobileFilterOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between px-4 py-3 bg-gray-800 rounded-xl text-white border border-gray-700 hover:border-purple-500/50 transition-colors"
+            onClick={() => setMobileFilterOpen((v) => !v)}
+            className="flex w-full items-center justify-between rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-3 text-white transition hover:border-purple-500/40"
           >
-            <span className="flex items-center gap-2">
-              <Filter className="w-5 h-5" />
-              Filters &amp; Sorting
+            <span className="flex items-center gap-2 text-sm font-medium">
+              <SlidersHorizontal className="h-4 w-4" />
+              Filters &amp; sorting
             </span>
             <ChevronDown
-              className={`w-5 h-5 transition-transform ${mobileFilterOpen ? "rotate-180" : ""
-                }`}
+              className={`h-4 w-4 transition-transform ${
+                mobileFilterOpen ? "rotate-180" : ""
+              }`}
             />
           </button>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar Filters */}
+        <div className="flex flex-col gap-8 lg:flex-row">
+          {/* Sidebar */}
           <aside
-            className={`lg:w-80 shrink-0 ${mobileFilterOpen ? "block" : "hidden lg:block"
-              }`}
+            className={`lg:w-80 lg:shrink-0 ${
+              mobileFilterOpen ? "block" : "hidden lg:block"
+            }`}
           >
-            <div className="bg-gray-800/60 rounded-2xl overflow-hidden sticky top-24 border border-gray-700 shadow-xl">
-              <div className="px-6 py-4 border-b border-gray-700 bg-gradient-to-r from-purple-600/10 to-pink-600/10 flex justify-between items-center">
+            <div className="sticky top-24 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/60 shadow-xl backdrop-blur-sm">
+              <div className="flex items-center justify-between border-b border-slate-800 bg-gradient-to-r from-purple-600/10 to-pink-600/10 px-5 py-4">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-purple-400" />
-                  <h3 className="text-lg font-semibold text-white">Filters</h3>
+                  <Sparkles className="h-4 w-4 text-purple-400" />
+                  <h3 className="text-sm font-semibold uppercase tracking-wider text-white">
+                    Filters
+                  </h3>
                 </div>
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="text-sm text-gray-400 hover:text-purple-400 transition-colors flex items-center gap-1"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-slate-400 transition hover:bg-slate-800 hover:text-purple-300"
                 >
-                  <X className="w-3.5 h-3.5" />
-                  Clear All
+                  <X className="h-3 w-3" /> Clear
                 </button>
               </div>
 
-              <div className="p-6 space-y-4">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <div className="space-y-1 px-5 py-4">
+                {/* Search */}
+                <div className="relative pb-2">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                   <input
                     type="text"
-                    placeholder="Search products..."
+                    placeholder="Search products…"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 bg-gray-900/70 text-white rounded-xl border border-gray-700 focus:border-purple-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-700 bg-slate-950/60 py-2.5 pl-10 pr-10 text-sm text-white placeholder:text-slate-500 transition focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
                   />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-500 hover:text-slate-300"
+                      aria-label="Clear search"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
 
-                <ModernAccordion
+                <Accordion
                   title="Categories"
+                  icon={<Tag className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "categories"}
-                  onToggle={() => handleAccordionToggle("categories")}
+                  onToggle={() =>
+                    setOpenAccordion((v) =>
+                      v === "categories" ? "" : "categories"
+                    )
+                  }
                   count={getProductCountByCategory(selectedCategory)}
-                  icon={<Tag className="w-4 h-4" />}
                 >
                   <CategoryTree
                     categories={categories}
@@ -1026,138 +1061,183 @@ const AllProducts = () => {
                     onCategoryChange={setSelectedCategory}
                     getProductCountByCategory={getProductCountByCategory}
                   />
-                </ModernAccordion>
+                </Accordion>
 
-                <ModernAccordion
+                <Accordion
                   title="Price Range"
+                  icon={<DollarSign className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "price"}
-                  onToggle={() => handleAccordionToggle("price")}
-                  icon={<DollarSign className="w-4 h-4" />}
+                  onToggle={() =>
+                    setOpenAccordion((v) => (v === "price" ? "" : "price"))
+                  }
                 >
                   <PriceRangeSlider
                     minPrice={priceRange.min}
                     maxPrice={priceRange.max}
                     onPriceChange={(min, max) => setPriceRange({ min, max })}
                   />
-                  <QuickPriceChips
+                  <QuickChips
+                    chips={[
+                      { label: "Under $50", min: 0, max: 50 },
+                      { label: "$50–$100", min: 50, max: 100 },
+                      { label: "$100–$200", min: 100, max: 200 },
+                      { label: "$200–$500", min: 200, max: 500 },
+                      {
+                        label: "All Prices",
+                        min: 0,
+                        max: MAX_PRICE_LIMIT,
+                      },
+                    ]}
                     onSelect={(min, max) => setPriceRange({ min, max })}
                   />
-                </ModernAccordion>
+                </Accordion>
 
-                <ModernAccordion
+                <Accordion
                   title="Age Range"
+                  icon={<Baby className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "age"}
-                  onToggle={() => handleAccordionToggle("age")}
-                  icon={<Baby className="w-4 h-4" />}
+                  onToggle={() =>
+                    setOpenAccordion((v) => (v === "age" ? "" : "age"))
+                  }
                 >
                   <AgeRangeSlider
                     minAge={ageRange.min}
                     maxAge={ageRange.max}
                     onAgeChange={(min, max) => setAgeRange({ min, max })}
                   />
-                  <QuickAgeChips
+                  <QuickChips
+                    accent="orange"
+                    chips={[
+                      { label: "0–3 yrs", min: 0, max: 3 },
+                      { label: "4–7 yrs", min: 4, max: 7 },
+                      { label: "8–12 yrs", min: 8, max: 12 },
+                      { label: "13–17 yrs", min: 13, max: 17 },
+                      { label: "18+ yrs", min: 18, max: 100 },
+                    ]}
                     onSelect={(min, max) => setAgeRange({ min, max })}
                   />
-                </ModernAccordion>
+                </Accordion>
 
-                <ModernAccordion
+                <Accordion
                   title="Availability"
+                  icon={<Package className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "availability"}
-                  onToggle={() => handleAccordionToggle("availability")}
-                  icon={<Package className="w-4 h-4" />}
+                  onToggle={() =>
+                    setOpenAccordion((v) =>
+                      v === "availability" ? "" : "availability"
+                    )
+                  }
                 >
-                  <label className="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-gray-700/50 transition-colors">
+                  <label className="flex cursor-pointer items-center gap-3 rounded-lg p-2 transition hover:bg-slate-800/60">
+                    <span
+                      className={`relative flex h-5 w-9 flex-none items-center rounded-full transition ${
+                        showInStockOnly ? "bg-purple-600" : "bg-slate-700"
+                      }`}
+                    >
+                      <span
+                        className={`absolute h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                          showInStockOnly ? "translate-x-4" : "translate-x-0.5"
+                        }`}
+                      />
+                    </span>
                     <input
                       type="checkbox"
                       checked={showInStockOnly}
                       onChange={(e) => setShowInStockOnly(e.target.checked)}
-                      className="w-4 h-4 accent-purple-600 rounded"
+                      className="sr-only"
                     />
-                    <span className="text-sm text-gray-300 group-hover:text-white transition-colors flex-1">
-                      In Stock Only
+                    <span className="flex-1 text-sm text-slate-300">
+                      In stock only
                     </span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-slate-500">
                       ({products.filter((p) => p.inStock).length})
                     </span>
                   </label>
-                </ModernAccordion>
+                </Accordion>
               </div>
             </div>
           </aside>
 
-          {/* Products Grid */}
+          {/* Grid */}
           <div className="flex-1">
-            <div className="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6">
-              <p className="text-sm text-gray-400">
+            {/* Toolbar */}
+            <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+              <p className="text-sm text-slate-400">
                 Showing{" "}
-                <span className="text-white font-semibold">
+                <span className="font-semibold text-white">
                   {displayedProducts.length}
                 </span>{" "}
                 of{" "}
-                <span className="text-white font-semibold">
+                <span className="font-semibold text-white">
                   {filteredProducts.length}
                 </span>{" "}
                 products
               </p>
-              <div className="flex items-center gap-3">
-                <label htmlFor="sort-select" className="text-sm text-gray-400">
-                  Sort by:
-                </label>
-                <select
-                  id="sort-select"
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
-                  className="px-4 py-2 bg-gray-800 text-white rounded-xl text-sm border border-gray-700 focus:border-purple-500 focus:outline-none cursor-pointer"
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="sort-select"
+                  className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-slate-400"
                 >
-                  <option value="featured">Featured</option>
-                  <option value="price-low">Price: Low to High</option>
-                  <option value="price-high">Price: High to Low</option>
-                  <option value="rating">Top Rated</option>
-                  <option value="newest">Newest</option>
-                </select>
+                  <ArrowUpDown className="h-3.5 w-3.5" /> Sort
+                </label>
+                <div className="relative">
+                  <select
+                    id="sort-select"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="appearance-none rounded-xl border border-slate-700 bg-slate-900 py-2 pl-3 pr-9 text-sm font-medium text-white transition focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+                  >
+                    <option value="featured">Featured</option>
+                    <option value="price-low">Price: Low to High</option>
+                    <option value="price-high">Price: High to Low</option>
+                    <option value="rating">Top Rated</option>
+                    <option value="newest">Newest</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                </div>
               </div>
             </div>
 
+            {/* Products */}
             {loading ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <SkeletonCard key={i} />
                 ))}
               </div>
             ) : displayedProducts.length > 0 ? (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {displayedProducts.map((product) => (
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {displayedProducts.map((p) => (
                     <ProductCard
-                      key={product._id || product.id}
-                      product={product}
+                      key={p._id || p.id}
+                      product={p}
                       apiUrl={apiUrl}
                     />
                   ))}
                 </div>
 
-                {/* On-Scroll Sentinel & Load More Fallback */}
-                <div ref={loadMoreRef} className="mt-8 text-center py-4">
+                <div ref={loadMoreRef} className="mt-10 py-4 text-center">
                   {hasMore ? (
-                    <div className="flex flex-col items-center gap-3">
+                    <div className="flex flex-col items-center gap-2">
                       {isLoadingMore && (
                         <div className="inline-flex items-center gap-2 text-sm text-purple-300">
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>Loading more products...</span>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Loading more…
                         </div>
                       )}
                       <button
                         type="button"
                         onClick={loadNextBatch}
                         disabled={isLoadingMore}
-                        className="px-5 py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-200 text-sm font-medium rounded-xl border border-gray-700 transition-colors disabled:opacity-50"
+                        className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-medium text-slate-200 transition hover:border-purple-500/40 hover:bg-slate-800 disabled:opacity-50"
                       >
-                        Load More ({filteredProducts.length - visibleCount} remaining)
+                        Load more ({filteredProducts.length - visibleCount} left)
                       </button>
                     </div>
                   ) : (
                     filteredProducts.length > BATCH_SIZE && (
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-slate-500">
                         All {filteredProducts.length} products loaded
                       </p>
                     )
@@ -1165,22 +1245,22 @@ const AllProducts = () => {
                 </div>
               </>
             ) : (
-              <div className="text-center py-16 bg-gray-800/60 rounded-2xl border border-gray-700 px-4">
-                <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-700 flex items-center justify-center">
-                  <Package className="w-10 h-10 text-gray-400" />
+              <div className="rounded-2xl border border-slate-800 bg-slate-900/60 px-4 py-16 text-center">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-800">
+                  <Package className="h-8 w-8 text-slate-500" />
                 </div>
-                <h3 className="text-xl font-semibold text-white mb-2">
+                <h3 className="text-lg font-semibold text-white">
                   No products found
                 </h3>
-                <p className="text-gray-400 mb-6">
-                  Try adjusting your filters or search query
+                <p className="mt-1 text-sm text-slate-400">
+                  Try adjusting your filters or search query.
                 </p>
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="px-6 py-2.5 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white rounded-xl transition-colors"
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-purple-900/30 transition hover:from-purple-500 hover:to-pink-500"
                 >
-                  Clear All Filters
+                  Clear all filters
                 </button>
               </div>
             )}

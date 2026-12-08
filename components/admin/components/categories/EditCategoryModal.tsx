@@ -6,6 +6,12 @@ import {
   PlusIcon,
   TrashIcon,
   XMarkIcon,
+  FolderIcon,
+  SparklesIcon,
+  MagnifyingGlassIcon,
+  AdjustmentsHorizontalIcon,
+  ArrowUpTrayIcon,
+  CheckIcon,
 } from "@heroicons/react/24/outline";
 import { uploadImage } from "@/services/imageUpload.service";
 import {
@@ -14,7 +20,10 @@ import {
   getDefaultLandingSections,
   getLandingVariantForCategory,
 } from "@/data/category-landings";
-import type { LandingSection, LandingSectionType } from "@/data/category-landings/types";
+import type {
+  LandingSection,
+  LandingSectionType,
+} from "@/data/category-landings/types";
 
 interface Category {
   _id: string;
@@ -70,7 +79,12 @@ type LandingCopyField =
   | "guideTitle"
   | "guideDescription";
 
-const landingSectionTypes: Array<{ value: LandingSectionType; label: string }> = [
+type ModalSectionKey = "basic" | "media" | "landing" | "seo" | "display";
+
+const landingSectionTypes: Array<{
+  value: LandingSectionType;
+  label: string;
+}> = [
   { value: "trending", label: "Trending products" },
   { value: "subcategories", label: "Subcategory cards" },
   { value: "catalog", label: "Product catalog with filters" },
@@ -93,6 +107,7 @@ const CORE_LANDING_SECTION_IDS = new Set([
   "guide",
   "value-props",
 ]);
+
 const CORE_LANDING_SECTION_TYPES = new Set([
   "trending",
   "subcategories",
@@ -102,6 +117,77 @@ const CORE_LANDING_SECTION_TYPES = new Set([
   "guide",
   "value-props",
 ]);
+
+const LANDING_COPY_FIELDS: Array<{
+  key: LandingCopyField;
+  label: string;
+  maxLength: number;
+  multiline?: boolean;
+}> = [
+  { key: "eyebrow", label: "Hero eyebrow", maxLength: 80 },
+  { key: "title", label: "Hero title", maxLength: 100 },
+  { key: "highlight", label: "Hero highlighted text", maxLength: 100 },
+  {
+    key: "description",
+    label: "Hero description",
+    maxLength: 500,
+    multiline: true,
+  },
+  { key: "heroNote", label: "Hero note", maxLength: 160 },
+  { key: "guideEyebrow", label: "Guide eyebrow", maxLength: 80 },
+  { key: "guideTitle", label: "Guide title", maxLength: 160 },
+  {
+    key: "guideDescription",
+    label: "Guide description",
+    maxLength: 500,
+    multiline: true,
+  },
+];
+
+const inputCls =
+  "block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 shadow-2xs focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/25 dark:border-slate-700 dark:bg-slate-900 dark:text-white transition";
+
+const compactInputCls =
+  "mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900 placeholder:font-normal placeholder:text-slate-400 shadow-2xs focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/25 dark:border-slate-700 dark:bg-slate-900 dark:text-white transition";
+
+const SectionBlock: React.FC<{
+  id: string;
+  icon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  badge?: string;
+  children: React.ReactNode;
+}> = ({ id, icon, title, subtitle, badge, children }) => (
+  <section
+    id={id}
+    className="scroll-mt-6 rounded-2xl border border-orange-500/15 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6"
+  >
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 dark:border-slate-800">
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-amber-500 to-rose-500 text-white shadow-md shadow-orange-500/20">
+          {icon}
+        </span>
+        <div>
+          <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white sm:text-base">
+            {title}
+          </h3>
+          {subtitle && (
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {subtitle}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {badge && (
+        <span className="rounded-full bg-orange-500/10 px-3 py-1 text-[11px] font-extrabold text-orange-600 dark:text-orange-400">
+          {badge}
+        </span>
+      )}
+    </div>
+    {children}
+  </section>
+);
 
 const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
   isOpen,
@@ -136,24 +222,28 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
     featured: false,
     isActive: true,
   });
+
+  const [activeNav, setActiveNav] = useState<ModalSectionKey>("basic");
   const [saving, setSaving] = useState(false);
   const [imagePreview, setImagePreview] = useState<string>("");
   const [bannerPreview, setBannerPreview] = useState<string>("");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
-  const [originalImage, setOriginalImage] = useState<string | null>(null);
-  const [originalBanner, setOriginalBanner] = useState<string | null>(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
+  const contentScrollRef = useRef<HTMLDivElement>(null);
 
-  const updateLandingSection = (index: number, patch: Partial<LandingSection>) => {
+  const updateLandingSection = (
+    index: number,
+    patch: Partial<LandingSection>
+  ) => {
     setFormData((previous) => ({
       ...previous,
       landingPage: {
         ...previous.landingPage,
         sections: previous.landingPage.sections.map((section, sectionIndex) =>
-          sectionIndex === index ? { ...section, ...patch } : section,
+          sectionIndex === index ? { ...section, ...patch } : section
         ),
       },
     }));
@@ -214,7 +304,10 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
         ...previous.landingPage,
         sections: previous.landingPage.sections
           .filter((_, sectionIndex) => sectionIndex !== index)
-          .map((section, sectionIndex) => ({ ...section, order: sectionIndex + 1 })),
+          .map((section, sectionIndex) => ({
+            ...section,
+            order: sectionIndex + 1,
+          })),
       },
     }));
   };
@@ -243,13 +336,18 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
           guideDescription: category.landingPage?.guideDescription || "",
           themeColor:
             category.landingPage?.themeColor ||
-            (landingVariant ? categoryLandingPages[landingVariant].themeColor : "#e87831"),
-          sections: category.landingPage?.sectionsConfigured &&
+            (landingVariant
+              ? categoryLandingPages[landingVariant].themeColor
+              : "#e87831"),
+          sections:
+            category.landingPage?.sectionsConfigured &&
             (category.landingPage.sections?.length || 0) > 0
-            ? category.landingPage.sections?.map((section) => ({ ...section })) || []
-            : landingVariant
-              ? getDefaultLandingSections(landingVariant)
-              : defaultLandingSections.map((section) => ({ ...section })),
+              ? category.landingPage.sections?.map((section) => ({
+                  ...section,
+                })) || []
+              : landingVariant
+                ? getDefaultLandingSections(landingVariant)
+                : defaultLandingSections.map((section) => ({ ...section })),
         },
         order: category.order || 0,
         featured: category.featured || false,
@@ -257,20 +355,17 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
       });
       setImagePreview(category.image || "");
       setBannerPreview(category.bannerImage || "");
-      setOriginalImage(category.image || null);
-      setOriginalBanner(category.bannerImage || null);
+      setActiveNav("basic");
     }
   }, [category]);
 
-  // Handle image upload
   const handleImageUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    type: "image" | "banner",
+    type: "image" | "banner"
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Validate file type
     const allowedTypes = [
       "image/jpeg",
       "image/png",
@@ -282,7 +377,6 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
       return;
     }
 
-    // Validate file size (max 2MB)
     if (file.size > 2 * 1024 * 1024) {
       alert("Image size must be less than 2MB");
       return;
@@ -314,791 +408,1015 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
     }
   };
 
-  // Remove image
   const removeImage = (type: "image" | "banner") => {
     if (type === "image") {
       setImagePreview("");
-      setFormData({ ...formData, image: "" });
+      setFormData((previous) => ({ ...previous, image: "" }));
       if (imageInputRef.current) imageInputRef.current.value = "";
     } else {
       setBannerPreview("");
-      setFormData({ ...formData, bannerImage: "" });
+      setFormData((previous) => ({ ...previous, bannerImage: "" }));
       if (bannerInputRef.current) bannerInputRef.current.value = "";
     }
   };
 
-  // Get available parent categories
   const getAvailableParents = () => {
     if (!category) return [];
 
     return categories.filter((c) => {
-      // Can't be parent to itself
       if (c._id === category._id) return false;
-
-      // Can't set a child category as parent if current is level 1
       if (category.level === 1 && c.level === 1) return false;
-
-      // Can't set a category that is already a child of this category
       if (c.parent?._id === category._id) return false;
-
       return true;
     });
+  };
+
+  const scrollToSection = (key: ModalSectionKey, elementId: string) => {
+    setActiveNav(key);
+    const target = document.getElementById(elementId);
+    if (target) {
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (contentScrollRef.current) {
+      contentScrollRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
 
-    // Prepare the updated data
-    const updatedData: any = {
-      name: formData.name,
-      description: formData.description || null,
-      image: formData.image || null,
-      imageAlt: formData.imageAlt || null,
-      bannerImage: formData.bannerImage || null,
-      icon: formData.icon || null,
-      metaTitle: formData.metaTitle || null,
-      metaDescription: formData.metaDescription || null,
-      landingPage: formData.landingPage,
-      order: parseInt(formData.order.toString()) || 0,
-      featured: formData.featured,
-      isActive: formData.isActive,
-    };
+    try {
+      const updatedData: any = {
+        name: formData.name,
+        description: formData.description || null,
+        image: formData.image || null,
+        imageAlt: formData.imageAlt || null,
+        bannerImage: formData.bannerImage || null,
+        icon: formData.icon || null,
+        metaTitle: formData.metaTitle || null,
+        metaDescription: formData.metaDescription || null,
+        landingPage: formData.landingPage,
+        order: parseInt(formData.order.toString(), 10) || 0,
+        featured: formData.featured,
+        isActive: formData.isActive,
+      };
 
-    // Handle parent change
-    const currentParentId = category?.parent?._id || "";
-    const newParentId = formData.parent;
+      const currentParentId = category?.parent?._id || "";
+      const newParentId = formData.parent;
 
-    console.log("Current parent:", currentParentId);
-    console.log("New parent:", newParentId);
-    console.log("Current level:", category?.level);
-
-    if (newParentId === "") {
-      // Removing parent - make it a top-level category
-      updatedData.parent = null;
-      updatedData.level = 0;
-      console.log("Setting to top-level with level 0");
-    } else if (newParentId !== currentParentId) {
-      // Adding or changing parent
-      updatedData.parent = newParentId;
-
-      // Find the parent category to determine new level
-      const parentCategory = categories.find((c) => c._id === newParentId);
-      if (parentCategory) {
-        updatedData.level = parentCategory.level + 1;
-        console.log(
-          `Setting as child of ${parentCategory.name} with level ${parentCategory.level + 1}`,
-        );
+      if (newParentId === "") {
+        updatedData.parent = null;
+        updatedData.level = 0;
+      } else if (newParentId !== currentParentId) {
+        updatedData.parent = newParentId;
+        const parentCategory = categories.find((c) => c._id === newParentId);
+        if (parentCategory) {
+          updatedData.level = parentCategory.level + 1;
+        }
+      } else {
+        updatedData.level = category?.level;
       }
-    } else {
-      // Parent hasn't changed, keep the same level
-      updatedData.level = category?.level;
-      console.log("Parent unchanged, keeping level", category?.level);
-    }
 
-    console.log("Sending updated data:", updatedData);
-    await onSave(updatedData);
-    setSaving(false);
+      await onSave(updatedData);
+    } finally {
+      setSaving(false);
+    }
   };
 
   if (!isOpen || !category) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Backdrop with blur */}
-      <div
-        className="fixed inset-0 bg-admin-black/40 dark:bg-admin-black/60 backdrop-blur-sm transition-opacity"
-        onClick={onClose}
-      />
+  const isBusy = saving || uploadingImage || uploadingBanner;
 
-      {/* Modal container */}
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          {/* Modal content - wider for images */}
-          <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto transform transition-all">
-            {/* Header */}
-            <div className="sticky top-0 z-10 bg-admin-white dark:bg-admin-gray-800 flex items-center justify-between p-6 pb-4 border-b border-admin-gray-200 dark:border-admin-gray-700">
-              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white">
-                Edit Category
-              </h3>
+  const navItems: Array<{
+    key: ModalSectionKey;
+    targetId: string;
+    label: string;
+    icon: React.ReactNode;
+    show?: boolean;
+  }> = [
+    {
+      key: "basic",
+      targetId: "modal-sec-basic",
+      label: "Basic Information",
+      icon: <FolderIcon className="h-4 w-4" />,
+    },
+    {
+      key: "media",
+      targetId: "modal-sec-media",
+      label: "Images & Icons",
+      icon: <PhotoIcon className="h-4 w-4" />,
+    },
+    {
+      key: "landing",
+      targetId: "modal-sec-landing",
+      label: "Landing Page",
+      icon: <SparklesIcon className="h-4 w-4" />,
+      show: category.level === 0,
+    },
+    {
+      key: "seo",
+      targetId: "modal-sec-seo",
+      label: "SEO Settings",
+      icon: <MagnifyingGlassIcon className="h-4 w-4" />,
+    },
+    {
+      key: "display",
+      targetId: "modal-sec-display",
+      label: "Display Settings",
+      icon: <AdjustmentsHorizontalIcon className="h-4 w-4" />,
+    },
+  ];
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit Category"
+      className="fixed inset-0 z-50 flex h-screen w-screen overflow-hidden bg-slate-100/95 backdrop-blur-xs dark:bg-slate-950"
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="flex h-full w-full flex-col md:flex-row"
+      >
+        {/* Left Sidebar inside Full-Screen Modal */}
+        <aside className="flex w-full shrink-0 flex-col justify-between border-b border-orange-500/15 bg-white dark:border-slate-800 dark:bg-slate-900 md:h-full md:w-72 md:border-b-0 md:border-r">
+          <div>
+            {/* Sidebar Header */}
+            <div className="flex items-center justify-between border-b border-orange-500/15 bg-gradient-to-br from-orange-500/10 via-amber-500/10 to-cyan-500/10 px-5 py-4 dark:from-orange-500/15 dark:to-cyan-500/15 md:py-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 via-amber-500 to-rose-500 text-white shadow-md shadow-orange-500/25">
+                  <FolderIcon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <h2 className="truncate text-base font-extrabold text-slate-900 dark:text-white">
+                      Edit Category
+                    </h2>
+                    <span className="rounded-md bg-gradient-to-r from-orange-500 to-cyan-500 px-1.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                      L{category.level}
+                    </span>
+                  </div>
+                  <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    {category.name}
+                  </p>
+                </div>
+              </div>
+
               <button
+                type="button"
                 onClick={onClose}
-                className="p-1 text-admin-gray-400 dark:text-admin-gray-500 hover:text-admin-gray-600 dark:hover:text-admin-gray-300 rounded-full hover:bg-admin-gray-100 dark:hover:bg-admin-gray-700 transition"
+                disabled={isBusy}
+                className="rounded-xl p-1.5 text-slate-500 transition hover:bg-white/80 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white md:hidden"
+                aria-label="Close modal"
               >
-                <XMarkIcon className="w-5 h-5" />
+                <XMarkIcon className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 pt-4">
-              <div className="space-y-4">
-                {/* Basic Information Section */}
-                <div className="border-b border-admin-gray-200 dark:border-admin-gray-700 pb-4">
-                  <h4 className="text-md font-semibold text-admin-gray-900 dark:text-admin-white mb-3">
-                    Basic Information
-                  </h4>
+            {/* Section Links */}
+            <nav
+              aria-label="Category editor sections"
+              className="flex gap-1.5 overflow-x-auto p-3 md:flex-col md:space-y-1 md:overflow-visible md:p-3.5"
+            >
+              {navItems
+                .filter((item) => item.show !== false)
+                .map((item) => {
+                  const isActive = activeNav === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => scrollToSection(item.key, item.targetId)}
+                      className={`group flex shrink-0 items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold transition-all sm:text-sm md:w-full ${
+                        isActive
+                          ? "bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white shadow-md shadow-orange-500/20"
+                          : "text-slate-600 hover:bg-orange-500/[0.08] hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                      }`}
+                    >
+                      <span
+                        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-slate-100 text-slate-700 group-hover:bg-orange-500/15 group-hover:text-orange-600 dark:bg-slate-800 dark:text-slate-200"
+                        }`}
+                      >
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  );
+                })}
+            </nav>
+          </div>
 
-                  {/* Name Field */}
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                      Name{" "}
-                      <span className="text-red-500 dark:text-red-400">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.name}
-                      onChange={(e) =>
-                        setFormData({ ...formData, name: e.target.value })
-                      }
-                      className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                      placeholder="Enter category name"
-                    />
+          {/* Sidebar Bottom Actions */}
+          <div className="hidden space-y-2.5 border-t border-slate-200/80 p-4 dark:border-slate-800 md:block">
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 px-4 py-2.5 text-sm font-extrabold text-white shadow-md shadow-orange-500/20 transition hover:brightness-105 hover:shadow-lg active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? (
+                <>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/80 border-t-transparent" />
+                  <span>Saving…</span>
+                </>
+              ) : (
+                <>
+                  <CheckIcon className="h-4 w-4 stroke-[2.5]" />
+                  <span>Save Changes</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isBusy}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <XMarkIcon className="h-4 w-4" />
+              <span>Close Modal</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* Right Full-Height Scrollable Editor */}
+        <div
+          ref={contentScrollRef}
+          className="flex-1 overflow-y-auto bg-slate-50/80 dark:bg-slate-950"
+        >
+          {/* Top Bar inside Right Pane */}
+          <div className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200/80 bg-white/90 px-5 py-3.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 sm:px-8">
+            <div className="min-w-0">
+              <p className="truncate text-xs font-extrabold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                Full-Screen Category Editor
+              </p>
+              <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                {formData.name || category.name}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isBusy}
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-rose-500/40 hover:bg-rose-50/50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 md:inline-flex disabled:opacity-50"
+            >
+              <XMarkIcon className="h-4 w-4" />
+              <span>Esc / Close</span>
+            </button>
+          </div>
+
+          <div className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-24 sm:px-8">
+            {/* Basic Information */}
+            <SectionBlock
+              id="modal-sec-basic"
+              icon={<FolderIcon className="h-4 w-4" />}
+              title="Basic Information"
+              subtitle="Category title, summary, and hierarchy level."
+            >
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="cat-name"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    id="cat-name"
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    className={inputCls}
+                    placeholder="Enter category name"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="cat-description"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Description
+                  </label>
+                  <textarea
+                    id="cat-description"
+                    value={formData.description}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        description: e.target.value,
+                      })
+                    }
+                    rows={3}
+                    className={inputCls}
+                    placeholder="Enter category description"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="cat-parent"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Parent Category
+                  </label>
+                  <select
+                    id="cat-parent"
+                    value={formData.parent}
+                    onChange={(e) =>
+                      setFormData({ ...formData, parent: e.target.value })
+                    }
+                    className={inputCls}
+                  >
+                    <option value="">None (Top Level)</option>
+                    {getAvailableParents().map((cat) => (
+                      <option key={cat._id} value={cat._id}>
+                        {cat.name} {cat.level === 0 ? "(Parent)" : "(Child)"}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Leave empty to make this a top-level category.
+                  </p>
+
+                  {formData.parent ? (
+                    <div className="mt-2.5 rounded-xl border border-cyan-500/25 bg-cyan-500/10 px-3.5 py-2 text-xs font-semibold text-cyan-800 dark:text-cyan-200">
+                      This will become a{" "}
+                      <span className="font-extrabold">sub-category</span> of{" "}
+                      {categories.find((c) => c._id === formData.parent)?.name}
+                    </div>
+                  ) : (
+                    <div className="mt-2.5 rounded-xl border border-orange-500/25 bg-orange-500/10 px-3.5 py-2 text-xs font-semibold text-orange-800 dark:text-orange-200">
+                      This will become a{" "}
+                      <span className="font-extrabold">
+                        top-level category
+                      </span>{" "}
+                      with level 0
+                    </div>
+                  )}
+                </div>
+              </div>
+            </SectionBlock>
+
+            {/* Images & Icons */}
+            <SectionBlock
+              id="modal-sec-media"
+              icon={<PhotoIcon className="h-4 w-4" />}
+              title="Images & Icons"
+              subtitle="Thumbnail artwork, optional wide banner, and emoji icon."
+              badge="Max 2MB"
+            >
+              <div className="space-y-5">
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Category Image
+                  </label>
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    {imagePreview ? (
+                      <div className="relative h-24 w-24 shrink-0">
+                        <img
+                          src={imagePreview}
+                          alt="Preview"
+                          className="h-24 w-24 rounded-xl border border-slate-200 object-cover shadow-2xs dark:border-slate-700"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeImage("image")}
+                          className="absolute -right-2 -top-2 rounded-full bg-rose-500 p-1 text-white shadow-sm transition hover:bg-rose-600"
+                          aria-label="Remove category image"
+                        >
+                          <XMarkIcon className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-orange-400/60 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/60">
+                        <PhotoIcon className="h-8 w-8 text-slate-400" />
+                      </div>
+                    )}
+
+                    <div className="flex-1">
+                      <input
+                        ref={imageInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        onChange={(e) => handleImageUpload(e, "image")}
+                        className="sr-only"
+                        id="edit-image-upload"
+                      />
+                      <label
+                        htmlFor="edit-image-upload"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-orange-500/50 hover:bg-orange-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:text-sm"
+                      >
+                        {uploadingImage ? (
+                          <>
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-orange-500 border-t-transparent" />
+                            <span>Uploading…</span>
+                          </>
+                        ) : (
+                          <>
+                            <ArrowUpTrayIcon className="h-4 w-4 text-orange-500" />
+                            <span>Change Image</span>
+                          </>
+                        )}
+                      </label>
+                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        Max 2MB · JPG, PNG, WEBP, GIF
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Description Field */}
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                      Description
+                  <div className="mt-3">
+                    <input
+                      type="text"
+                      value={formData.imageAlt}
+                      onChange={(e) =>
+                        setFormData({ ...formData, imageAlt: e.target.value })
+                      }
+                      className={inputCls}
+                      placeholder="Image alt text (for accessibility)"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    Banner Image (Optional)
+                  </label>
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                    {bannerPreview ? (
+                      <div className="relative h-20 w-36 shrink-0">
+                        <img
+                          src={bannerPreview}
+                          alt="Banner Preview"
+                          className="h-20 w-36 rounded-xl border border-slate-200 object-cover shadow-2xs dark:border-slate-700"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeImage("banner")}
+                          className="absolute -right-2 -top-2 rounded-full bg-rose-500 p-1 text-white shadow-sm transition hover:bg-rose-600"
+                          aria-label="Remove banner image"
+                        >
+                          <XMarkIcon className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex h-20 w-36 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-orange-400/60 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/60">
+                        <PhotoIcon className="h-7 w-7 text-slate-400" />
+                      </div>
+                    )}
+
+                    <div className="flex-1">
+                      <input
+                        ref={bannerInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/gif"
+                        onChange={(e) => handleImageUpload(e, "banner")}
+                        className="sr-only"
+                        id="edit-banner-upload"
+                      />
+                      <label
+                        htmlFor="edit-banner-upload"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-cyan-500/50 hover:bg-cyan-50/40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:text-sm"
+                      >
+                        {uploadingBanner ? (
+                          <>
+                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-cyan-500 border-t-transparent" />
+                            <span>Uploading…</span>
+                          </>
+                        ) : (
+                          <>
+                            <ArrowUpTrayIcon className="h-4 w-4 text-cyan-500" />
+                            <span>Change Banner</span>
+                          </>
+                        )}
+                      </label>
+                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                        Recommended size: 1200×400px
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="cat-icon"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Icon (Emoji)
+                  </label>
+                  <input
+                    id="cat-icon"
+                    type="text"
+                    value={formData.icon}
+                    onChange={(e) =>
+                      setFormData({ ...formData, icon: e.target.value })
+                    }
+                    className={inputCls}
+                    placeholder="e.g., 🎮, 🏋️, ⚽"
+                    maxLength={2}
+                  />
+                </div>
+              </div>
+            </SectionBlock>
+
+            {/* Storefront Landing Page (Top-Level Categories) */}
+            {category.level === 0 && (
+              <SectionBlock
+                id="modal-sec-landing"
+                icon={<SparklesIcon className="h-4 w-4" />}
+                title="Storefront Landing Page"
+                subtitle="Customize hero copy, theme accent color, and dynamic sections."
+                badge="Top-Level CMS"
+              >
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="md:col-span-2">
+                    <label
+                      htmlFor="landing-theme-color"
+                      className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                    >
+                      Landing page base color
                     </label>
-                    <textarea
-                      value={formData.description}
+                    <div className="flex items-center gap-3 rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2 dark:border-slate-700 dark:bg-slate-950/60">
+                      <input
+                        id="landing-theme-color"
+                        type="color"
+                        value={formData.landingPage.themeColor || "#e87831"}
+                        onChange={(event) =>
+                          setFormData((previous) => ({
+                            ...previous,
+                            landingPage: {
+                              ...previous.landingPage,
+                              themeColor: event.target.value,
+                            },
+                          }))
+                        }
+                        className="h-9 w-12 cursor-pointer rounded-lg border border-slate-200 bg-transparent p-0.5 dark:border-slate-700"
+                      />
+                      <span className="font-mono text-sm font-bold uppercase text-slate-700 dark:text-slate-200">
+                        {formData.landingPage.themeColor || "#e87831"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {LANDING_COPY_FIELDS.map((field) => (
+                    <div
+                      key={field.key}
+                      className={field.multiline ? "md:col-span-2" : ""}
+                    >
+                      <label
+                        htmlFor={`landing-${field.key}`}
+                        className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                      >
+                        {field.label}
+                      </label>
+                      {field.multiline ? (
+                        <textarea
+                          id={`landing-${field.key}`}
+                          value={
+                            formData.landingPage[field.key as LandingCopyField]
+                          }
+                          maxLength={field.maxLength}
+                          rows={2}
+                          onChange={(event) =>
+                            setFormData((previous) => ({
+                              ...previous,
+                              landingPage: {
+                                ...previous.landingPage,
+                                [field.key]: event.target.value,
+                              },
+                            }))
+                          }
+                          className={inputCls}
+                        />
+                      ) : (
+                        <input
+                          id={`landing-${field.key}`}
+                          value={
+                            formData.landingPage[field.key as LandingCopyField]
+                          }
+                          maxLength={field.maxLength}
+                          onChange={(event) =>
+                            setFormData((previous) => ({
+                              ...previous,
+                              landingPage: {
+                                ...previous.landingPage,
+                                [field.key]: event.target.value,
+                              },
+                            }))
+                          }
+                          className={inputCls}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Landing Page Sections */}
+                <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Landing page sections (
+                        {formData.landingPage.sections.length}/20)
+                      </h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Toggle visibility, reorder blocks, or add extra shelves.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addLandingSection}
+                      disabled={formData.landingPage.sections.length >= 20}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <PlusIcon className="h-4 w-4 stroke-[2.5]" />
+                      <span>Add section</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-3.5">
+                    {formData.landingPage.sections.map((section, index) => (
+                      <div
+                        key={section.id}
+                        className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-950/40"
+                      >
+                        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5 dark:border-slate-800">
+                          <div className="flex items-center gap-3">
+                            <span className="rounded-lg bg-orange-500/10 px-2 py-0.5 text-[11px] font-extrabold text-orange-600 dark:text-orange-400">
+                              #{index + 1}
+                            </span>
+                            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200 sm:text-sm">
+                              <input
+                                type="checkbox"
+                                checked={section.enabled}
+                                onChange={(event) =>
+                                  updateLandingSection(index, {
+                                    enabled: event.target.checked,
+                                  })
+                                }
+                                className="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500"
+                              />
+                              <span>Show this section</span>
+                            </label>
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Move section ${index + 1} up`}
+                              onClick={() => moveLandingSection(index, -1)}
+                              disabled={index === 0}
+                              className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-200/60 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+                            >
+                              <ChevronUpIcon className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move section ${index + 1} down`}
+                              onClick={() => moveLandingSection(index, 1)}
+                              disabled={
+                                index ===
+                                formData.landingPage.sections.length - 1
+                              }
+                              className="rounded-lg p-1.5 text-slate-600 transition hover:bg-slate-200/60 disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
+                            >
+                              <ChevronDownIcon className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Remove section ${section.title || index + 1}`}
+                              onClick={() => removeLandingSection(index)}
+                              className="rounded-lg p-1.5 text-rose-600 transition hover:bg-rose-500/10 dark:text-rose-400"
+                            >
+                              <TrashIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3.5 sm:grid-cols-2">
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Section type
+                            <select
+                              value={section.type}
+                              onChange={(event) =>
+                                updateLandingSection(index, {
+                                  type: event.target
+                                    .value as LandingSectionType,
+                                })
+                              }
+                              disabled={CORE_LANDING_SECTION_IDS.has(
+                                section.id
+                              )}
+                              title={
+                                CORE_LANDING_SECTION_IDS.has(section.id)
+                                  ? "Core section type is fixed."
+                                  : undefined
+                              }
+                              className={compactInputCls}
+                            >
+                              {landingSectionTypes
+                                .filter((option) =>
+                                  CORE_LANDING_SECTION_IDS.has(section.id)
+                                    ? option.value === section.type
+                                    : !CORE_LANDING_SECTION_TYPES.has(
+                                        option.value
+                                      )
+                                )
+                                .map((option) => (
+                                  <option
+                                    key={option.value}
+                                    value={option.value}
+                                  >
+                                    {option.label}
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Eyebrow
+                            <input
+                              value={section.eyebrow}
+                              maxLength={80}
+                              onChange={(event) =>
+                                updateLandingSection(index, {
+                                  eyebrow: event.target.value,
+                                })
+                              }
+                              className={compactInputCls}
+                            />
+                          </label>
+
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Heading
+                            <input
+                              value={section.title}
+                              maxLength={160}
+                              onChange={(event) =>
+                                updateLandingSection(index, {
+                                  title: event.target.value,
+                                })
+                              }
+                              className={compactInputCls}
+                            />
+                          </label>
+
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Image URL (optional)
+                            <input
+                              value={section.image}
+                              maxLength={2048}
+                              onChange={(event) =>
+                                updateLandingSection(index, {
+                                  image: event.target.value,
+                                })
+                              }
+                              className={compactInputCls}
+                            />
+                          </label>
+
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">
+                            Description
+                            <textarea
+                              value={section.description}
+                              maxLength={1000}
+                              rows={2}
+                              onChange={(event) =>
+                                updateLandingSection(index, {
+                                  description: event.target.value,
+                                })
+                              }
+                              className={compactInputCls}
+                            />
+                          </label>
+
+                          {![
+                            "catalog",
+                            "subcategories",
+                            "collections",
+                            "top-rated",
+                          ].includes(section.type) && (
+                            <>
+                              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                Button label
+                                <input
+                                  value={section.buttonText}
+                                  maxLength={80}
+                                  onChange={(event) =>
+                                    updateLandingSection(index, {
+                                      buttonText: event.target.value,
+                                    })
+                                  }
+                                  className={compactInputCls}
+                                />
+                              </label>
+
+                              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                Button URL
+                                <input
+                                  value={section.buttonUrl}
+                                  maxLength={2048}
+                                  onChange={(event) =>
+                                    updateLandingSection(index, {
+                                      buttonUrl: event.target.value,
+                                    })
+                                  }
+                                  placeholder="/shop or https://example.com"
+                                  className={compactInputCls}
+                                />
+                              </label>
+                            </>
+                          )}
+
+                          {[
+                            "trending",
+                            "product-strip",
+                            "top-rated",
+                          ].includes(section.type) && (
+                            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                              Product count
+                              <input
+                                type="number"
+                                min={1}
+                                max={24}
+                                value={section.productLimit || 4}
+                                onChange={(event) =>
+                                  updateLandingSection(index, {
+                                    productLimit:
+                                      Number(event.target.value) || 1,
+                                  })
+                                }
+                                className={compactInputCls}
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </SectionBlock>
+            )}
+
+            {/* SEO Settings */}
+            <SectionBlock
+              id="modal-sec-seo"
+              icon={<MagnifyingGlassIcon className="h-4 w-4" />}
+              title="SEO Settings"
+              subtitle="Search engine metadata overrides (optional)."
+            >
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="cat-meta-title"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Meta Title
+                  </label>
+                  <input
+                    id="cat-meta-title"
+                    type="text"
+                    value={formData.metaTitle}
+                    onChange={(e) =>
+                      setFormData({ ...formData, metaTitle: e.target.value })
+                    }
+                    className={inputCls}
+                    placeholder="SEO title (defaults to category name)"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="cat-meta-desc"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Meta Description
+                  </label>
+                  <textarea
+                    id="cat-meta-desc"
+                    value={formData.metaDescription}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        metaDescription: e.target.value,
+                      })
+                    }
+                    rows={2}
+                    className={inputCls}
+                    placeholder="SEO description for search engines"
+                  />
+                </div>
+              </div>
+            </SectionBlock>
+
+            {/* Display Settings */}
+            <SectionBlock
+              id="modal-sec-display"
+              icon={<AdjustmentsHorizontalIcon className="h-4 w-4" />}
+              title="Display Settings"
+              subtitle="Sort order, featured badge, and storefront visibility."
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-center">
+                <div>
+                  <label
+                    htmlFor="cat-order"
+                    className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Order
+                  </label>
+                  <input
+                    id="cat-order"
+                    type="number"
+                    value={formData.order}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        order: parseInt(e.target.value, 10) || 0,
+                      })
+                    }
+                    className={inputCls}
+                    placeholder="0"
+                    min="0"
+                  />
+                </div>
+
+                <div className="sm:pt-5">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/50">
+                    <input
+                      type="checkbox"
+                      checked={formData.featured}
                       onChange={(e) =>
                         setFormData({
                           ...formData,
-                          description: e.target.value,
+                          featured: e.target.checked,
                         })
                       }
-                      rows={3}
-                      className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                      placeholder="Enter category description"
+                      className="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-500"
                     />
-                  </div>
-
-                  {/* Parent Category Field */}
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                      Parent Category
-                    </label>
-                    <select
-                      value={formData.parent}
-                      onChange={(e) =>
-                        setFormData({ ...formData, parent: e.target.value })
-                      }
-                      className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                    >
-                      <option value="" className="dark:bg-admin-gray-700">
-                        None (Top Level)
-                      </option>
-                      {getAvailableParents().map((cat) => (
-                        <option
-                          key={cat._id}
-                          value={cat._id}
-                          className="dark:bg-admin-gray-700"
-                        >
-                          {cat.name} {cat.level === 0 ? "(Parent)" : "(Child)"}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400 mt-1">
-                      Leave empty to make this a top-level category
-                    </p>
-
-                    {/* Level preview */}
-                    {formData.parent ? (
-                      <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
-                        <p className="text-xs text-blue-700 dark:text-blue-300">
-                          This will become a{" "}
-                          <span className="font-semibold">sub-category</span> of{" "}
-                          {
-                            categories.find((c) => c._id === formData.parent)
-                              ?.name
-                          }
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="mt-2 p-2 bg-purple-50 dark:bg-purple-900/30 rounded-lg">
-                        <p className="text-xs text-purple-700 dark:text-purple-300">
-                          This will become a{" "}
-                          <span className="font-semibold">
-                            top-level category
-                          </span>{" "}
-                          with level 0
-                        </p>
-                      </div>
-                    )}
-                  </div>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 sm:text-sm">
+                      Featured
+                    </span>
+                  </label>
                 </div>
 
-                {/* Images Section */}
-                <div className="border-b border-admin-gray-200 dark:border-admin-gray-700 pb-4">
-                  <h4 className="text-md font-semibold text-admin-gray-900 dark:text-admin-white mb-3">
-                    Images & Icons
-                  </h4>
-
-                  {/* Category Image */}
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                      Category Image
-                    </label>
-                    <div className="mt-1 flex items-center gap-4">
-                      {imagePreview ? (
-                        <div className="relative">
-                          <img
-                            src={imagePreview}
-                            alt="Preview"
-                            className="w-24 h-24 object-cover rounded-lg border border-admin-gray-200 dark:border-admin-gray-600"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeImage("image")}
-                            className="absolute -top-2 -right-2 p-1 bg-red-500 text-admin-white rounded-full hover:bg-red-600 transition"
-                          >
-                            <XMarkIcon className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="w-24 h-24 bg-admin-gray-100 dark:bg-admin-gray-700 rounded-lg border-2 border-dashed border-admin-gray-300 dark:border-admin-gray-600 flex items-center justify-center">
-                          <PhotoIcon className="w-8 h-8 text-admin-gray-400 dark:text-admin-gray-500" />
-                        </div>
-                      )}
-                      <div className="flex-1">
-                        <input
-                          ref={imageInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/gif"
-                          onChange={(e) => handleImageUpload(e, "image")}
-                          className="hidden"
-                          id="edit-image-upload"
-                        />
-                        <label
-                          htmlFor="edit-image-upload"
-                          className="inline-flex items-center px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 bg-admin-white dark:bg-admin-gray-700 hover:bg-admin-gray-50 dark:hover:bg-admin-gray-600 cursor-pointer transition"
-                        >
-                          {uploadingImage ? (
-                            <>
-                              <div className="w-4 h-4 border-2 border-admin-gray-600 dark:border-admin-gray-300 border-t-transparent rounded-full animate-spin mr-2"></div>
-                              Uploading...
-                            </>
-                          ) : (
-                            "Change Image"
-                          )}
-                        </label>
-                        <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400 mt-1">
-                          Max 2MB. JPG, PNG, WEBP, GIF
-                        </p>
-                      </div>
-                    </div>
-                    <div className="mt-2">
-                      <input
-                        type="text"
-                        value={formData.imageAlt}
-                        onChange={(e) =>
-                          setFormData({ ...formData, imageAlt: e.target.value })
-                        }
-                        className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                        placeholder="Image alt text (for accessibility)"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Banner Image */}
-                  <div className="mb-4">
-                    <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                      Banner Image (Optional)
-                    </label>
-                    <div className="mt-1 flex items-center gap-4">
-                      {bannerPreview ? (
-                        <div className="relative">
-                          <img
-                            src={bannerPreview}
-                            alt="Banner Preview"
-                            className="w-32 h-20 object-cover rounded-lg border border-admin-gray-200 dark:border-admin-gray-600"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeImage("banner")}
-                            className="absolute -top-2 -right-2 p-1 bg-red-500 text-admin-white rounded-full hover:bg-red-600 transition"
-                          >
-                            <XMarkIcon className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="w-32 h-20 bg-admin-gray-100 dark:bg-admin-gray-700 rounded-lg border-2 border-dashed border-admin-gray-300 dark:border-admin-gray-600 flex items-center justify-center">
-                          <PhotoIcon className="w-6 h-6 text-admin-gray-400 dark:text-admin-gray-500" />
-                        </div>
-                      )}
-                      <div className="flex-1">
-                        <input
-                          ref={bannerInputRef}
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp,image/gif"
-                          onChange={(e) => handleImageUpload(e, "banner")}
-                          className="hidden"
-                          id="edit-banner-upload"
-                        />
-                        <label
-                          htmlFor="edit-banner-upload"
-                          className="inline-flex items-center px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 bg-admin-white dark:bg-admin-gray-700 hover:bg-admin-gray-50 dark:hover:bg-admin-gray-600 cursor-pointer transition"
-                        >
-                          {uploadingBanner ? (
-                            <>
-                              <div className="w-4 h-4 border-2 border-admin-gray-600 dark:border-admin-gray-300 border-t-transparent rounded-full animate-spin mr-2"></div>
-                              Uploading...
-                            </>
-                          ) : (
-                            "Change Banner"
-                          )}
-                        </label>
-                        <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400 mt-1">
-                          Recommended size: 1200x400px
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Icon Field */}
-                  <div>
-                    <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                      Icon (Emoji)
-                    </label>
+                <div className="sm:pt-5">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950/50">
                     <input
-                      type="text"
-                      value={formData.icon}
+                      type="checkbox"
+                      checked={formData.isActive}
                       onChange={(e) =>
-                        setFormData({ ...formData, icon: e.target.value })
+                        setFormData({
+                          ...formData,
+                          isActive: e.target.checked,
+                        })
                       }
-                      className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                      placeholder="e.g., 🎮, 📱, 💻"
-                      maxLength={2}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-500 focus:ring-emerald-500"
                     />
-                  </div>
-                </div>
-
-                {category.level === 0 && (
-                  <div className="border-b border-admin-gray-200 dark:border-admin-gray-700 pb-4">
-                    <h4 className="text-md font-semibold text-admin-gray-900 dark:text-admin-white mb-1">
-                      Storefront Landing Page
-                    </h4>
-                    <p className="mb-3 text-xs text-admin-gray-500 dark:text-admin-gray-400">
-                      These fields control the matching Gaming, Sports, Kids, or
-                      Fitness landing page. Leave a field blank to use its default.
-                    </p>
-                    <div className="space-y-3">
-                      <div>
-                        <label
-                          htmlFor="landing-theme-color"
-                          className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300"
-                        >
-                          Landing page base color
-                        </label>
-                        <div className="flex items-center gap-3">
-                          <input
-                            id="landing-theme-color"
-                            type="color"
-                            value={formData.landingPage.themeColor || "#e87831"}
-                            onChange={(event) =>
-                              setFormData((previous) => ({
-                                ...previous,
-                                landingPage: {
-                                  ...previous.landingPage,
-                                  themeColor: event.target.value,
-                                },
-                              }))
-                            }
-                            className="h-10 w-14 cursor-pointer rounded border border-admin-gray-300 bg-transparent p-1 dark:border-admin-gray-600"
-                          />
-                          <span className="font-mono text-sm uppercase text-admin-gray-600 dark:text-admin-gray-300">
-                            {formData.landingPage.themeColor || "#e87831"}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs text-admin-gray-500 dark:text-admin-gray-400">
-                          This color updates the landing page accents, panels, and hero background.
-                        </p>
-                      </div>
-                      {[
-                        { key: "eyebrow", label: "Hero eyebrow", maxLength: 80 },
-                        { key: "title", label: "Hero title", maxLength: 100 },
-                        { key: "highlight", label: "Hero highlighted text", maxLength: 100 },
-                        {
-                          key: "description",
-                          label: "Hero description",
-                          maxLength: 500,
-                          multiline: true,
-                        },
-                        { key: "heroNote", label: "Hero note", maxLength: 160 },
-                        {
-                          key: "guideEyebrow",
-                          label: "Guide eyebrow",
-                          maxLength: 80,
-                        },
-                        { key: "guideTitle", label: "Guide title", maxLength: 160 },
-                        {
-                          key: "guideDescription",
-                          label: "Guide description",
-                          maxLength: 500,
-                          multiline: true,
-                        },
-                      ].map((field) => (
-                        <div key={field.key}>
-                          <label
-                            htmlFor={`landing-${field.key}`}
-                            className="mb-1 block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300"
-                          >
-                            {field.label}
-                          </label>
-                          {field.multiline ? (
-                            <textarea
-                              id={`landing-${field.key}`}
-                              value={
-                                formData.landingPage[
-                                  field.key as LandingCopyField
-                                ]
-                              }
-                              maxLength={field.maxLength}
-                              rows={2}
-                              onChange={(event) =>
-                                setFormData((previous) => ({
-                                  ...previous,
-                                  landingPage: {
-                                    ...previous.landingPage,
-                                    [field.key]: event.target.value,
-                                  },
-                                }))
-                              }
-                              className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                            />
-                          ) : (
-                            <input
-                              id={`landing-${field.key}`}
-                              value={
-                                formData.landingPage[
-                                  field.key as LandingCopyField
-                                ]
-                              }
-                              maxLength={field.maxLength}
-                              onChange={(event) =>
-                                setFormData((previous) => ({
-                                  ...previous,
-                                  landingPage: {
-                                    ...previous.landingPage,
-                                    [field.key]: event.target.value,
-                                  },
-                                }))
-                              }
-                              className="w-full rounded-lg border border-admin-gray-300 bg-admin-white px-3 py-2 text-admin-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                            />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    <div className="mt-6 border-t border-admin-gray-200 pt-4 dark:border-admin-gray-700">
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <div>
-                          <h5 className="text-sm font-semibold text-admin-gray-900 dark:text-admin-white">
-                            Landing page sections
-                          </h5>
-                          <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
-                            Edit, hide, reorder, or add sections. Up to 20 sections per landing page.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={addLandingSection}
-                          disabled={formData.landingPage.sections.length >= 20}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                        >
-                          <PlusIcon className="h-4 w-4" />
-                          Add section
-                        </button>
-                      </div>
-                      <div className="space-y-3">
-                        {formData.landingPage.sections.map((section, index) => (
-                          <div
-                            key={section.id}
-                            className="rounded-lg border border-admin-gray-200 p-3 dark:border-admin-gray-700"
-                          >
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                              <label className="flex items-center gap-2 text-sm font-medium text-admin-gray-800 dark:text-admin-gray-200">
-                                <input
-                                  type="checkbox"
-                                  checked={section.enabled}
-                                  onChange={(event) => updateLandingSection(index, { enabled: event.target.checked })}
-                                  className="h-4 w-4 rounded border-admin-gray-300 text-blue-600"
-                                />
-                                Show this section
-                              </label>
-                              <div className="flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  aria-label={`Move section ${index + 1} up`}
-                                  onClick={() => moveLandingSection(index, -1)}
-                                  disabled={index === 0}
-                                  className="rounded p-1 text-admin-gray-600 hover:bg-admin-gray-100 disabled:opacity-40 dark:text-admin-gray-300 dark:hover:bg-admin-gray-700"
-                                >
-                                  <ChevronUpIcon className="h-4 w-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Move section ${index + 1} down`}
-                                  onClick={() => moveLandingSection(index, 1)}
-                                  disabled={index === formData.landingPage.sections.length - 1}
-                                  className="rounded p-1 text-admin-gray-600 hover:bg-admin-gray-100 disabled:opacity-40 dark:text-admin-gray-300 dark:hover:bg-admin-gray-700"
-                                >
-                                  <ChevronDownIcon className="h-4 w-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Remove section ${section.title || index + 1}`}
-                                  onClick={() => removeLandingSection(index)}
-                                  className="rounded p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30"
-                                >
-                                  <TrashIcon className="h-4 w-4" />
-                                </button>
-                              </div>
-                            </div>
-                            <div className="grid gap-3 sm:grid-cols-2">
-                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
-                                Section type
-                                <select
-                                  value={section.type}
-                                  onChange={(event) => updateLandingSection(index, { type: event.target.value as LandingSectionType })}
-                                  disabled={CORE_LANDING_SECTION_IDS.has(section.id)}
-                                  title={CORE_LANDING_SECTION_IDS.has(section.id) ? "Core section type is fixed." : undefined}
-                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                >
-                                  {landingSectionTypes
-                                    .filter((option) =>
-                                      CORE_LANDING_SECTION_IDS.has(section.id)
-                                        ? option.value === section.type
-                                        : !CORE_LANDING_SECTION_TYPES.has(option.value),
-                                    )
-                                    .map((option) => (
-                                    <option key={option.value} value={option.value}>{option.label}</option>
-                                    ))}
-                                </select>
-                              </label>
-                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
-                                Eyebrow
-                                <input
-                                  value={section.eyebrow}
-                                  maxLength={80}
-                                  onChange={(event) => updateLandingSection(index, { eyebrow: event.target.value })}
-                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                />
-                              </label>
-                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
-                                Heading
-                                <input
-                                  value={section.title}
-                                  maxLength={160}
-                                  onChange={(event) => updateLandingSection(index, { title: event.target.value })}
-                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                />
-                              </label>
-                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
-                                Image URL (optional)
-                                <input
-                                  value={section.image}
-                                  maxLength={2048}
-                                  onChange={(event) => updateLandingSection(index, { image: event.target.value })}
-                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                />
-                              </label>
-                              <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300 sm:col-span-2">
-                                Description
-                                <textarea
-                                  value={section.description}
-                                  maxLength={1000}
-                                  rows={2}
-                                  onChange={(event) => updateLandingSection(index, { description: event.target.value })}
-                                  className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                />
-                              </label>
-                              {section.type !== "catalog" && section.type !== "subcategories" && section.type !== "collections" && section.type !== "top-rated" && (
-                                <>
-                                  <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
-                                    Button label
-                                    <input
-                                      value={section.buttonText}
-                                      maxLength={80}
-                                      onChange={(event) => updateLandingSection(index, { buttonText: event.target.value })}
-                                      className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                    />
-                                  </label>
-                                  <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
-                                    Button URL
-                                    <input
-                                      value={section.buttonUrl}
-                                      maxLength={2048}
-                                      onChange={(event) => updateLandingSection(index, { buttonUrl: event.target.value })}
-                                      placeholder="/shop or https://example.com"
-                                      className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                    />
-                                  </label>
-                                </>
-                              )}
-                              {["trending", "product-strip", "top-rated"].includes(section.type) && (
-                                <label className="text-xs font-medium text-admin-gray-700 dark:text-admin-gray-300">
-                                  Product count
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={24}
-                                    value={section.productLimit || 4}
-                                    onChange={(event) => updateLandingSection(index, { productLimit: Number(event.target.value) || 1 })}
-                                    className="mt-1 w-full rounded-lg border border-admin-gray-300 bg-admin-white px-2 py-2 text-sm text-admin-gray-900 dark:border-admin-gray-600 dark:bg-admin-gray-700 dark:text-admin-white"
-                                  />
-                                </label>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* SEO Settings Section */}
-                <div className="border-b border-admin-gray-200 dark:border-admin-gray-700 pb-4">
-                  <h4 className="text-md font-semibold text-admin-gray-900 dark:text-admin-white mb-3">
-                    SEO Settings (Optional)
-                  </h4>
-
-                  <div className="space-y-3">
-                    <div>
-                      <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                        Meta Title
-                      </label>
-                      <input
-                        type="text"
-                        value={formData.metaTitle}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            metaTitle: e.target.value,
-                          })
-                        }
-                        className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                        placeholder="SEO title (defaults to category name)"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                        Meta Description
-                      </label>
-                      <textarea
-                        value={formData.metaDescription}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            metaDescription: e.target.value,
-                          })
-                        }
-                        rows={2}
-                        className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                        placeholder="SEO description for search engines"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Display Settings Section */}
-                <div className="pb-2">
-                  <h4 className="text-md font-semibold text-admin-gray-900 dark:text-admin-white mb-3">
-                    Display Settings
-                  </h4>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                        Order
-                      </label>
-                      <input
-                        type="number"
-                        value={formData.order}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            order: parseInt(e.target.value) || 0,
-                          })
-                        }
-                        className="w-full text-admin-black px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                        placeholder="0"
-                        min="0"
-                      />
-                    </div>
-
-                    <div className="flex items-center mt-6">
-                      <label className="flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.featured}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              featured: e.target.checked,
-                            })
-                          }
-                          className="w-4 h-4 text-blue-600 border-admin-gray-300 rounded focus:ring-blue-500"
-                        />
-                        <span className="ml-2 text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                          Featured Category
-                        </span>
-                      </label>
-                    </div>
-
-                    <div className="flex items-center">
-                      <label className="flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={formData.isActive}
-                          onChange={(e) =>
-                            setFormData({
-                              ...formData,
-                              isActive: e.target.checked,
-                            })
-                          }
-                          className="w-4 h-4 text-green-600 border-admin-gray-300 rounded focus:ring-green-500"
-                        />
-                        <span className="ml-2 text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                          Active (Visible on site)
-                        </span>
-                      </label>
-                    </div>
-                  </div>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 sm:text-sm">
+                      Active
+                    </span>
+                  </label>
                 </div>
               </div>
+            </SectionBlock>
+          </div>
 
-              {/* Footer Buttons */}
-              <div className="flex gap-3 mt-6 pt-4 border-t border-admin-gray-200 dark:border-admin-gray-700 sticky bottom-0 bg-admin-white dark:bg-admin-gray-800">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  disabled={saving}
-                  className="flex-1 px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg text-admin-gray-700 dark:text-admin-gray-300 font-medium hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700 transition focus:outline-none focus:ring-2 focus:ring-admin-gray-200 dark:focus:ring-admin-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="flex-1 px-4 py-2 bg-blue-600 dark:bg-blue-500 text-admin-white rounded-lg font-medium hover:bg-blue-700 dark:hover:bg-blue-600 transition focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-admin-gray-800 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {saving ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-admin-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    "Save Changes"
-                  )}
-                </button>
-              </div>
-            </form>
+          {/* Mobile Sticky Bottom Bar */}
+          <div className="fixed inset-x-0 bottom-0 z-30 flex gap-3 border-t border-slate-200 bg-white/95 p-3.5 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={isBusy}
+              className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-md disabled:opacity-50"
+            >
+              {saving ? (
+                <>
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/80 border-t-transparent" />
+                  <span>Saving…</span>
+                </>
+              ) : (
+                <>
+                  <CheckIcon className="h-4 w-4 stroke-[2.5]" />
+                  <span>Save Changes</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
-      </div>
+      </form>
     </div>
   );
 };

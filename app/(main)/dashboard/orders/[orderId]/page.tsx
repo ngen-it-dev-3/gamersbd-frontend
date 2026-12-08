@@ -1,8 +1,9 @@
-// app/dashboard/orders/[orderId]/page.tsx (Updated)
+// app/dashboard/orders/[orderId]/page.tsx
 "use client";
-import React, { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+
+import React, { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import {
     Package,
     Truck,
@@ -18,15 +19,189 @@ import {
     Download,
     Eye,
     FileText,
-} from 'lucide-react';
-import { toast } from 'react-hot-toast';
-import { StatusHistory, useOrder } from '../../../../contexts/OrderContext';
+    Users,
+    ShoppingBag,
+    ShieldCheck,
+    Send,
+    X,
+    Calendar,
+    Receipt,
+    ChevronRight,
+} from "lucide-react";
+import { toast } from "react-hot-toast";
+import { StatusHistory, useOrder } from "../../../../contexts/OrderContext";
 
 type WarrantyIssue =
-    | 'manufacturing_defect'
-    | 'physical_damage'
-    | 'misuse'
-    | 'unauthorized_repair';
+    | "manufacturing_defect"
+    | "physical_damage"
+    | "misuse"
+    | "unauthorized_repair";
+
+/* ---------------------------------------------------------------- */
+/* Constants                                                         */
+/* ---------------------------------------------------------------- */
+
+const STATUS_CONFIG: Record<
+    string,
+    { color: string; icon: any; label: string }
+> = {
+    pending: {
+        color:
+            "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30",
+        icon: Clock,
+        label: "Pending",
+    },
+    confirmed: {
+        color:
+            "bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30",
+        icon: CheckCircle,
+        label: "Confirmed",
+    },
+    processing: {
+        color:
+            "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30",
+        icon: Package,
+        label: "Processing",
+    },
+    shipped: {
+        color:
+            "bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/30",
+        icon: Truck,
+        label: "Shipped",
+    },
+    in_transit: {
+        color:
+            "bg-cyan-50 text-cyan-700 ring-cyan-600/20 dark:bg-cyan-500/10 dark:text-cyan-300 dark:ring-cyan-400/30",
+        icon: Truck,
+        label: "In Transit",
+    },
+    out_for_delivery: {
+        color:
+            "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30",
+        icon: Truck,
+        label: "Out for Delivery",
+    },
+    delivered: {
+        color:
+            "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30",
+        icon: CheckCircle,
+        label: "Delivered",
+    },
+    cancelled: {
+        color:
+            "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30",
+        icon: XCircle,
+        label: "Cancelled",
+    },
+};
+
+const PAYMENT_STYLES: Record<string, { color: string; label: string }> = {
+    completed: {
+        color:
+            "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30",
+        label: "Completed",
+    },
+    pending: {
+        color:
+            "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30",
+        label: "Pending",
+    },
+    failed: {
+        color:
+            "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30",
+        label: "Failed",
+    },
+    refunded: {
+        color:
+            "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30",
+        label: "Refunded",
+    },
+};
+
+/* ---------------------------------------------------------------- */
+/* Helpers                                                           */
+/* ---------------------------------------------------------------- */
+
+const fmt = (n: number) =>
+    `৳${(n || 0).toLocaleString("en-BD", { maximumFractionDigits: 0 })}`;
+
+const fmtDate = (s?: string | null) =>
+    s
+        ? new Date(s).toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+        })
+        : "—";
+
+/* ---------------------------------------------------------------- */
+/* Small components                                                  */
+/* ---------------------------------------------------------------- */
+
+const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
+    const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.pending;
+    const Icon = cfg.icon;
+    return (
+        <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset ${cfg.color}`}
+        >
+            <Icon className="h-3.5 w-3.5" strokeWidth={2.5} />
+            {cfg.label}
+        </span>
+    );
+};
+
+const PaymentBadge: React.FC<{ status?: string }> = ({ status }) => {
+    const cfg = PAYMENT_STYLES[status || "pending"] ?? PAYMENT_STYLES.pending;
+    return (
+        <span
+            className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ring-1 ring-inset ${cfg.color}`}
+        >
+            {cfg.label}
+        </span>
+    );
+};
+
+const InfoCard: React.FC<{
+    icon: React.ReactNode;
+    title: string;
+    children: React.ReactNode;
+}> = ({ icon, title, children }) => (
+    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {icon}
+            </span>
+            {title}
+        </div>
+        <div className="space-y-0.5 text-sm">{children}</div>
+    </div>
+);
+
+const Line: React.FC<{ label: string; value: string; accent?: string; bold?: boolean }> = ({
+    label,
+    value,
+    accent,
+    bold,
+}) => (
+    <div className="flex items-center justify-between py-0.5">
+        <span className={bold ? "font-semibold text-slate-900 dark:text-white" : "text-slate-500 dark:text-slate-400"}>
+            {label}
+        </span>
+        <span
+            className={`${bold ? "text-base font-bold" : "font-medium"} ${accent ?? "text-slate-900 dark:text-white"
+                }`}
+        >
+            {value}
+        </span>
+    </div>
+);
+
+/* ---------------------------------------------------------------- */
+/* Main                                                              */
+/* ---------------------------------------------------------------- */
 
 export default function OrderDetailsPage() {
     const { orderId } = useParams();
@@ -38,249 +213,423 @@ export default function OrderDetailsPage() {
         cancelOrder,
         submitAfterSalesRequest,
         downloadInvoice,
-        previewInvoice
+        previewInvoice,
     } = useOrder();
+
     const [isCancelling, setIsCancelling] = useState(false);
+    const [showCancelConfirm, setShowCancelConfirm] = useState(false);
     const [isDownloading, setIsDownloading] = useState(false);
     const [showInvoiceModal, setShowInvoiceModal] = useState(false);
     const [invoiceData, setInvoiceData] = useState<any>(null);
-    const [requestType, setRequestType] = useState<'return' | 'warranty'>('return');
-    const [requestReason, setRequestReason] = useState('changed_mind');
-    const [warrantyIssue, setWarrantyIssue] = useState<WarrantyIssue | ''>('');
-    const [selectedProductId, setSelectedProductId] = useState('');
+
+    const [requestType, setRequestType] = useState<"return" | "warranty">("return");
+    const [requestReason, setRequestReason] = useState("changed_mind");
+    const [warrantyIssue, setWarrantyIssue] = useState<WarrantyIssue | "">("");
+    const [selectedProductId, setSelectedProductId] = useState("");
     const [requestQuantity, setRequestQuantity] = useState(1);
-    const [requestDetails, setRequestDetails] = useState('');
+    const [requestDetails, setRequestDetails] = useState("");
     const [originalPackaging, setOriginalPackaging] = useState(false);
     const [productOpened, setProductOpened] = useState(false);
-    const [evidenceLinks, setEvidenceLinks] = useState('');
+    const [evidenceLinks, setEvidenceLinks] = useState("");
     const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
 
     useEffect(() => {
-        if (orderId) {
-            loadOrder();
-        }
+        if (orderId) void loadOrder();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [orderId]);
 
     const loadOrder = async () => {
         const order = await getOrderById(orderId as string);
         if (!order) {
-            toast.error('Order not found');
-            router.push('/dashboard/orders');
+            toast.error("Order not found");
+            router.push("/dashboard/orders");
         }
     };
 
     const handleCancelOrder = async () => {
-        if (confirm('Are you sure you want to cancel this order?')) {
-            setIsCancelling(true);
+        setShowCancelConfirm(false);
+        setIsCancelling(true);
+        try {
             await cancelOrder(orderId as string);
-            setIsCancelling(false);
+            toast.success("Order cancelled");
             await loadOrder();
+        } catch (err) {
+            toast.error("Could not cancel order");
+        } finally {
+            setIsCancelling(false);
         }
     };
 
     const handleDownloadInvoice = async () => {
         setIsDownloading(true);
-        await downloadInvoice(orderId as string);
-        setIsDownloading(false);
-    };
-
-    const handlePreviewInvoice = async () => {
-        const data = await previewInvoice(orderId as string);
-        if (data) {
-            setInvoiceData(data);
-            setShowInvoiceModal(true);
+        try {
+            await downloadInvoice(orderId as string);
+            toast.success("Invoice downloaded");
+        } catch (err) {
+            toast.error("Could not download invoice");
+        } finally {
+            setIsDownloading(false);
         }
     };
 
-    const handlePrint = () => {
-        window.print();
+    const handlePreviewInvoice = async () => {
+        try {
+            const data = await previewInvoice(orderId as string);
+            if (data) {
+                setInvoiceData(data);
+                setShowInvoiceModal(true);
+            }
+        } catch (err) {
+            toast.error("Could not preview invoice");
+        }
     };
+
+    const handlePrint = () => window.print();
 
     const handleAfterSalesSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         const order = currentOrder;
         if (!order) return;
+
         const selectedItem = order.items.find(
             (item) => item.product._id === (selectedProductId || order.items[0]?.product._id)
         );
         if (!selectedItem) {
-            toast.error('Choose an item from this order.');
+            toast.error("Choose an item from this order.");
             return;
         }
         setIsSubmittingRequest(true);
-        const succeeded = await submitAfterSalesRequest(order._id, {
-            type: requestType,
-            reason: requestType === 'warranty' ? 'warranty_defect' : requestReason,
-            warrantyIssue: requestType === 'warranty' && warrantyIssue ? warrantyIssue : undefined,
-            items: [{ product: selectedItem.product._id, quantity: requestQuantity }],
-            details: requestDetails,
-            unusedOriginalPackaging: originalPackaging,
-            productOpened,
-            evidenceUrls: evidenceLinks.split(/\r?\n/).map((url) => url.trim()).filter(Boolean),
-        });
-        if (succeeded) {
-            setRequestDetails('');
-            setEvidenceLinks('');
-            setOriginalPackaging(false);
-        }
-        setIsSubmittingRequest(false);
-    };
-
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case 'pending': return 'text-yellow-400 bg-yellow-400/10';
-            case 'confirmed': return 'text-blue-400 bg-blue-400/10';
-            case 'processing': return 'text-purple-400 bg-purple-400/10';
-            case 'shipped': return 'text-indigo-400 bg-indigo-400/10';
-            case 'in_transit': return 'text-cyan-400 bg-cyan-400/10';
-            case 'out_for_delivery': return 'text-orange-400 bg-orange-400/10';
-            case 'delivered': return 'text-green-400 bg-green-400/10';
-            case 'cancelled': return 'text-red-400 bg-red-400/10';
-            default: return 'text-gray-400 bg-gray-400/10';
+        try {
+            const succeeded = await submitAfterSalesRequest(order._id, {
+                type: requestType,
+                reason: requestType === "warranty" ? "warranty_defect" : requestReason,
+                warrantyIssue:
+                    requestType === "warranty" && warrantyIssue ? warrantyIssue : undefined,
+                items: [{ product: selectedItem.product._id, quantity: requestQuantity }],
+                details: requestDetails,
+                unusedOriginalPackaging: originalPackaging,
+                productOpened,
+                evidenceUrls: evidenceLinks
+                    .split(/\r?\n/)
+                    .map((u) => u.trim())
+                    .filter(Boolean),
+            });
+            if (succeeded) {
+                setRequestDetails("");
+                setEvidenceLinks("");
+                setOriginalPackaging(false);
+                setProductOpened(false);
+                toast.success("Request submitted");
+            }
+        } catch (err) {
+            toast.error("Could not submit request");
+        } finally {
+            setIsSubmittingRequest(false);
         }
     };
 
-    const getStatusIcon = (status: string) => {
-        switch (status) {
-            case 'pending': return Clock;
-            case 'delivered': return CheckCircle;
-            case 'cancelled': return XCircle;
-            default: return Package;
-        }
-    };
-
+    /* ------------------ render: loading ------------------ */
     if (isLoading || !currentOrder) {
         return (
-            <div className="min-h-[60vh] flex items-center justify-center">
-                <Loader2 className="w-12 h-12 text-purple-500 animate-spin" />
+            <div className="min-h-[60vh] bg-slate-50 p-6 dark:bg-slate-950">
+                <div className="mx-auto max-w-4xl space-y-4">
+                    <div className="h-6 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-10 w-64 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                    <div className="h-32 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="h-24 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
+                        <div className="h-24 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
+                    </div>
+                </div>
             </div>
         );
     }
 
-    const StatusIcon = getStatusIcon(currentOrder.status);
+    const canCancel = ["pending", "confirmed"].includes(currentOrder.status);
+    const currentItem =
+        currentOrder.items.find(
+            (i) => i.product._id === (selectedProductId || currentOrder.items[0]?.product._id)
+        ) || currentOrder.items[0];
 
+    /* ------------------ render: main ------------------ */
     return (
-        <div className="py-8 px-4 sm:px-6">
-            <div className="max-w-4xl mx-auto">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+            <div className="mx-auto max-w-4xl p-4 py-8 sm:p-6 lg:p-8">
                 {/* Header */}
-                <div className="mb-8">
-                    <Link href="/dashboard/orders" className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-4">
-                        <ArrowLeft className="w-4 h-4" />
-                        Back to Orders
+                <header className="mb-8">
+                    <Link
+                        href="/dashboard/orders"
+                        className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                    >
+                        <ArrowLeft className="h-4 w-4" />
+                        Back to orders
                     </Link>
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div>
-                            <h1 className="text-3xl font-bold text-white">Order Details</h1>
-                            <p className="text-gray-400 mt-1">Order #{currentOrder.orderNumber}</p>
+                            <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-purple-600 dark:text-purple-400">
+                                <Receipt className="h-3.5 w-3.5" />
+                                Order
+                            </div>
+                            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                                #{currentOrder.orderNumber}
+                            </h1>
+                            <p className="mt-1 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+                                <Calendar className="h-3.5 w-3.5" />
+                                Placed on {fmtDate(currentOrder.createdAt)}
+                            </p>
                         </div>
-                        <div className="flex gap-3 flex-wrap">
+                        <div className="flex flex-wrap gap-2">
                             <button
                                 onClick={handlePreviewInvoice}
-                                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition flex items-center gap-2"
+                                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
-                                <Eye className="w-4 h-4" />
-                                Preview Invoice
+                                <Eye className="h-4 w-4" />
+                                Preview
                             </button>
                             <button
                                 onClick={handleDownloadInvoice}
                                 disabled={isDownloading}
-                                className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition flex items-center gap-2 disabled:opacity-50"
+                                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-3 py-2 text-sm font-semibold text-white shadow-md shadow-purple-500/20 transition hover:bg-purple-700 disabled:opacity-60"
                             >
                                 {isDownloading ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    <Loader2 className="h-4 w-4 animate-spin" />
                                 ) : (
-                                    <Download className="w-4 h-4" />
+                                    <Download className="h-4 w-4" />
                                 )}
-                                Download Invoice
+                                Invoice
                             </button>
                             <button
                                 onClick={handlePrint}
-                                className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition flex items-center gap-2"
+                                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                             >
-                                <Printer className="w-4 h-4" />
+                                <Printer className="h-4 w-4" />
                                 Print
                             </button>
-                            {['pending', 'confirmed'].includes(currentOrder.status) && (
+                            {canCancel && (
                                 <button
-                                    onClick={handleCancelOrder}
+                                    onClick={() => setShowCancelConfirm(true)}
                                     disabled={isCancelling}
-                                    className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition flex items-center gap-2 disabled:opacity-50"
+                                    className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-rose-600 shadow-sm transition hover:bg-rose-50 disabled:opacity-60 dark:border-rose-500/30 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-500/10"
                                 >
-                                    {isCancelling ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
-                                    Cancel Order
+                                    {isCancelling ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <XCircle className="h-4 w-4" />
+                                    )}
+                                    Cancel
                                 </button>
                             )}
                         </div>
                     </div>
-                </div>
+                </header>
 
-                {/* Status Timeline - Keep existing code */}
-                <div className="bg-[#2A2A2A] rounded-xl p-6 mb-6">
-                    <div className="flex items-center gap-3 mb-4">
-                        <div className={`p-2 rounded-lg ${getStatusColor(currentOrder.status)}`}>
-                            <StatusIcon className="w-5 h-5" />
+                {/* Status hero */}
+                <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex items-center gap-3">
+                            <StatusBadge status={currentOrder.status} />
+                            <PaymentBadge status={currentOrder.payment?.status} />
                         </div>
-                        <div>
-                            <h2 className="text-lg font-bold text-white">Order Status</h2>
-                            <p className="text-gray-400 capitalize">{currentOrder.status.replace(/_/g, ' ')}</p>
-                        </div>
-                    </div>
-
-                    {/* Status History Timeline */}
-                    <div className="mt-4 space-y-3">
-                        {currentOrder.statusHistory.map((history: StatusHistory, index:number ) => (
-                            <div key={index} className="flex gap-3">
-                                <div className="relative">
-                                    <div className="w-2 h-2 mt-2 rounded-full bg-purple-500"></div>
-                                    {index < currentOrder.statusHistory.length - 1 && (
-                                        <div className="absolute top-4 left-0 w-0.5 h-full bg-purple-500/30"></div>
-                                    )}
-                                </div>
-                                <div className="flex-1 pb-4">
-                                    <p className="text-white font-medium capitalize">{history.status.replace(/_/g, ' ')}</p>
-                                    <p className="text-sm text-gray-500">{history.note}</p>
-                                    <p className="text-xs text-gray-600 mt-1">
-                                        {new Date(history.updatedAt).toLocaleString()}
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-
-                {currentOrder.status === 'delivered' && (
-                    <section className="bg-[#2A2A2A] rounded-xl p-6 mb-6">
-                        <h2 className="text-lg font-bold text-white mb-2">Returns & warranty</h2>
-                        <p className="text-sm text-gray-400 mb-5">
-                            Returns are requested within 7 days; damaged or incorrect items must be reported within 24 hours.
-                            Warranty length depends on the product. Requests are reviewed by our team.
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                            Total{" "}
+                            <span className="text-base font-bold text-slate-900 dark:text-white">
+                                {fmt(currentOrder.total)}
+                            </span>
                         </p>
+                    </div>
+
+                    {/* Timeline */}
+                    {currentOrder.statusHistory?.length > 0 && (
+                        <ol className="mt-6 space-y-4 border-l border-slate-200 pl-5 dark:border-slate-700">
+                            {currentOrder.statusHistory.map((h: StatusHistory, i: number) => (
+                                <li key={i} className="relative">
+                                    <span
+                                        className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ring-4 ring-white dark:ring-slate-900 ${i === currentOrder.statusHistory.length - 1
+                                                ? "bg-purple-600"
+                                                : "bg-slate-300 dark:bg-slate-600"
+                                            }`}
+                                    />
+                                    <p className="text-sm font-medium capitalize text-slate-900 dark:text-white">
+                                        {h.status.replace(/_/g, " ")}
+                                    </p>
+                                    {h.note && (
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                            {h.note}
+                                        </p>
+                                    )}
+                                    <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                                        {fmtDate(h.updatedAt)}
+                                    </p>
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                </section>
+
+                {/* Customer / shipping / payment */}
+                <section className="mb-6 grid gap-4 sm:grid-cols-2">
+                    <InfoCard icon={<Users className="h-4 w-4" />} title="Customer">
+                        <p className="font-medium text-slate-900 dark:text-white">
+                            {currentOrder.user?.name || "—"}
+                        </p>
+                        <p className="text-slate-500 dark:text-slate-400">
+                            {currentOrder.user?.email || "No email"}
+                        </p>
+                        <p className="text-slate-500 dark:text-slate-400">
+                            {currentOrder.user?.phone || "No phone"}
+                        </p>
+                    </InfoCard>
+
+                    <InfoCard icon={<CreditCard className="h-4 w-4" />} title="Payment">
+                        <p className="font-medium capitalize text-slate-900 dark:text-white">
+                            {currentOrder.payment?.method?.replace(/_/g, " ") || "—"}
+                        </p>
+                        <div className="mt-1">
+                            <PaymentBadge status={currentOrder.payment?.status} />
+                        </div>
+                        {currentOrder.payment?.transactionId && (
+                            <p className="mt-2 break-all font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                Txn: {currentOrder.payment.transactionId}
+                            </p>
+                        )}
+                    </InfoCard>
+
+                    {currentOrder.shippingAddress && (
+                        <InfoCard icon={<MapPin className="h-4 w-4" />} title="Shipping Address">
+                            <p className="font-medium text-slate-900 dark:text-white">
+                                {currentOrder.shippingAddress.fullName}
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400">
+                                {currentOrder.shippingAddress.addressLine1}
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400">
+                                {currentOrder.shippingAddress.city}, {currentOrder.shippingAddress.state}{" "}
+                                {currentOrder.shippingAddress.postalCode}
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400">
+                                {currentOrder.shippingAddress.country}
+                            </p>
+                            <p className="text-slate-500 dark:text-slate-400">
+                                📞 {currentOrder.shippingAddress.phone}
+                            </p>
+                        </InfoCard>
+                    )}
+
+                    <InfoCard icon={<ShoppingBag className="h-4 w-4" />} title="Order Summary">
+                        <Line label="Subtotal" value={fmt(currentOrder.subtotal)} />
+                        <Line
+                            label="Shipping"
+                            value={
+                                currentOrder.shippingCost === 0
+                                    ? "Free"
+                                    : fmt(currentOrder.shippingCost)
+                            }
+                        />
+                        <Line label="Tax" value={fmt(currentOrder.tax)} />
+                        {currentOrder.discount > 0 && (
+                            <Line
+                                label="Discount"
+                                value={`- ${fmt(currentOrder.discount)}`}
+                                accent="text-emerald-600 dark:text-emerald-400"
+                            />
+                        )}
+                        <div className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700">
+                            <Line label="Total" value={fmt(currentOrder.total)} bold />
+                        </div>
+                    </InfoCard>
+                </section>
+
+                {/* Items */}
+                <section className="mb-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+                        <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                            <ShoppingBag className="h-4 w-4" />
+                            Items ({currentOrder.items.length})
+                        </h2>
+                    </div>
+                    <table className="w-full">
+                        <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+                            <tr>
+                                <th className="px-5 py-2.5">Product</th>
+                                <th className="px-5 py-2.5">Platform</th>
+                                <th className="px-5 py-2.5 text-right">Qty</th>
+                                <th className="px-5 py-2.5 text-right">Price</th>
+                                <th className="px-5 py-2.5 text-right">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {currentOrder.items.map((item: any, idx: number) => (
+                                <tr key={idx} className="text-sm">
+                                    <td className="px-5 py-3 font-medium text-slate-900 dark:text-white">
+                                        {item.product?.name}
+                                    </td>
+                                    <td className="px-5 py-3 text-slate-500 dark:text-slate-400">
+                                        {item.platform || "Standard"}
+                                    </td>
+                                    <td className="px-5 py-3 text-right text-slate-600 dark:text-slate-300">
+                                        {item.quantity}
+                                    </td>
+                                    <td className="px-5 py-3 text-right text-slate-600 dark:text-slate-300">
+                                        {fmt(item.priceAtTime)}
+                                    </td>
+                                    <td className="px-5 py-3 text-right font-semibold text-slate-900 dark:text-white">
+                                        {fmt(item.quantity * item.priceAtTime)}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </section>
+
+                {/* After-sales */}
+                {currentOrder.status === "delivered" && (
+                    <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <div className="mb-5 flex items-start gap-3">
+                            <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400">
+                                <ShieldCheck className="h-5 w-5" />
+                            </div>
+                            <div>
+                                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                                    Returns & Warranty
+                                </h2>
+                                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                    Returns within 7 days; damaged/incorrect items must be reported within 24 hours.
+                                    Warranty length varies by product. All requests are reviewed by our team.
+                                </p>
+                            </div>
+                        </div>
+
                         <form onSubmit={handleAfterSalesSubmit} className="space-y-4">
                             <div className="grid gap-4 sm:grid-cols-2">
-                                <label className="text-sm text-gray-300">
-                                    Request type
+                                <label className="block text-sm">
+                                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                                        Request type
+                                    </span>
                                     <select
                                         value={requestType}
-                                        onChange={(event) => {
-                                            const type = event.target.value as 'return' | 'warranty';
+                                        onChange={(e) => {
+                                            const type = e.target.value as "return" | "warranty";
                                             setRequestType(type);
-                                            if (type === 'return' && requestReason === 'warranty_defect') {
-                                                setRequestReason('changed_mind');
+                                            if (type === "return" && requestReason === "warranty_defect") {
+                                                setRequestReason("changed_mind");
                                             }
                                         }}
-                                        className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                     >
                                         <option value="return">Return / refund</option>
                                         <option value="warranty">Warranty claim</option>
                                     </select>
                                 </label>
-                                {requestType === 'return' && (
-                                    <label className="text-sm text-gray-300">
-                                        Reason
+
+                                {requestType === "return" && (
+                                    <label className="block text-sm">
+                                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                                            Reason
+                                        </span>
                                         <select
                                             value={requestReason}
-                                            onChange={(event) => setRequestReason(event.target.value)}
-                                            className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                            onChange={(e) => setRequestReason(e.target.value)}
+                                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                         >
                                             <option value="changed_mind">Changed my mind</option>
                                             <option value="damaged_on_delivery">Damaged on delivery</option>
@@ -288,25 +637,28 @@ export default function OrderDetailsPage() {
                                         </select>
                                     </label>
                                 )}
-                                {requestType === 'warranty' && (
-                                    <label className="text-sm text-gray-300">
-                                        Issue type
+
+                                {requestType === "warranty" && (
+                                    <label className="block text-sm">
+                                        <span className="font-medium text-slate-700 dark:text-slate-300">
+                                            Issue type
+                                        </span>
                                         <select
                                             value={warrantyIssue}
-                                            onChange={(event) => {
-                                                const value = event.target.value;
+                                            onChange={(e) => {
+                                                const v = e.target.value;
                                                 if (
-                                                    value === ''
-                                                    || value === 'manufacturing_defect'
-                                                    || value === 'physical_damage'
-                                                    || value === 'misuse'
-                                                    || value === 'unauthorized_repair'
+                                                    v === "" ||
+                                                    v === "manufacturing_defect" ||
+                                                    v === "physical_damage" ||
+                                                    v === "misuse" ||
+                                                    v === "unauthorized_repair"
                                                 ) {
-                                                    setWarrantyIssue(value);
+                                                    setWarrantyIssue(v);
                                                 }
                                             }}
                                             required
-                                            className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                            className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                         >
                                             <option value="">Select issue type</option>
                                             <option value="manufacturing_defect">Manufacturing defect</option>
@@ -316,111 +668,141 @@ export default function OrderDetailsPage() {
                                         </select>
                                     </label>
                                 )}
-                                <label className="text-sm text-gray-300">
-                                    Order item
+
+                                <label className="block text-sm">
+                                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                                        Order item
+                                    </span>
                                     <select
-                                        value={selectedProductId || currentOrder.items[0]?.product._id || ''}
-                                        onChange={(event) => {
-                                            setSelectedProductId(event.target.value);
+                                        value={selectedProductId || currentOrder.items[0]?.product._id || ""}
+                                        onChange={(e) => {
+                                            setSelectedProductId(e.target.value);
                                             setRequestQuantity(1);
                                         }}
-                                        className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
                                         required
+                                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                     >
-                                        {currentOrder.items.map((item) => (
+                                        {currentOrder.items.map((item: any) => (
                                             <option key={item._id} value={item.product._id}>
                                                 {item.product.name} (ordered: {item.quantity})
                                             </option>
                                         ))}
                                     </select>
                                 </label>
-                                <label className="text-sm text-gray-300">
-                                    Quantity
+
+                                <label className="block text-sm">
+                                    <span className="font-medium text-slate-700 dark:text-slate-300">
+                                        Quantity
+                                    </span>
                                     <input
                                         type="number"
                                         min={1}
-                                        max={currentOrder.items.find((item) => item.product._id === (selectedProductId || currentOrder.items[0]?.product._id))?.quantity || 1}
+                                        max={currentItem?.quantity || 1}
                                         value={requestQuantity}
-                                        onChange={(event) => setRequestQuantity(Number(event.target.value))}
-                                        className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                        onChange={(e) => setRequestQuantity(Number(e.target.value))}
                                         required
+                                        className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                     />
                                 </label>
                             </div>
-                            {requestType === 'return' && requestReason === 'changed_mind' && (
-                                <label className="flex items-start gap-2 text-sm text-gray-300">
+
+                            {requestType === "return" && requestReason === "changed_mind" && (
+                                <label className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-sm text-slate-700 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
                                     <input
                                         type="checkbox"
                                         checked={originalPackaging}
-                                        onChange={(event) => setOriginalPackaging(event.target.checked)}
-                                        className="mt-1"
+                                        onChange={(e) => setOriginalPackaging(e.target.checked)}
                                         required
+                                        className="mt-0.5 accent-purple-600"
                                     />
-                                    I confirm the product is unused and includes its original packaging, tags, and invoice.
+                                    I confirm the product is unused and includes original packaging, tags, and invoice.
                                 </label>
                             )}
-                            {requestType === 'return' && (
-                                <label className="flex items-start gap-2 text-sm text-gray-300">
+
+                            {requestType === "return" && (
+                                <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
                                     <input
                                         type="checkbox"
                                         checked={productOpened}
-                                        onChange={(event) => setProductOpened(event.target.checked)}
-                                        className="mt-1"
+                                        onChange={(e) => setProductOpened(e.target.checked)}
+                                        className="mt-0.5 accent-purple-600"
                                     />
                                     The product has been opened or used.
                                 </label>
                             )}
-                            <label className="block text-sm text-gray-300">
-                                Describe the issue (at least 10 characters)
+
+                            <label className="block text-sm">
+                                <span className="font-medium text-slate-700 dark:text-slate-300">
+                                    Describe the issue <span className="text-slate-400">(min 10 chars)</span>
+                                </span>
                                 <textarea
                                     value={requestDetails}
-                                    onChange={(event) => setRequestDetails(event.target.value)}
+                                    onChange={(e) => setRequestDetails(e.target.value)}
                                     minLength={10}
                                     maxLength={2000}
-                                    required
                                     rows={3}
-                                    className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                    required
+                                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
-                            <label className="block text-sm text-gray-300">
-                                Evidence image links (optional, one HTTPS link per line)
+
+                            <label className="block text-sm">
+                                <span className="font-medium text-slate-700 dark:text-slate-300">
+                                    Evidence image links{" "}
+                                    <span className="text-slate-400">(optional, one per line)</span>
+                                </span>
                                 <textarea
                                     value={evidenceLinks}
-                                    onChange={(event) => setEvidenceLinks(event.target.value)}
+                                    onChange={(e) => setEvidenceLinks(e.target.value)}
                                     rows={2}
-                                    className="mt-1 w-full rounded-lg border border-gray-600 bg-[#1f1f1f] px-3 py-2 text-white"
+                                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
+
                             <button
                                 type="submit"
                                 disabled={isSubmittingRequest}
-                                className="inline-flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 font-medium text-white hover:bg-purple-700 disabled:opacity-50"
+                                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-purple-500/20 transition hover:bg-purple-700 disabled:opacity-60"
                             >
-                                {isSubmittingRequest && <Loader2 className="h-4 w-4 animate-spin" />}
+                                {isSubmittingRequest ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Send className="h-4 w-4" />
+                                )}
                                 Submit request
                             </button>
                         </form>
 
                         {(currentOrder.afterSalesRequests || []).length > 0 && (
-                            <div className="mt-6 border-t border-gray-700 pt-5">
-                                <h3 className="font-semibold text-white mb-3">Your requests</h3>
+                            <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-800">
+                                <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
+                                    Your requests
+                                </h3>
                                 <div className="space-y-3">
-                                    {currentOrder.afterSalesRequests?.map((request) => (
-                                        <div key={request._id} className="rounded-lg border border-gray-700 p-4">
-                                            <div className="flex flex-wrap justify-between gap-2 text-sm">
-                                                <span className="text-white capitalize">{request.type} · {request.reason.replace(/_/g, ' ')}</span>
-                                                <span className="text-purple-300 capitalize">{request.status.replace(/_/g, ' ')}</span>
+                                    {currentOrder.afterSalesRequests?.map((request: any) => (
+                                        <div
+                                            key={request._id}
+                                            className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/40"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <span className="text-sm font-medium capitalize text-slate-900 dark:text-white">
+                                                    {request.type} · {request.reason.replace(/_/g, " ")}
+                                                </span>
+                                                <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-medium capitalize text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
+                                                    {request.status.replace(/_/g, " ")}
+                                                </span>
                                             </div>
-                                            <p className="mt-2 text-sm text-gray-400">{request.details}</p>
+                                            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                                                {request.details}
+                                            </p>
                                             {request.refundApprovedAt && !request.refundInitiatedAt && (
-                                                <p className="mt-2 text-xs text-gray-400">
-                                                    Refund approved. The team will initiate it within 3–7 business days after approval.
+                                                <p className="mt-2 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                                    Refund approved. Team will initiate within 3–7 business days.
                                                 </p>
                                             )}
                                             {request.refundInitiatedAt && (
-                                                <p className="mt-2 text-xs text-gray-400">
-                                                    Refund recorded as initiated on {new Date(request.refundInitiatedAt).toLocaleDateString()}.
-                                                    Settlement is handled by the selected refund method.
+                                                <p className="mt-2 rounded-lg bg-blue-50 p-2 text-xs text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+                                                    Refund initiated on {fmtDate(request.refundInitiatedAt)}.
                                                 </p>
                                             )}
                                         </div>
@@ -430,152 +812,256 @@ export default function OrderDetailsPage() {
                         )}
                     </section>
                 )}
+            </div>
 
-                {/* Rest of your order details - keep existing code */}
-                {/* ... */}
-
-                {/* Invoice Preview Modal */}
-                {showInvoiceModal && invoiceData && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-                        <div className="bg-[#1a1a1a] rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-                            {/* Modal Header */}
-                            <div className="flex justify-between items-center p-6 border-b border-gray-700">
-                                <div className="flex items-center gap-3">
-                                    <FileText className="w-6 h-6 text-purple-400" />
-                                    <h2 className="text-xl font-bold text-white">Invoice Preview</h2>
-                                </div>
-                                <button
-                                    onClick={() => setShowInvoiceModal(false)}
-                                    className="p-2 hover:bg-gray-700 rounded-lg transition"
-                                >
-                                    <XCircle className="w-5 h-5 text-gray-400" />
-                                </button>
-                            </div>
-
-                            {/* Invoice Content */}
-                            <div className="flex-1 overflow-y-auto p-6">
-                                <div className="bg-white text-gray-900 rounded-xl p-8 max-w-2xl mx-auto">
-                                    {/* Invoice Header */}
-                                    <div className="text-center border-b pb-6 mb-6">
-                                        <h1 className="text-3xl font-bold text-purple-600">GamersBD</h1>
-                                        <p className="text-gray-600 mt-2">{invoiceData.company.address}</p>
-                                        <p className="text-gray-600">Email: {invoiceData.company.email} | Phone: {invoiceData.company.phone}</p>
-                                    </div>
-
-                                    <h2 className="text-2xl font-bold text-center mb-6">INVOICE</h2>
-
-                                    {/* Invoice Info */}
-                                    <div className="flex justify-between mb-6">
-                                        <div>
-                                            <p><strong>Invoice Number:</strong> INV-{invoiceData.order.orderNumber}</p>
-                                            <p><strong>Order Number:</strong> {invoiceData.order.orderNumber}</p>
-                                        </div>
-                                        <div>
-                                            <p><strong>Date:</strong> {new Date(invoiceData.order.createdAt).toLocaleDateString()}</p>
-                                            <p><strong>Order Date:</strong> {new Date(invoiceData.order.placedAt).toLocaleDateString()}</p>
-                                        </div>
-                                    </div>
-
-                                    {/* Addresses */}
-                                    <div className="grid grid-cols-2 gap-6 mb-6">
-                                        <div>
-                                            <h3 className="font-bold mb-2">Bill To:</h3>
-                                            <p>{invoiceData.order.billingAddress.fullName}</p>
-                                            <p>{invoiceData.order.billingAddress.addressLine1}</p>
-                                            {invoiceData.order.billingAddress.addressLine2 && <p>{invoiceData.order.billingAddress.addressLine2}</p>}
-                                            <p>{invoiceData.order.billingAddress.city}, {invoiceData.order.billingAddress.state}</p>
-                                            <p>{invoiceData.order.billingAddress.postalCode}, {invoiceData.order.billingAddress.country}</p>
-                                            <p>Phone: {invoiceData.order.billingAddress.phone}</p>
-                                        </div>
-                                        <div>
-                                            <h3 className="font-bold mb-2">Ship To:</h3>
-                                            <p>{invoiceData.order.shippingAddress.fullName}</p>
-                                            <p>{invoiceData.order.shippingAddress.addressLine1}</p>
-                                            {invoiceData.order.shippingAddress.addressLine2 && <p>{invoiceData.order.shippingAddress.addressLine2}</p>}
-                                            <p>{invoiceData.order.shippingAddress.city}, {invoiceData.order.shippingAddress.state}</p>
-                                            <p>{invoiceData.order.shippingAddress.postalCode}, {invoiceData.order.shippingAddress.country}</p>
-                                            <p>Phone: {invoiceData.order.shippingAddress.phone}</p>
-                                        </div>
-                                    </div>
-
-                                    {/* Items Table */}
-                                    <table className="w-full mb-6 border-collapse">
-                                        <thead>
-                                            <tr className="border-b-2 border-gray-300">
-                                                <th className="text-left py-2">Item</th>
-                                                <th className="text-left py-2">Description</th>
-                                                <th className="text-right py-2">Qty</th>
-                                                <th className="text-right py-2">Price</th>
-                                                <th className="text-right py-2">Total</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {invoiceData.order.items.map((item: any, index: number) => (
-                                                <tr key={index} className="border-b border-gray-200">
-                                                    <td className="py-2">{index + 1}</td>
-                                                    <td className="py-2">{item.product.name}</td>
-                                                    <td className="text-right py-2">{item.quantity}</td>
-                                                    <td className="text-right py-2">${item.priceAtTime.toFixed(2)}</td>
-                                                    <td className="text-right py-2">${(item.priceAtTime * item.quantity).toFixed(2)}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-
-                                    {/* Totals */}
-                                    <div className="text-right space-y-2 border-t pt-4">
-                                        <p><strong>Subtotal:</strong> ${invoiceData.order.subtotal.toFixed(2)}</p>
-                                        <p><strong>Shipping:</strong> {invoiceData.order.shippingCost === 0 ? 'Free' : `$${invoiceData.order.shippingCost.toFixed(2)}`}</p>
-                                        <p><strong>Tax (10%):</strong> ${invoiceData.order.tax.toFixed(2)}</p>
-                                        {invoiceData.order.discount > 0 && (
-                                            <p><strong>Discount:</strong> -${invoiceData.order.discount.toFixed(2)}</p>
-                                        )}
-                                        <p className="text-xl font-bold"><strong>Total:</strong> ${invoiceData.order.total.toFixed(2)}</p>
-                                    </div>
-
-                                    {/* Payment Info */}
-                                    <div className="mt-6 pt-6 border-t">
-                                        <h3 className="font-bold mb-2">Payment Information:</h3>
-                                        <p>Method: {invoiceData.order.payment.method.replace(/_/g, ' ').toUpperCase()}</p>
-                                        <p>Status: {invoiceData.order.payment.status.toUpperCase()}</p>
-                                        {invoiceData.order.payment.transactionId && (
-                                            <p>Transaction ID: {invoiceData.order.payment.transactionId}</p>
-                                        )}
-                                    </div>
-
-                                    {/* Footer */}
-                                    <div className="text-center mt-8 pt-6 border-t text-gray-600 text-sm">
-                                        <p>Thank you for shopping with GamersBD!</p>
-                                        <p className="mt-2">For any queries, please contact our support team.</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Modal Footer */}
-                            <div className="flex justify-end gap-3 p-6 border-t border-gray-700">
-                                <button
-                                    onClick={() => setShowInvoiceModal(false)}
-                                    className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition"
-                                >
-                                    Close
-                                </button>
-                                <button
-                                    onClick={handleDownloadInvoice}
-                                    disabled={isDownloading}
-                                    className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition flex items-center gap-2 disabled:opacity-50"
-                                >
-                                    {isDownloading ? (
-                                        <Loader2 className="w-4 h-4 animate-spin" />
-                                    ) : (
-                                        <Download className="w-4 h-4" />
-                                    )}
-                                    Download PDF
-                                </button>
-                            </div>
+            {/* ---------------- Cancel confirmation ---------------- */}
+            {showCancelConfirm && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
+                            <XCircle className="h-6 w-6" />
+                        </div>
+                        <h3 className="text-center text-lg font-bold text-slate-900 dark:text-white">
+                            Cancel this order?
+                        </h3>
+                        <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-400">
+                            This action can't be undone. Your order #{currentOrder.orderNumber} will be marked cancelled and any reserved stock will be released.
+                        </p>
+                        <div className="mt-6 flex gap-3">
+                            <button
+                                onClick={() => setShowCancelConfirm(false)}
+                                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                            >
+                                Keep order
+                            </button>
+                            <button
+                                onClick={handleCancelOrder}
+                                className="flex-1 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-rose-500/20 transition hover:bg-rose-700"
+                            >
+                                Yes, cancel
+                            </button>
                         </div>
                     </div>
-                )}
-            </div>
+                </div>
+            )}
+
+            {/* ---------------- Invoice modal ---------------- */}
+            {showInvoiceModal && invoiceData && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                    <div
+                        className="absolute inset-0 bg-slate-900/70 backdrop-blur-sm"
+                        onClick={() => setShowInvoiceModal(false)}
+                    />
+                    <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+                        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-800">
+                            <div className="flex items-center gap-3">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-100 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400">
+                                    <FileText className="h-4 w-4" />
+                                </span>
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        Invoice
+                                    </p>
+                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                        INV-{invoiceData.order.orderNumber}
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                onClick={() => setShowInvoiceModal(false)}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                                aria-label="Close"
+                            >
+                                <X className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        <div className="invoice-print flex-1 overflow-y-auto bg-slate-100 p-4 dark:bg-slate-950/40 sm:p-6">
+                            <div className="mx-auto max-w-2xl rounded-xl bg-white p-8 text-slate-900 shadow-sm">
+                                {/* Invoice Header */}
+                                <div className="mb-6 border-b border-slate-200 pb-5 text-center">
+                                    <h1 className="text-3xl font-bold text-purple-600">GamersBD</h1>
+                                    <p className="mt-2 text-sm text-slate-600">
+                                        {invoiceData.company.address}
+                                    </p>
+                                    <p className="text-sm text-slate-600">
+                                        {invoiceData.company.email} · {invoiceData.company.phone}
+                                    </p>
+                                </div>
+
+                                <h2 className="mb-6 text-center text-xl font-bold tracking-wider">
+                                    INVOICE
+                                </h2>
+
+                                <div className="mb-6 grid grid-cols-2 gap-4 text-sm">
+                                    <div>
+                                        <p>
+                                            <strong>Invoice #:</strong> INV-{invoiceData.order.orderNumber}
+                                        </p>
+                                        <p>
+                                            <strong>Order #:</strong> {invoiceData.order.orderNumber}
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p>
+                                            <strong>Date:</strong>{" "}
+                                            {new Date(invoiceData.order.createdAt).toLocaleDateString()}
+                                        </p>
+                                        <p>
+                                            <strong>Order Date:</strong>{" "}
+                                            {new Date(invoiceData.order.placedAt).toLocaleDateString()}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div className="mb-6 grid grid-cols-2 gap-6 text-sm">
+                                    <div>
+                                        <h3 className="mb-2 font-bold">Bill To</h3>
+                                        <p>{invoiceData.order.billingAddress.fullName}</p>
+                                        <p>{invoiceData.order.billingAddress.addressLine1}</p>
+                                        {invoiceData.order.billingAddress.addressLine2 && (
+                                            <p>{invoiceData.order.billingAddress.addressLine2}</p>
+                                        )}
+                                        <p>
+                                            {invoiceData.order.billingAddress.city},{" "}
+                                            {invoiceData.order.billingAddress.state}
+                                        </p>
+                                        <p>
+                                            {invoiceData.order.billingAddress.postalCode},{" "}
+                                            {invoiceData.order.billingAddress.country}
+                                        </p>
+                                        <p>Phone: {invoiceData.order.billingAddress.phone}</p>
+                                    </div>
+                                    <div>
+                                        <h3 className="mb-2 font-bold">Ship To</h3>
+                                        <p>{invoiceData.order.shippingAddress.fullName}</p>
+                                        <p>{invoiceData.order.shippingAddress.addressLine1}</p>
+                                        {invoiceData.order.shippingAddress.addressLine2 && (
+                                            <p>{invoiceData.order.shippingAddress.addressLine2}</p>
+                                        )}
+                                        <p>
+                                            {invoiceData.order.shippingAddress.city},{" "}
+                                            {invoiceData.order.shippingAddress.state}
+                                        </p>
+                                        <p>
+                                            {invoiceData.order.shippingAddress.postalCode},{" "}
+                                            {invoiceData.order.shippingAddress.country}
+                                        </p>
+                                        <p>Phone: {invoiceData.order.shippingAddress.phone}</p>
+                                    </div>
+                                </div>
+
+                                <table className="mb-6 w-full border-collapse text-sm">
+                                    <thead>
+                                        <tr className="border-b-2 border-slate-300 text-left">
+                                            <th className="py-2">#</th>
+                                            <th className="py-2">Item</th>
+                                            <th className="py-2 text-right">Qty</th>
+                                            <th className="py-2 text-right">Price</th>
+                                            <th className="py-2 text-right">Total</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {invoiceData.order.items.map((item: any, i: number) => (
+                                            <tr key={i} className="border-b border-slate-200">
+                                                <td className="py-2">{i + 1}</td>
+                                                <td className="py-2">{item.product.name}</td>
+                                                <td className="py-2 text-right">{item.quantity}</td>
+                                                <td className="py-2 text-right">
+                                                    ৳{item.priceAtTime.toLocaleString()}
+                                                </td>
+                                                <td className="py-2 text-right">
+                                                    ৳{(item.priceAtTime * item.quantity).toLocaleString()}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+
+                                <div className="ml-auto max-w-xs space-y-1 border-t border-slate-300 pt-4 text-right text-sm">
+                                    <p>
+                                        <strong>Subtotal:</strong> ৳{invoiceData.order.subtotal.toLocaleString()}
+                                    </p>
+                                    <p>
+                                        <strong>Shipping:</strong>{" "}
+                                        {invoiceData.order.shippingCost === 0
+                                            ? "Free"
+                                            : `৳${invoiceData.order.shippingCost.toLocaleString()}`}
+                                    </p>
+                                    <p>
+                                        <strong>Tax:</strong> ৳{invoiceData.order.tax.toLocaleString()}
+                                    </p>
+                                    {invoiceData.order.discount > 0 && (
+                                        <p>
+                                            <strong>Discount:</strong> -৳
+                                            {invoiceData.order.discount.toLocaleString()}
+                                        </p>
+                                    )}
+                                    <p className="pt-2 text-lg font-bold">
+                                        <strong>Total:</strong> ৳{invoiceData.order.total.toLocaleString()}
+                                    </p>
+                                </div>
+
+                                <div className="mt-6 border-t border-slate-200 pt-4 text-sm">
+                                    <h3 className="mb-1 font-bold">Payment</h3>
+                                    <p className="capitalize">
+                                        Method: {invoiceData.order.payment.method.replace(/_/g, " ")}
+                                    </p>
+                                    <p className="uppercase">Status: {invoiceData.order.payment.status}</p>
+                                    {invoiceData.order.payment.transactionId && (
+                                        <p className="break-all">
+                                            Txn: {invoiceData.order.payment.transactionId}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <div className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+                                    <p>Thank you for shopping with GamersBD!</p>
+                                    <p className="mt-1">
+                                        For any queries, contact our support team.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end gap-2 border-t border-slate-200 px-6 py-4 dark:border-slate-800">
+                            <button
+                                onClick={() => setShowInvoiceModal(false)}
+                                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                            >
+                                Close
+                            </button>
+                            <button
+                                onClick={handlePrint}
+                                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                            >
+                                <Printer className="h-4 w-4" /> Print
+                            </button>
+                            <button
+                                onClick={handleDownloadInvoice}
+                                disabled={isDownloading}
+                                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-purple-500/20 transition hover:bg-purple-700 disabled:opacity-60"
+                            >
+                                {isDownloading ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Download className="h-4 w-4" />
+                                )}
+                                Download PDF
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Print-only styles */}
+            <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          .invoice-print, .invoice-print * { visibility: visible; }
+          .invoice-print { position: absolute; left: 0; top: 0; width: 100%; }
+        }
+      `}</style>
         </div>
     );
 }
