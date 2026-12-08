@@ -1,12 +1,7 @@
-import React from 'react';
-import AboutPage from '../../../components/AboutPage/AboutPage';
+"use client";
 
-const page = () => {
-    return (
-        <div>
-            <AboutPage/>
-        </div>
-    );
-};
+import PublicAboutPage from "../../../components/shared/PublicAboutPage";
 
-export default page;
+export default function AboutRoute() {
+  return <PublicAboutPage />;
+}

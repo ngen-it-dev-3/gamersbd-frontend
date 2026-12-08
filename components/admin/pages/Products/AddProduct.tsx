@@ -24,6 +24,9 @@ import {
   ScaleIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
+import ProductVariantsEditor, {
+  type ProductVariantForm,
+} from "./ProductVariantsEditor";
 
 // Category interface matching your API response
 interface Category {
@@ -67,7 +70,14 @@ interface ProductFormData {
   brand: string;
   mainImage: string;
   images: string[];
+  videos: string[];
   stock: number;
+  variants: ProductVariantForm[];
+  isPerishable: boolean;
+  isHygieneProduct: boolean;
+  isFinalSale: boolean;
+  expiresAt: string;
+  warrantyMonths: number;
   availability: "in-stock" | "out-of-stock" | "pre-order" | "coming-soon";
   type: "game" | "toy" | "accessory" | "console" | "board-game" | "card-game";
   platform: Array<
@@ -184,7 +194,14 @@ export default function AddProduct() {
     brand: "",
     mainImage: "",
     images: [],
+    videos: [],
     stock: 0,
+    variants: [],
+    isPerishable: false,
+    isHygieneProduct: false,
+    isFinalSale: false,
+    expiresAt: "",
+    warrantyMonths: 0,
     availability: "in-stock",
     type: "game",
     platform: [],
@@ -235,6 +252,7 @@ export default function AddProduct() {
   const [featureInput, setFeatureInput] = useState("");
   const [tagInput, setTagInput] = useState("");
   const [keywordInput, setKeywordInput] = useState("");
+  const [videoUrlInput, setVideoUrlInput] = useState("");
 
   // Progress tracking
   const [completedSections, setCompletedSections] = useState<Set<string>>(
@@ -527,6 +545,20 @@ export default function AddProduct() {
   // Handle form submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const invalidVariant = formData.variants.some(
+      (variant) =>
+        (!variant.label.trim() &&
+          !variant.attributes.some(
+            (attribute) => attribute.name.trim() && attribute.value.trim(),
+          )) ||
+        variant.attributes.some(
+          (attribute) => Boolean(attribute.name.trim()) !== Boolean(attribute.value.trim()),
+        ),
+    );
+    if (invalidVariant) {
+      showToast("Each variant needs a label or a complete option name and value.", "error");
+      return;
+    }
     setLoading(true);
     setError(null);
 
@@ -534,6 +566,12 @@ export default function AddProduct() {
       // Prepare final data
       const productData = {
         ...formData,
+        variants: formData.variants.map((variant) => ({
+          ...variant,
+          attributes: variant.attributes.filter(
+            (attribute) => attribute.name.trim() && attribute.value.trim(),
+          ),
+        })),
         category: formData.subCategory || formData.category,
         subCategory: undefined,
         brandName: undefined, // Remove from final payload
@@ -1071,6 +1109,49 @@ export default function AddProduct() {
                         </select>
                       </div>
 
+                      <div>
+                        <Label htmlFor="warrantyMonths">Warranty (months)</Label>
+                        <Input
+                          type="number"
+                          id="warrantyMonths"
+                          name="warrantyMonths"
+                          value={formData.warrantyMonths}
+                          onChange={handleNumberChange}
+                          min="0"
+                          max="120"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="expiresAt">Expiry date (if applicable)</Label>
+                        <Input
+                          type="date"
+                          id="expiresAt"
+                          name="expiresAt"
+                          value={formData.expiresAt}
+                          onChange={handleChange}
+                        />
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        {([
+                          ["isPerishable", "Perishable product"],
+                          ["isHygieneProduct", "Hygiene product"],
+                          ["isFinalSale", "Final sale / non-returnable"],
+                        ] as const).map(([field, label]) => (
+                          <label key={field} className="flex items-center gap-2 text-sm text-admin-gray-700 dark:text-admin-gray-300">
+                            <input
+                              type="checkbox"
+                              name={field}
+                              checked={formData[field]}
+                              onChange={handleChange}
+                              className="h-4 w-4 rounded border-admin-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
+
                       <div className="flex items-center gap-2">
                         <input
                           type="checkbox"
@@ -1135,6 +1216,12 @@ export default function AddProduct() {
                         </div>
                       </div>
                     )}
+                    <ProductVariantsEditor
+                      variants={formData.variants}
+                      onChange={(variants) =>
+                        setFormData((previous) => ({ ...previous, variants }))
+                      }
+                    />
                   </div>,
                   true,
                 )}
@@ -1327,6 +1414,58 @@ export default function AddProduct() {
                         )}
                       </div>
                     </div>
+                  </div>,
+                  true,
+                )}
+                {renderSection(
+                  "Product Videos",
+                  <div className="space-y-3">
+                    <Label htmlFor="productVideoUrl">Secure video URL (HTTPS)</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="productVideoUrl"
+                        type="url"
+                        value={videoUrlInput}
+                        onChange={(event) => setVideoUrlInput(event.target.value)}
+                        placeholder="https://..."
+                      />
+                      <Button
+                        type="button"
+                        onClick={() => {
+                          const url = videoUrlInput.trim();
+                          if (!/^https:\/\//i.test(url)) {
+                            showToast("Enter a secure HTTPS video URL", "error");
+                            return;
+                          }
+                          setFormData((previous) => ({
+                            ...previous,
+                            videos: previous.videos.includes(url)
+                              ? previous.videos
+                              : [...previous.videos, url],
+                          }));
+                          setVideoUrlInput("");
+                        }}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                    {formData.videos.map((url, index) => (
+                      <div key={url} className="flex items-center justify-between gap-3 rounded-lg border border-admin-gray-200 p-3 dark:border-admin-gray-700">
+                        <a href={url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-600 dark:text-blue-400">
+                          {url}
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setFormData((previous) => ({
+                            ...previous,
+                            videos: previous.videos.filter((_, current) => current !== index),
+                          }))}
+                          className="text-sm text-red-600 hover:text-red-700"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
                   </div>,
                   true,
                 )}

@@ -31,7 +31,6 @@ export default function Home() {
       {/* Call To action Section */}
       <CatalougeSection />
       <AIChatBot
-        apiKey="AIzaSyD7ufhFGhs1XbzQWS3shGK2YBWsBQ1wLoA"
         position="bottom-right"
         welcomeMessage="Hello! I'm your gaming assistant. Ask me anything about our products, deals, or gaming recommendations!"
         suggestions={[

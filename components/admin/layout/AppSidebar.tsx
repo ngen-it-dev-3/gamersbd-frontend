@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 // Assume these icons are imported from an icon library
 import { ChevronDownIcon, HorizontaLDots, UserCircleIcon } from "../icons";
 import { useSidebar } from "../context/SidebarContext";
+import { useAuth } from "../context/AuthContext";
+import { canAccessAdminPath } from "../auth/adminAccess";
 import SidebarWidget from "./SidebarWidget";
 import {  CogIcon, DocumentTextIcon, HomeIcon, ShoppingBagIcon, SquaresPlusIcon } from "@heroicons/react/24/outline";
 
@@ -46,6 +48,7 @@ const navItems: NavItem[] = [
       // { name: "Shipped Orders", path: "/orders/shipped", pro: false },
       { name: "Delivered Orders", path: "/admin/orders/delivered", pro: false },
       { name: "Cancelled / Returns", path: "/admin/orders/cancel", pro: false },
+      { name: "Returns & Warranty", path: "/admin/after-sales", pro: false },
       { name: "Track Order", path: "/admin/orders/track", pro: false },
     ],
   },
@@ -55,6 +58,7 @@ const navItems: NavItem[] = [
     path: "/admin/users",
     subItems: [
       { name: "All Users", path: "/admin/users", pro: false },
+      { name: "User Roles", path: "/admin/roles", pro: false },
       { name: "My Profile", path: "/admin/profile", pro: false },
       // { name: "User Roles", path: "/user-roles", pro: true },
     ],
@@ -71,13 +75,22 @@ const navItems: NavItem[] = [
   //   ],
   // },
   {
+    name: "Marketing & Promotions",
+    icon: <DocumentTextIcon />,
+    path: "/admin/coupons",
+    subItems: [
+      { name: "Coupons / Vouchers", path: "/admin/coupons", pro: false },
+    ],
+  },
+  {
     name: "CMS & Pages",
     icon: <DocumentTextIcon />,
     path: "/admin/cms",
     subItems: [
+      { name: "Website Pages", path: "/admin/cms/pages", pro: false },
       { name: "Blog Posts", path: "/admin/all-blogs", pro: false },
       { name: "FAQ", path: "/admin/faq", pro: false },
-      { name: "About Us (Comming Soon)", path: "#", pro: false },
+      { name: "Category Landing Pages", path: "/admin/category-landings", pro: false },
       { name: "Contacts Messages", path: "/admin/contacts", pro: false },
       { name: "Home Page", path: "/admin/home-settings", pro: false },
     ],
@@ -96,6 +109,11 @@ const navItems: NavItem[] = [
     name: "Settings",
     icon: <CogIcon />,
     path: "/admin/site-settings",
+  },
+  {
+    name: "Activity Audit",
+    icon: <DocumentTextIcon />,
+    path: "/admin/audit-logs",
   },
 ];
 
@@ -132,6 +150,7 @@ const othersItems: NavItem[] = [
 
 const AppSidebar: React.FC = () => {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
+  const { user } = useAuth();
   const pathname = usePathname();
 
   const [openSubmenu, setOpenSubmenu] = useState<{
@@ -199,11 +218,29 @@ const AppSidebar: React.FC = () => {
     });
   };
 
-  const renderMenuItems = (items: NavItem[], menuType: "main" | "others") => (
-    <ul className="flex flex-col gap-4">
-      {items.map((nav, index) => (
+  const renderMenuItems = (items: NavItem[], menuType: "main" | "others") => {
+    const visibleItems = items
+      .map((nav, index) => ({
+        nav,
+        index,
+        subItems: nav.subItems?.filter((item) =>
+          canAccessAdminPath(user?.role, item.path, user?.permissions),
+        ),
+      }))
+      .filter(
+        ({ nav, subItems }) =>
+          (nav.path &&
+            canAccessAdminPath(user?.role, nav.path, user?.permissions)) ||
+          Boolean(subItems?.length),
+      );
+
+    return (
+      <ul className="flex flex-col gap-4">
+      {visibleItems.map(({ nav, index, subItems }) => {
+        const visibleNav = subItems ? { ...nav, subItems } : nav;
+        return (
         <li key={nav.name}>
-          {nav.subItems ? (
+          {visibleNav.subItems ? (
             <button
               onClick={() => handleSubmenuToggle(index, menuType)}
               className={`menu-item group ${
@@ -223,10 +260,10 @@ const AppSidebar: React.FC = () => {
                     : "menu-item-icon-inactive"
                 }`}
               >
-                {nav.icon}
+                {visibleNav.icon}
               </span>
               {(isExpanded || isHovered || isMobileOpen) && (
-                <span className="menu-item-text">{nav.name}</span>
+                <span className="menu-item-text">{visibleNav.name}</span>
               )}
               {(isExpanded || isHovered || isMobileOpen) && (
                 <ChevronDownIcon
@@ -240,21 +277,21 @@ const AppSidebar: React.FC = () => {
               )}
             </button>
           ) : (
-            nav.path && (
+            visibleNav.path && (
               <Link
-                href={nav.path}
+                href={visibleNav.path}
                 className={`menu-item group ${
-                  isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
+                  isActive(visibleNav.path) ? "menu-item-active" : "menu-item-inactive"
                 }`}
               >
                 <span
                   className={`menu-item-icon-size ${
-                    isActive(nav.path)
+                    isActive(visibleNav.path)
                       ? "menu-item-icon-active"
                       : "menu-item-icon-inactive"
                   }`}
                 >
-                  {nav.icon}
+                  {visibleNav.icon}
                 </span>
                 {(isExpanded || isHovered || isMobileOpen) && (
                   <span className="menu-item-text">{nav.name}</span>
@@ -262,7 +299,7 @@ const AppSidebar: React.FC = () => {
               </Link>
             )
           )}
-          {nav.subItems && (isExpanded || isHovered || isMobileOpen) && (
+          {visibleNav.subItems && (isExpanded || isHovered || isMobileOpen) && (
             <div
               ref={(el) => {
                 subMenuRefs.current[`${menuType}-${index}`] = el;
@@ -276,7 +313,7 @@ const AppSidebar: React.FC = () => {
               }}
             >
               <ul className="mt-2 space-y-1 ml-9">
-                {nav.subItems.map((subItem) => (
+                {visibleNav.subItems.map((subItem) => (
                   <li key={subItem.name}>
                     <Link
                       href={subItem.path}
@@ -318,9 +355,11 @@ const AppSidebar: React.FC = () => {
             </div>
           )}
         </li>
-      ))}
-    </ul>
-  );
+        );
+      })}
+      </ul>
+    );
+  };
 
   return (
     <aside

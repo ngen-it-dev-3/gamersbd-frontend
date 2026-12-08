@@ -38,7 +38,7 @@ export default function GamingCtaBanner({
     return (
         <section className="bg-[#191919] dark:bg-white py-10 px-4">
             <div className="max-w-7xl mx-auto">
-                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121215] via-[#1b1824] to-[#111114] border border-white/10 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7)]">
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#121215] via-[#1b1824] to-[#111114] border border-white/10 ">
                     {/* Ambient Glow Effects (GPU-friendly) */}
                     <div className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-orange-500/20 blur-3xl" />
                     <div className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-purple-600/20 blur-3xl" />

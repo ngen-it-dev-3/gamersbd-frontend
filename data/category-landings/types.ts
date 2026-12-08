@@ -9,10 +9,13 @@ export interface LandingProduct {
   id: string;
   name: string;
   subcategoryId: string;
+  subcategoryName?: string;
+  categoryPath?: string[];
   price: number;
   compareAtPrice?: number;
   rating: number;
   ratingCount: number;
+  stock?: number;
   badge?: string;
   image: string;
   imageAlt: string;
@@ -37,25 +40,58 @@ export interface LandingCollection {
   subcategoryId: string;
 }
 
-export interface CategoryLandingData {
+export type LandingSectionType =
+  | "trending"
+  | "subcategories"
+  | "catalog"
+  | "collections"
+  | "top-rated"
+  | "guide"
+  | "value-props"
+  | "product-strip"
+  | "category-grid"
+  | "editorial"
+  | "text";
+
+export interface LandingSection {
+  id: string;
+  type: LandingSectionType;
+  enabled: boolean;
+  order: number;
+  eyebrow: string;
+  title: string;
+  description: string;
+  image: string;
+  buttonText: string;
+  buttonUrl: string;
+  productLimit: number;
+}
+
+export interface LandingPagination {
+  page: number;
+  limit: number;
+  total: number;
+  pages: number;
+}
+
+export interface CategoryLandingDefaults {
   route: StorefrontRoute;
+  themeColor: string;
   eyebrow: string;
   title: string;
   highlight: string;
   description: string;
   heroNote: string;
-  heroProductIds: string[];
-  trendingProductIds: string[];
-  topPickProductIds: string[];
   guideEyebrow: string;
   guideTitle: string;
   guideDescription: string;
   guideImage: string;
+}
+
+export interface CategoryLandingData extends CategoryLandingDefaults {
   products: LandingProduct[];
   subcategories: LandingSubcategory[];
   collections: LandingCollection[];
-}
-
-export function unsplashPhoto(id: string, width = 1100): string {
-  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${width}&q=85`;
+  sections: LandingSection[];
+  pagination: LandingPagination;
 }

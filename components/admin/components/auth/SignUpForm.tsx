@@ -155,13 +155,20 @@ export default function SignUpForm() {
                   />
                   <p className="inline-block font-normal text-admin-gray-500 dark:text-admin-gray-400">
                     By creating an account means you agree to the{" "}
-                    <span className="text-admin-gray-800 dark:text-admin-white/90">
-                      Terms and Conditions,
-                    </span>{" "}
+                    <Link
+                      href="/info/terms"
+                      className="text-admin-gray-800 underline dark:text-admin-white/90"
+                    >
+                      Terms and Conditions
+                    </Link>
+                    ,{" "}
                     and our{" "}
-                    <span className="text-admin-gray-800 dark:text-admin-white">
+                    <Link
+                      href="/info/privacy"
+                      className="text-admin-gray-800 underline dark:text-admin-white"
+                    >
                       Privacy Policy
-                    </span>
+                    </Link>
                   </p>
                 </div>
                 {/* <!-- Button --> */}

@@ -3,12 +3,17 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { useRouter } from "next/navigation";
 import { API_ROOT_URL } from "@/services/apiBase";
+import {
+  getDefaultAdminPath,
+  isAdminStaffRole,
+} from "../auth/adminAccess";
 
 interface User {
   _id: string;
   name: string;
   email: string;
   role: string;
+  permissions?: string[];
   firstName?: string;
   lastName?: string;
   phone?: string;
@@ -27,6 +32,7 @@ interface AuthResponse {
     email: string;
     role: string;
     token: string;
+    permissions?: string[];
     firstName?: string;
     lastName?: string;
     phone?: string;
@@ -91,7 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
 
           const cachedUser: User = JSON.parse(storedUser);
-          if (!['admin', 'editor'].includes(cachedUser.role)) {
+          if (!isAdminStaffRole(cachedUser.role, cachedUser.permissions)) {
             clearStoredAuth();
             return;
           }
@@ -114,7 +120,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
           if (response.ok) {
             const result = await response.json();
-            if (!['admin', 'editor'].includes(result.data?.role)) {
+            if (
+              !isAdminStaffRole(
+                result.data?.role,
+                result.data?.permissions,
+              )
+            ) {
               clearStoredAuth();
               return;
             }
@@ -165,7 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const { token, ...userData } = data.data;
-      if (!['admin', 'editor'].includes(userData.role)) {
+      if (!isAdminStaffRole(userData.role, userData.permissions)) {
         throw new Error('This account does not have dashboard access');
       }
 
@@ -185,8 +196,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setToken(token);
       setUser(userData);
 
-      // Redirect to dashboard
-      router.push('/admin/dashboard');
+      router.push(getDefaultAdminPath(userData.role, userData.permissions));
     } catch (error) {
       throw error;
     } finally {

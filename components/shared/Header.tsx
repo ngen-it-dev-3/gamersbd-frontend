@@ -17,10 +17,12 @@ import SpecializedDropdown from "./navigation/SpecializedDropdown";
 import OffersDropdown from "./navigation/OffersDropdown";
 import MobileMenu from "./navigation/MobileMenu";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
+import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
 
 export default function Header() {
   const pathname = usePathname();
   const theme = getStorefrontTheme(pathname);
+  const { settings } = usePublicSiteSettings();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [activeCategoryTab, setActiveCategoryTab] = useState<string>("");
@@ -352,18 +354,30 @@ export default function Header() {
 
               {/* Dynamic Logo based on theme */}
               <Link href="/" className="p-0 pt-2 flex items-center">
-                <Image
-                  src={
-                    (usesRouteTheme ? theme.headerLogo === "light" : isDarkMode)
-                      ? "/images/logo-white.png"
-                      : "/images/logo-black.png"
-                  }
-                  alt="Gamersbd"
-                  width={isSticky ? 160 : 180}
-                  height={isSticky ? 45 : 50}
-                  className="transition-all duration-300 -mt-2"
-                  priority
-                />
+                {settings?.siteLogo ? (
+                  <img
+                    src={settings.siteLogo}
+                    alt={settings.siteName || "GamersBD"}
+                    width={isSticky ? 160 : 180}
+                    height={isSticky ? 45 : 50}
+                    className="h-auto max-h-12 w-auto max-w-[180px] object-contain transition-all duration-300"
+                  />
+                ) : (
+                  <Image
+                    src={
+                      (usesRouteTheme
+                        ? theme.headerLogo === "light"
+                        : !isDarkMode)
+                        ? "/images/logo-white.png"
+                        : "/images/logo-black.png"
+                    }
+                    alt="GamersBD"
+                    width={isSticky ? 160 : 180}
+                    height={isSticky ? 45 : 50}
+                    className="transition-all duration-300 -mt-2"
+                    priority
+                  />
+                )}
               </Link>
 
               {/* Categories Dropdown Trigger - Only visible on desktop */}

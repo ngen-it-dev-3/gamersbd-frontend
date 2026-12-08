@@ -3,23 +3,27 @@ import { useState } from "react";
 import Label from "../../components/form/Label";
 import Input from "../../components/form/input/InputField";
 import Button from "../../components/ui/button/Button";
+import type { CreateUserDto } from "@/services/admin/user.service";
+import type { UserRoleOption } from "@/services/admin/role.service";
 
 interface AddUserModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (userData: any) => Promise<void>;
+  onSave: (userData: CreateUserDto) => Promise<void>;
+  roles: UserRoleOption[];
 }
 
 export default function AddUserModal({
   isOpen,
   onClose,
   onSave,
+  roles,
 }: AddUserModalProps) {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     password: "",
-    role: "user" as "admin" | "user",
+    role: "user",
     firstName: "",
     lastName: "",
     phone: "",
@@ -43,8 +47,8 @@ export default function AddUserModal({
       setError("Password is required");
       return;
     }
-    if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters");
+    if (formData.password.length < 8) {
+      setError("Password must be at least 8 characters");
       return;
     }
 
@@ -181,11 +185,11 @@ export default function AddUserModal({
                       setFormData({ ...formData, password: e.target.value });
                       setError(null);
                     }}
-                    placeholder="Enter password (min. 6 characters)"
+                    placeholder="Enter password (min. 8 characters)"
                     required
                   />
                   <p className="text-xs text-admin-gray-500 mt-1">
-                    Minimum 6 characters
+                    Minimum 8 characters
                   </p>
                 </div>
 
@@ -206,15 +210,15 @@ export default function AddUserModal({
                   <select
                     value={formData.role}
                     onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        role: e.target.value as "admin" | "user",
-                      })
+                      setFormData({ ...formData, role: e.target.value })
                     }
                     className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
                   >
-                    <option value="user">User</option>
-                    <option value="admin">Admin</option>
+                    {roles.map((role) => (
+                      <option key={role.value} value={role.value}>
+                        {role.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
