@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
 import {
   EyeIcon,
@@ -12,10 +12,23 @@ import {
   ArrowPathIcon,
   CheckBadgeIcon,
   XMarkIcon,
+  ArrowRightIcon,
+  ChatBubbleLeftRightIcon,
+  InboxIcon,
+  ClockIcon,
+  CheckCircleIcon,
+  ArchiveBoxIcon,
+  UserIcon,
+  GlobeAltIcon,
+  CalendarIcon,
 } from "@heroicons/react/24/outline";
-import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
 import { useAuth } from "../../context/AuthContext";
+import { ViewIcon } from "lucide-react";
+
+/* ---------------------------------------------------------------- */
+/* Types                                                             */
+/* ---------------------------------------------------------------- */
 
 interface Contact {
   _id: string;
@@ -31,205 +44,198 @@ interface Contact {
   repliedAt?: string;
 }
 
+/* ---------------------------------------------------------------- */
+/* Helpers & Constants                                               */
+/* ---------------------------------------------------------------- */
+
+const fmtDate = (dateString?: string) => {
+  if (!dateString) return "—";
+  return new Date(dateString).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const STATUS_CONFIG = {
+  pending: {
+    label: "Pending",
+    color: "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30",
+    dot: "bg-amber-500",
+    icon: ClockIcon,
+  },
+  read: {
+    label: "Read",
+    color: "bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30",
+    dot: "bg-blue-500",
+    icon: InboxIcon,
+  },
+  replied: {
+    label: "Replied",
+    color: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30",
+    dot: "bg-emerald-500",
+    icon: CheckCircleIcon,
+  },
+  archived: {
+    label: "Archived",
+    color: "bg-slate-100 text-slate-700 ring-slate-600/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30",
+    dot: "bg-slate-500",
+    icon: ArchiveBoxIcon,
+  },
+};
+
 const Contacts = () => {
   const { token } = useAuth();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
   const [search, setSearch] = useState("");
-  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  // Modal states
-  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  // Toast notification
   const [toast, setToast] = useState<{
     show: boolean;
     message: string;
     type: "success" | "error";
-  }>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  }>({ show: false, message: "", type: "success" });
+  const toastTimer = useRef<number | null>(null);
 
-  const showToast = (message: string, type: "success" | "error") => {
+  const showToast = useCallback((message: string, type: "success" | "error") => {
     setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: "", type: "success" });
-    }, 3000);
-  };
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(
+      () => setToast({ show: false, message: "", type: "success" }),
+      3200
+    );
+  }, []);
 
-  // Fetch contacts
-  const fetchContacts = async () => {
+  const fetchContacts = useCallback(async () => {
     if (!token) return;
-
     try {
       setLoading(true);
-      const response = await fetch(`${API_ROOT_URL}/contacts`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+      setError(null);
+      const res = await fetch(`${API_ROOT_URL}/contacts`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to fetch contacts");
-      }
-
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to fetch contacts");
       setContacts(data.data);
-    } catch (error) {
-      console.error("Fetch contacts error:", error);
-      showToast(
-        error instanceof Error ? error.message : "Failed to load contacts",
-        "error"
-      );
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof Error ? err.message : "Failed to load contacts");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    if (token) {
-      fetchContacts();
-    }
   }, [token]);
 
-  // Update contact status
+  useEffect(() => {
+    void fetchContacts();
+  }, [fetchContacts]);
+
+  // Debounce search
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const updateContactStatus = async (id: string, status: string) => {
     if (!token) return;
-
     try {
-      const response = await fetch(
-        `${API_ROOT_URL}/contacts/${id}/status`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ status }),
-        }
+      const res = await fetch(`${API_ROOT_URL}/contacts/${id}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to update status");
+
+      setContacts((prev) =>
+        prev.map((c) => (c._id === id ? { ...c, status: status as any } : c))
       );
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to update status");
+      if (selectedContact?._id === id) {
+        setSelectedContact((prev) =>
+          prev ? { ...prev, status: status as any } : null
+        );
       }
-
-      // Update local state
-      setContacts(
-        contacts.map((contact) =>
-          contact._id === id ? { ...contact, status: status as any } : contact
-        )
-      );
-
-      showToast(`Status updated to ${status}`, "success");
-    } catch (error) {
-      console.error("Update status error:", error);
-      showToast(
-        error instanceof Error ? error.message : "Failed to update status",
-        "error"
-      );
+      showToast(`Marked as ${status}`, "success");
+    } catch (err) {
+      console.error(err);
+      showToast(err instanceof Error ? err.message : "Failed to update", "error");
     }
   };
 
-  // Delete contact
   const handleDeleteContact = async () => {
     if (!token || !selectedContact) return;
-
     try {
-      const response = await fetch(
-        `${API_ROOT_URL}/contacts/${selectedContact._id}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
+      const res = await fetch(`${API_ROOT_URL}/contacts/${selectedContact._id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to delete contact");
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to delete contact");
-      }
-
-      setContacts(contacts.filter((c) => c._id !== selectedContact._id));
-      showToast("Contact message deleted successfully", "success");
+      setContacts((prev) => prev.filter((c) => c._id !== selectedContact._id));
       setIsDeleteModalOpen(false);
+      setIsDrawerOpen(false);
       setSelectedContact(null);
-    } catch (error) {
-      console.error("Delete contact error:", error);
-      showToast(
-        error instanceof Error ? error.message : "Failed to delete contact",
-        "error"
-      );
+      showToast("Message deleted successfully", "success");
+    } catch (err) {
+      console.error(err);
+      showToast(err instanceof Error ? err.message : "Failed to delete", "error");
     }
   };
 
-  // Filter contacts
-  const filteredContacts = contacts.filter((contact) => {
-    const matchesSearch =
-      contact.name.toLowerCase().includes(search.toLowerCase()) ||
-      contact.email.toLowerCase().includes(search.toLowerCase()) ||
-      contact.subject.toLowerCase().includes(search.toLowerCase()) ||
-      contact.message.toLowerCase().includes(search.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === "all" || contact.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  // Get status badge color
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "pending":
-        return "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400";
-      case "read":
-        return "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
-      case "replied":
-        return "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400";
-      case "archived":
-        return "bg-admin-gray-100 text-admin-gray-700 dark:bg-admin-gray-800 dark:text-admin-gray-400";
-      default:
-        return "bg-admin-gray-100 text-admin-gray-700";
+  const openDrawer = (contact: Contact) => {
+    setSelectedContact(contact);
+    setIsDrawerOpen(true);
+    // Auto-mark as read when opened
+    if (contact.status === "pending") {
+      updateContactStatus(contact._id, "read");
     }
   };
 
-  // Format date
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "-";
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
+  const filteredContacts = useMemo(() => {
+    return contacts.filter((c) => {
+      const q = debouncedSearch.toLowerCase();
+      const matchesSearch =
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.subject.toLowerCase().includes(q) ||
+        c.message.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === "all" || c.status === statusFilter;
+      return matchesSearch && matchesStatus;
     });
-  };
+  }, [contacts, debouncedSearch, statusFilter]);
 
-  // Export to CSV
+  const stats = useMemo(() => ({
+    total: contacts.length,
+    pending: contacts.filter((c) => c.status === "pending").length,
+    read: contacts.filter((c) => c.status === "read").length,
+    replied: contacts.filter((c) => c.status === "replied").length,
+    archived: contacts.filter((c) => c.status === "archived").length,
+  }), [contacts]);
+
   const exportToCSV = () => {
     const headers = ["Name", "Email", "Subject", "Message", "Status", "Date"];
-    const csvData = filteredContacts.map((contact) => [
-      contact.name,
-      contact.email,
-      contact.subject,
-      contact.message.replace(/,/g, " "),
-      contact.status,
-      formatDate(contact.createdAt),
+    const csvData = filteredContacts.map((c) => [
+      c.name,
+      c.email,
+      c.subject,
+      c.message.replace(/,/g, " "),
+      c.status,
+      fmtDate(c.createdAt),
     ]);
-
-    const csvContent = [
-      headers.join(","),
-      ...csvData.map((row) => row.join(",")),
-    ].join("\n");
-
+    const csvContent = [headers.join(","), ...csvData.map((r) => r.join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -239,513 +245,513 @@ const Contacts = () => {
     URL.revokeObjectURL(url);
   };
 
+  /* ------------------ render: loading ------------------ */
   if (loading && contacts.length === 0) {
     return (
       <>
         <PageMeta title="Contacts | Admin" description="Manage contact messages" />
-        <PageBreadcrumb pageTitle="Contact Messages" />
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="w-8 h-8 border-4 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-8 h-9 w-64 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="h-28 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />
+              ))}
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="space-y-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4">
+                    <div className="h-10 w-10 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                    <div className="flex-1">
+                      <div className="h-4 w-40 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="mt-1.5 h-3 w-56 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                    <div className="h-6 w-20 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </>
     );
   }
 
-  return (
-    <>
-      <PageMeta title="Contacts | Admin" description="Manage contact messages" />
-      <PageBreadcrumb pageTitle="Contact Messages" />
-
-      {/* Toast Notification */}
-      {toast.show && (
-        <div className="fixed top-4 right-4 z-[100] p-4 rounded-lg shadow-lg transition-all transform animate-slide-in">
-          <div
-            className={`flex items-center gap-2 p-3 rounded-lg ${
-              toast.type === "success"
-                ? "bg-green-50 text-green-800 border border-green-200"
-                : "bg-red-50 text-red-800 border border-red-200"
-            }`}
-          >
-            <div className="flex-1">
-              <p className="text-sm font-medium">{toast.message}</p>
+  /* ------------------ render: error ------------------ */
+  if (error && contacts.length === 0) {
+    return (
+      <>
+        <PageMeta title="Contacts | Admin" description="Manage contact messages" />
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/10">
+              <XMarkIcon className="h-8 w-8 text-rose-600 dark:text-rose-400" />
             </div>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white">Unable to load messages</h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{error}</p>
             <button
-              onClick={() =>
-                setToast({ show: false, message: "", type: "success" })
-              }
-              className="text-admin-gray-400 hover:text-admin-gray-600"
+              onClick={() => void fetchContacts()}
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-700 hover:to-red-700"
             >
-              ×
+              <ArrowPathIcon className="h-4 w-4" /> Try Again
             </button>
           </div>
         </div>
+      </>
+    );
+  }
+
+  /* ------------------ render: main ------------------ */
+  return (
+    <>
+      <PageMeta title="Contacts | Admin" description="Manage contact messages" />
+
+      {/* Toast */}
+      {toast.show && (
+        <div
+          className={`fixed bottom-6 right-6 z-[100] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.type === "success" ? "bg-emerald-600" : "bg-rose-600"
+            }`}
+          style={{ animation: "toastIn .25s ease-out" }}
+        >
+          {toast.type === "success" ? <CheckCircleIcon className="h-4 w-4" /> : <XMarkIcon className="h-4 w-4" />}
+          <span className="flex-1">{toast.message}</span>
+          <button onClick={() => setToast({ ...toast, show: false })} className="ml-2 rounded p-0.5 hover:bg-white/10">
+            <XMarkIcon className="h-4 w-4" />
+          </button>
+        </div>
       )}
 
-      <div className="space-y-6">
-        {/* Header Stats */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-5">
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Messages
-            </p>
-            <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-              {contacts.length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Pending</p>
-            <p className="text-2xl font-bold text-yellow-600">
-              {contacts.filter((c) => c.status === "pending").length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Read</p>
-            <p className="text-2xl font-bold text-blue-600">
-              {contacts.filter((c) => c.status === "read").length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Replied</p>
-            <p className="text-2xl font-bold text-green-600">
-              {contacts.filter((c) => c.status === "replied").length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Archived</p>
-            <p className="text-2xl font-bold text-admin-gray-600">
-              {contacts.filter((c) => c.status === "archived").length}
-            </p>
-          </div>
-        </div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="mx-auto container p-4 sm:p-6 lg:p-8">
 
-        {/* Actions Bar */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            {/* Search */}
-            <div className="relative flex-1 max-w-md">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-admin-gray-400" />
-              <input
-                type="text"
-                placeholder="Search by name, email, subject..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-              />
+          {/* Header */}
+          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <ChatBubbleLeftRightIcon className="h-3.5 w-3.5" />
+                Inbox
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                Contact Messages
+              </h1>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Review and manage inquiries from your storefront.
+              </p>
             </div>
-
-            {/* Status Filter */}
-            <div className="flex gap-2">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-              >
-                <option value="all">All Status</option>
-                <option value="pending">Pending</option>
-                <option value="read">Read</option>
-                <option value="replied">Replied</option>
-                <option value="archived">Archived</option>
-              </select>
-
-              <button
-                onClick={fetchContacts}
-                className="p-2 bg-admin-gray-100 dark:bg-admin-gray-700 rounded-lg hover:bg-admin-gray-200 dark:hover:bg-admin-gray-600 transition"
-                title="Refresh"
-              >
-                <ArrowPathIcon className="w-5 h-5 text-admin-gray-600 dark:text-admin-gray-400" />
-              </button>
-
+            <div className="flex items-center gap-2">
               <button
                 onClick={exportToCSV}
-                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-admin-white rounded-lg transition"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                <DocumentArrowDownIcon className="w-5 h-5" />
-                Export CSV
+                <DocumentArrowDownIcon className="h-4 w-4" /> Export CSV
+              </button>
+              <button
+                onClick={() => void fetchContacts()}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <ArrowPathIcon className="h-4 w-4" /> Refresh
               </button>
             </div>
-          </div>
-        </div>
+          </header>
 
-        {/* Contacts Table */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-admin-gray-50 dark:bg-admin-gray-900/50 border-y border-admin-gray-200 dark:border-admin-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    From
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Subject
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Message Preview
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Received
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
-                {filteredContacts.length > 0 ? (
-                  filteredContacts.map((contact) => (
-                    <tr
-                      key={contact._id}
-                      className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors"
-                    >
-                      <td className="px-6 py-4">
-                        <div>
-                          <p className="text-sm font-medium text-admin-gray-900 dark:text-admin-white">
-                            {contact.name}
-                          </p>
-                          <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
-                            {contact.email}
-                          </p>
+          {/* Stat Cards */}
+          <section className="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <StatCard label="Total" value={stats.total} icon={<InboxIcon className="h-5 w-5 text-slate-600" />} accent="bg-slate-500" />
+            <StatCard label="Pending" value={stats.pending} icon={<ClockIcon className="h-5 w-5 text-amber-600" />} accent="bg-amber-500" />
+            <StatCard label="Read" value={stats.read} icon={<EyeIcon className="h-5 w-5 text-blue-600" />} accent="bg-blue-500" />
+            <StatCard label="Replied" value={stats.replied} icon={<CheckCircleIcon className="h-5 w-5 text-emerald-600" />} accent="bg-emerald-500" />
+            <StatCard label="Archived" value={stats.archived} icon={<ArchiveBoxIcon className="h-5 w-5 text-slate-600" />} accent="bg-slate-500" />
+          </section>
+
+          {/* Filters Bar */}
+          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by name, email, or subject…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
+                  >
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Status Chips */}
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              {[
+                { value: "all", label: "All Messages" },
+                { value: "pending", label: "Pending" },
+                { value: "read", label: "Read" },
+                { value: "replied", label: "Replied" },
+                { value: "archived", label: "Archived" },
+              ].map((f) => {
+                const active = statusFilter === f.value;
+                return (
+                  <button
+                    key={f.value}
+                    onClick={() => setStatusFilter(f.value)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${active
+                      ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                      }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Table */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="sticky top-0 z-10 bg-slate-50/80 backdrop-blur dark:bg-slate-900/80">
+                  <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="px-6 py-3.5">From</th>
+                    <th className="px-6 py-3.5">Subject</th>
+                    <th className="px-6 py-3.5">Message</th>
+                    <th className="px-6 py-3.5">Status</th>
+                    <th className="px-6 py-3.5">Received</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredContacts.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-16 text-center">
+                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
+                          <InboxIcon className="h-7 w-7 text-slate-400" />
                         </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-sm text-admin-gray-900 dark:text-admin-white font-medium">
-                          {contact.subject}
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">
+                          {search ? "No messages match your search" : "No messages yet"}
                         </p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-sm text-admin-gray-600 dark:text-admin-gray-300 line-clamp-2 max-w-xs">
-                          {contact.message}
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                          {search ? "Try adjusting your search terms." : "New contact submissions will appear here."}
                         </p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(
-                              contact.status
-                            )}`}
-                          >
-                            {contact.status}
-                          </span>
-                          {contact.status === "pending" && (
-                            <button
-                              onClick={() =>
-                                updateContactStatus(contact._id, "read")
-                              }
-                              className="text-blue-600 hover:text-blue-800 text-xs"
-                              title="Mark as read"
-                            >
-                              <CheckBadgeIcon className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {formatDate(contact.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => {
-                              setSelectedContact(contact);
-                              setIsViewModalOpen(true);
-                            }}
-                            className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30 rounded-full transition"
-                            title="View message"
-                          >
-                            <EyeIcon className="w-5 h-5" />
-                          </button>
-                          <button
-                            onClick={() => {
-                              setSelectedContact(contact);
-                              setIsDeleteModalOpen(true);
-                            }}
-                            className="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30 rounded-full transition"
-                            title="Delete message"
-                          >
-                            <TrashBinIcon className="w-5 h-5" />
-                          </button>
-                        </div>
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="px-6 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center">
-                        <EnvelopeIcon className="w-12 h-12 text-admin-gray-400 mb-3" />
-                        <p className="text-admin-gray-500 dark:text-admin-gray-400 text-sm font-medium">
-                          {search
-                            ? "No messages found matching your search"
-                            : "No contact messages yet"}
-                        </p>
-                        {search && (
-                          <p className="text-admin-gray-400 dark:text-admin-gray-500 text-xs mt-1">
-                            Try adjusting your search
-                          </p>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    filteredContacts.map((contact) => {
+                      const statusCfg = STATUS_CONFIG[contact.status] || STATUS_CONFIG.pending;
+                      return (
+                        <tr
+                          key={contact._id}
+                          className="group cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                          onClick={() => openDrawer(contact)}
+                        >
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-orange-100 text-sm font-bold text-orange-600 dark:bg-orange-500/20 dark:text-orange-400">
+                                {contact.name.charAt(0).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                  {contact.name}
+                                </p>
+                                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                                  {contact.email}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <p className="line-clamp-1 text-sm font-medium text-slate-900 dark:text-white">
+                              {contact.subject}
+                            </p>
+                          </td>
+                          <td className="px-6 py-4">
+                            <p className="line-clamp-1 max-w-xs text-sm text-slate-500 dark:text-slate-400">
+                              {contact.message}
+                            </p>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${statusCfg.color}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${statusCfg.dot}`} />
+                              {statusCfg.label}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                            {fmtDate(contact.createdAt)}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openDrawer(contact);
+                                }}
+                                className="rounded-lg p-2 text-red-800 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"
+                                title="View message"
+                              >
+                                <ViewIcon className="h-4 w-4 text-red-800" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedContact(contact);
+                                  setIsDeleteModalOpen(true);
+                                }}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                                title="Delete message"
+                              >
+                                <TrashBinIcon className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
 
-      {/* View Message Modal */}
-      {isViewModalOpen && selectedContact && (
-        <ViewMessageModal
-          contact={selectedContact}
-          onClose={() => {
-            setIsViewModalOpen(false);
-            setSelectedContact(null);
-          }}
-          onUpdateStatus={(status) => {
-            updateContactStatus(selectedContact._id, status);
-            setIsViewModalOpen(false);
-            setSelectedContact(null);
-          }}
-        />
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {isDeleteModalOpen && selectedContact && (
-        <DeleteContactModal
-          contact={selectedContact}
-          onClose={() => {
-            setIsDeleteModalOpen(false);
-            setSelectedContact(null);
-          }}
-          onConfirm={handleDeleteContact}
-        />
-      )}
-    </>
-  );
-};
-
-// View Message Modal Component
-const ViewMessageModal = ({
-  contact,
-  onClose,
-  onUpdateStatus,
-}: {
-  contact: Contact;
-  onClose: () => void;
-  onUpdateStatus: (status: string) => void;
-}) => {
-  const [replyText, setReplyText] = useState("");
-  const [isReplying, setIsReplying] = useState(false);
-
-  const handleSendReply = async () => {
-    if (!replyText.trim()) return;
-
-    setIsReplying(true);
-    try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(
-        `${API_ROOT_URL}/contacts/${contact._id}/reply`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ replyMessage: replyText }),
-        }
-      );
-
-      if (response.ok) {
-        onUpdateStatus("replied");
-      }
-    } catch (error) {
-      console.error("Error sending reply:", error);
-    } finally {
-      setIsReplying(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="fixed inset-0 bg-admin-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+      {/* View Message Drawer */}
+      {isDrawerOpen && selectedContact && (
+        <div className="fixed inset-0 z-50 flex">
+          <div className="flex-1 bg-slate-900/40 backdrop-blur-sm transition-opacity" onClick={() => setIsDrawerOpen(false)} />
+          <aside className="flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl dark:bg-slate-900" style={{ animation: "slideIn .25s ease-out" }}>
             {/* Header */}
-            <div className="sticky top-0 bg-admin-white dark:bg-admin-gray-800 px-6 py-4 border-b border-admin-gray-200 dark:border-admin-gray-700">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white">
-                  Contact Message Details
-                </h3>
-                <button
-                  onClick={onClose}
-                  className="p-1 text-admin-gray-400 hover:text-admin-gray-600 rounded-full hover:bg-admin-gray-100 dark:hover:bg-admin-gray-700"
-                >
-                  <XMarkIcon className="w-5 h-5" />
-                </button>
+            <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5 dark:border-slate-800">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Message Details
+                </p>
+                <h2 className="mt-1 text-lg font-bold text-slate-900 dark:text-white">
+                  {selectedContact.subject}
+                </h2>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset ${STATUS_CONFIG[selectedContact.status].color}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${STATUS_CONFIG[selectedContact.status].dot}`} />
+                    {STATUS_CONFIG[selectedContact.status].label}
+                  </span>
+                </div>
               </div>
+              <button onClick={() => setIsDrawerOpen(false)} className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800">
+                <XMarkIcon className="h-5 w-5" />
+              </button>
             </div>
 
-            {/* Content */}
-            <div className="p-6 space-y-6">
+            {/* Body */}
+            <div className="flex-1 space-y-6 overflow-y-auto px-6 py-6">
               {/* Sender Info */}
-              <div className="bg-admin-gray-50 dark:bg-admin-gray-900/50 rounded-lg p-4">
-                <h4 className="text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-2">
-                  From
-                </h4>
-                <div className="space-y-1">
-                  <p className="text-admin-gray-900 dark:text-admin-white font-medium">
-                    {contact.name}
-                  </p>
-                  <p className="text-admin-gray-600 dark:text-admin-gray-400">
-                    {contact.email}
-                  </p>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-sm font-bold text-orange-600 shadow-sm dark:bg-slate-900">
+                    {selectedContact.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{selectedContact.name}</p>
+                    <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="flex items-center gap-1"><EnvelopeIcon className="h-3 w-3" /> {selectedContact.email}</span>
+                      <span className="flex items-center gap-1"><CalendarIcon className="h-3 w-3" /> {fmtDate(selectedContact.createdAt)}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Subject */}
+              {/* Message Body */}
               <div>
-                <h4 className="text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                  Subject
-                </h4>
-                <p className="text-admin-gray-900 dark:text-admin-white font-medium">
-                  {contact.subject}
-                </p>
-              </div>
-
-              {/* Message */}
-              <div>
-                <h4 className="text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-2">
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Message
                 </h4>
-                <div className="bg-admin-gray-50 dark:bg-admin-gray-900/50 rounded-lg p-4">
-                  <p className="text-admin-gray-700 dark:text-admin-gray-300 whitespace-pre-wrap">
-                    {contact.message}
-                  </p>
+                <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-700 shadow-sm dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 whitespace-pre-wrap">
+                  {selectedContact.message}
                 </div>
               </div>
 
               {/* Metadata */}
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <span className="text-admin-gray-500 dark:text-admin-gray-400">Status:</span>
-                  <span className="ml-2 capitalize">{contact.status}</span>
-                </div>
-                <div>
-                  <span className="text-admin-gray-500 dark:text-admin-gray-400">Received:</span>
-                  <span className="ml-2">
-                    {new Date(contact.createdAt).toLocaleString()}
-                  </span>
-                </div>
-                {contact.ipAddress && (
-                  <div>
-                    <span className="text-admin-gray-500 dark:text-admin-gray-400">IP Address:</span>
-                    <span className="ml-2">{contact.ipAddress}</span>
+              <div className="grid grid-cols-2 gap-4 text-xs">
+                {selectedContact.ipAddress && (
+                  <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                    <GlobeAltIcon className="h-4 w-4" /> IP: {selectedContact.ipAddress}
+                  </div>
+                )}
+                {selectedContact.userAgent && (
+                  <div className="flex items-center gap-2 truncate text-slate-500 dark:text-slate-400">
+                    <UserIcon className="h-4 w-4 flex-none" /> <span className="truncate">{selectedContact.userAgent}</span>
                   </div>
                 )}
               </div>
 
-              {/* Reply Section */}
-              {contact.status !== "replied" && (
-                <div className="border-t border-admin-gray-200 dark:border-admin-gray-700 pt-4">
-                  <h4 className="text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-2">
-                    Reply to {contact.name}
+              {/* Existing Reply (if any) */}
+              {selectedContact.status === "replied" && selectedContact.replyMessage && (
+                <div>
+                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Your Reply
                   </h4>
-                  <textarea
-                    rows={4}
-                    value={replyText}
-                    onChange={(e) => setReplyText(e.target.value)}
-                    className="w-full px-4 py-2 bg-admin-gray-50 dark:bg-admin-gray-900/50 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none text-admin-gray-900 dark:text-admin-white"
-                    placeholder="Type your reply here..."
-                  />
-                  <div className="flex justify-end gap-3 mt-3">
-                    <button
-                      onClick={() => onUpdateStatus("read")}
-                      className="px-4 py-2 text-admin-gray-600 dark:text-admin-gray-400 hover:text-admin-gray-800 transition"
-                    >
-                      Mark as Read
-                    </button>
-                    <button
-                      onClick={handleSendReply}
-                      disabled={!replyText.trim() || isReplying}
-                      className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-admin-white rounded-lg transition disabled:opacity-50"
-                    >
-                      {isReplying ? "Sending..." : "Send Reply"}
-                    </button>
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    {selectedContact.replyMessage}
                   </div>
                 </div>
               )}
+
+              {/* Reply Box */}
+              {selectedContact.status !== "replied" && (
+                <div className="border-t border-slate-200 pt-6 dark:border-slate-800">
+                  <h4 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
+                    Reply to {selectedContact.name}
+                  </h4>
+                  <ReplyBox contactId={selectedContact._id} onSuccess={() => {
+                    updateContactStatus(selectedContact._id, "replied");
+                    setIsDrawerOpen(false);
+                  }} />
+                </div>
+              )}
+            </div>
+
+            {/* Footer Actions */}
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-6 py-4 dark:border-slate-800 dark:bg-slate-900/50">
+              <div className="flex gap-2">
+                {selectedContact.status === "pending" && (
+                  <button
+                    onClick={() => updateContactStatus(selectedContact._id, "read")}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <EyeIcon className="h-4 w-4" /> Mark as Read
+                  </button>
+                )}
+                {selectedContact.status !== "archived" && (
+                  <button
+                    onClick={() => updateContactStatus(selectedContact._id, "archived")}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <ArchiveBoxIcon className="h-4 w-4" /> Archive
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={() => setIsDeleteModalOpen(true)}
+                className="inline-flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm font-medium text-rose-600 transition hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-400 dark:hover:bg-rose-500/20"
+              >
+                <TrashBinIcon className="h-4 w-4" /> Delete
+              </button>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && selectedContact && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
+              <TrashBinIcon className="h-6 w-6" />
+            </div>
+            <h3 className="text-center text-lg font-bold text-slate-900 dark:text-white">
+              Delete this message?
+            </h3>
+            <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-400">
+              Are you sure you want to permanently delete the message from{" "}
+              <strong className="text-slate-900 dark:text-white">{selectedContact.name}</strong>? This action cannot be undone.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button
+                onClick={() => setIsDeleteModalOpen(false)}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteContact}
+                className="flex-1 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-rose-500/20 transition hover:bg-rose-700"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      )}
+
+      <style>{`
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+        @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+      `}</style>
+    </>
   );
 };
 
-// Delete Contact Modal Component
-const DeleteContactModal = ({
-  contact,
-  onClose,
-  onConfirm,
-}: {
-  contact: Contact;
-  onClose: () => void;
-  onConfirm: () => Promise<void>;
-}) => {
-  const [deleting, setDeleting] = useState(false);
+/* ---------------------------------------------------------------- */
+/* Sub-components                                                    */
+/* ---------------------------------------------------------------- */
 
-  const handleConfirm = async () => {
-    setDeleting(true);
+const StatCard = ({ label, value, icon, accent }: { label: string; value: number; icon: React.ReactNode; accent: string }) => (
+  <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
+    <div className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`} />
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+        <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</p>
+      </div>
+      <div className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}>
+        {icon}
+      </div>
+    </div>
+  </div>
+);
+
+const ReplyBox = ({ contactId, onSuccess }: { contactId: string; onSuccess: () => void }) => {
+  const [text, setText] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handleSend = async () => {
+    if (!text.trim()) return;
+    setLoading(true);
     try {
-      await onConfirm();
-    } catch (error) {
-      console.error("Error deleting contact:", error);
+      const token = localStorage.getItem("token");
+      const res = await fetch(`${API_ROOT_URL}/contacts/${contactId}/reply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ replyMessage: text }),
+      });
+      if (res.ok) {
+        setText("");
+        onSuccess();
+      }
+    } catch (err) {
+      console.error(err);
     } finally {
-      setDeleting(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="fixed inset-0 bg-admin-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-xl max-w-md w-full p-6">
-            <div className="text-center">
-              <div className="mx-auto w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mb-4">
-                <TrashBinIcon className="w-6 h-6 text-red-600 dark:text-red-400" />
-              </div>
-              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-2">
-                Delete Contact Message
-              </h3>
-              <p className="text-admin-gray-500 dark:text-admin-gray-400 mb-4">
-                Are you sure you want to delete the message from{" "}
-                <strong>{contact.name}</strong>?
-              </p>
-              <p className="text-xs text-red-500 mb-6">
-                This action cannot be undone.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={onClose}
-                  className="flex-1 px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleConfirm}
-                  disabled={deleting}
-                  className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-admin-white rounded-lg transition disabled:opacity-50"
-                >
-                  {deleting ? "Deleting..." : "Delete"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+      <textarea
+        rows={4}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Type your reply here…"
+        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white resize-none"
+      />
+      <div className="mt-3 flex justify-end">
+        <button
+          onClick={handleSend}
+          disabled={!text.trim() || loading}
+          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-md transition hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+        >
+          {loading ? (
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+          ) : (
+            <ArrowRightIcon className="h-4 w-4" />
+          )}
+          Send Reply
+        </button>
       </div>
     </div>
   );

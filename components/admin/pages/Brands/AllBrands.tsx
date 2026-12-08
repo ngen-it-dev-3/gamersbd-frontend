@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import {
   brandService,
@@ -6,195 +6,277 @@ import {
   CreateBrandDto,
   UpdateBrandDto,
 } from "@/services/admin/brand.service";
-import { PencilIcon, TrashBinIcon } from "../../icons";
 import {
+  PencilSquareIcon,
+  TrashIcon,
   DocumentPlusIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
+  ArrowPathIcon,
+  TagIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  StarIcon,
+  CubeIcon,
+  ArrowUpRightIcon,
+  ChevronDownIcon,
 } from "@heroicons/react/24/outline";
+import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
-import Button from "../../components/ui/button/Button";
 import AddBrandModal from "./AddBrandModal";
 import EditBrandModal from "./EditBrandModal";
 import DeleteBrandModal from "./DeleteBrandModal";
 
-const AllBrands = () => {
+/* ---------------------------------------------------------------- */
+/* Types                                                             */
+/* ---------------------------------------------------------------- */
+
+type SortKey = "name" | "newest" | "products" | "founded";
+
+/* ---------------------------------------------------------------- */
+/* Helpers                                                           */
+/* ---------------------------------------------------------------- */
+
+const fmtDate = (s?: string) => {
+  if (!s) return "—";
+  return new Date(s).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+/* ---------------------------------------------------------------- */
+/* Main                                                              */
+/* ---------------------------------------------------------------- */
+
+const AllBrands: React.FC = () => {
   const { token } = useAuth();
+
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [selectedBrand, setSelectedBrand] = useState<Brand | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  // Modal states
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "active" | "inactive" | "popular"
+  >("all");
+  const [sortBy, setSortBy] = useState<SortKey>("name");
+
+  const [selectedBrand, setSelectedBrand] = useState<Brand | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
-  // Toast notification
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   const [toast, setToast] = useState<{
     show: boolean;
     message: string;
     type: "success" | "error";
-  }>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  }>({ show: false, message: "", type: "success" });
+  const toastTimer = useRef<number | null>(null);
 
-  const showToast = (message: string, type: "success" | "error") => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: "", type: "success" });
-    }, 3000);
-  };
+  const showToast = useCallback(
+    (message: string, type: "success" | "error") => {
+      setToast({ show: true, message, type });
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(
+        () => setToast({ show: false, message: "", type: "success" }),
+        3200
+      );
+    },
+    []
+  );
 
-  // Fetch brands
-  const fetchBrands = async () => {
+  /* ------------------------ fetch ------------------------ */
+  const fetchBrands = useCallback(async () => {
     if (!token) {
-      console.log("No token, skipping fetch");
       setLoading(false);
       return;
     }
-
     try {
       setLoading(true);
-      console.log("Fetching brands...");
+      setError(null);
       const data = await brandService.getAllBrands(token);
-      console.log("Brands fetched:", data);
       setBrands(data);
-    } catch (error) {
-      console.error("Fetch brands error:", error);
-      showToast(
-        error instanceof Error ? error.message : "Failed to load brands",
-        "error",
-      );
+    } catch (err) {
+      console.error("Fetch brands error:", err);
+      const msg = err instanceof Error ? err.message : "Failed to load brands";
+      setError(msg);
     } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (token) {
-      fetchBrands();
-    } else {
       setLoading(false);
     }
   }, [token]);
 
-  // Handle add brand
-  const handleAddBrand = async (brandData: CreateBrandDto) => {
-    console.log("Creating brand with data:", brandData);
+  useEffect(() => {
+    void fetchBrands();
+  }, [fetchBrands]);
 
+  /* ------------------ debounce search ------------------ */
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  /* ------------------ filter / sort ------------------ */
+  const filteredBrands = useMemo(() => {
+    let result = [...brands];
+
+    if (debouncedSearch) {
+      const q = debouncedSearch.toLowerCase();
+      result = result.filter(
+        (b) =>
+          b.name?.toLowerCase().includes(q) ||
+          b.description?.toLowerCase().includes(q) ||
+          b.slug?.toLowerCase().includes(q)
+      );
+    }
+
+    if (statusFilter === "active") result = result.filter((b) => b.isActive);
+    else if (statusFilter === "inactive")
+      result = result.filter((b) => !b.isActive);
+    else if (statusFilter === "popular")
+      result = result.filter((b) => b.isPopular);
+
+    switch (sortBy) {
+      case "newest":
+        result.sort((a, b) => {
+          const da = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const db = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return db - da;
+        });
+        break;
+      case "products":
+        result.sort((a, b) => (b.productCount || 0) - (a.productCount || 0));
+        break;
+      case "founded":
+        result.sort((a, b) => (b.foundedYear || 0) - (a.foundedYear || 0));
+        break;
+      default:
+        result.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    }
+
+    return result;
+  }, [brands, debouncedSearch, statusFilter, sortBy]);
+
+  /* ------------------ stats ------------------ */
+  const stats = useMemo(
+    () => ({
+      total: brands.length,
+      active: brands.filter((b) => b.isActive).length,
+      popular: brands.filter((b) => b.isPopular).length,
+      products: brands.reduce((s, b) => s + (b.productCount || 0), 0),
+    }),
+    [brands]
+  );
+
+  /* ------------------ CRUD handlers ------------------ */
+  const handleAddBrand = async (brandData: CreateBrandDto) => {
     try {
       if (!token) {
         showToast("Please log in to create a brand", "error");
         return;
       }
-
-      // Create the brand
-      const newBrand = await brandService.createBrand(token, brandData);
-      console.log("Brand created successfully:", newBrand);
-
-      // Close modal FIRST
+      await brandService.createBrand(token, brandData);
       setIsAddModalOpen(false);
-
-      // Show success toast
-      showToast("Brand created successfully!", "success");
-
-      // Refresh the brands list
+      showToast("Brand created successfully", "success");
       await fetchBrands();
-    } catch (error: any) {
-      console.error("Failed to add brand:", error);
-      const errorMessage = error.message || "Failed to create brand";
-      showToast(errorMessage, "error");
-      throw error; // Re-throw to let modal know it failed
+    } catch (err: any) {
+      const message = err?.message || "Failed to create brand";
+      showToast(message, "error");
+      throw err;
     }
   };
 
-  // Handle edit brand
   const handleEditBrand = async (brandData: UpdateBrandDto) => {
     if (!selectedBrand) return;
-
     try {
-      const updatedBrand = await brandService.updateBrand(
+      const updated = await brandService.updateBrand(
         token || "",
         selectedBrand._id,
-        brandData,
+        brandData
       );
-      setBrands(
-        brands.map((b) => (b._id === updatedBrand._id ? updatedBrand : b)),
+      setBrands((prev) =>
+        prev.map((b) => (b._id === updated._id ? updated : b))
       );
-      showToast("Brand updated successfully!", "success");
       setIsEditModalOpen(false);
       setSelectedBrand(null);
-    } catch (error) {
-      console.error("Edit brand error:", error);
+      showToast("Brand updated successfully", "success");
+    } catch (err) {
+      console.error(err);
       showToast(
-        error instanceof Error ? error.message : "Failed to update brand",
-        "error",
+        err instanceof Error ? err.message : "Failed to update brand",
+        "error"
       );
-      throw error;
+      throw err;
     }
   };
 
-  // Handle delete brand
   const handleDeleteBrand = async () => {
     if (!selectedBrand) return;
-
     try {
       await brandService.deleteBrand(token || "", selectedBrand._id);
-      setBrands(brands.filter((b) => b._id !== selectedBrand._id));
-      showToast("Brand deleted successfully!", "success");
+      setBrands((prev) => prev.filter((b) => b._id !== selectedBrand._id));
       setIsDeleteModalOpen(false);
       setSelectedBrand(null);
-    } catch (error) {
-      console.error("Delete brand error:", error);
+      showToast("Brand deleted successfully", "success");
+    } catch (err) {
+      console.error(err);
       showToast(
-        error instanceof Error ? error.message : "Failed to delete brand",
-        "error",
+        err instanceof Error ? err.message : "Failed to delete brand",
+        "error"
       );
-      throw error;
+      throw err;
     }
   };
 
-  // Handle toggle popular
   const handleTogglePopular = async (brand: Brand) => {
+    setBusyId(brand._id);
     try {
-      const updatedBrand = await brandService.togglePopularStatus(token || "", brand._id);
-      setBrands(
-        brands.map((b) => (b._id === updatedBrand._id ? updatedBrand : b)),
+      const updated = await brandService.togglePopularStatus(
+        token || "",
+        brand._id
+      );
+      setBrands((prev) =>
+        prev.map((b) => (b._id === updated._id ? updated : b))
       );
       showToast(
-        `Brand ${updatedBrand.isPopular ? "marked as popular" : "removed from popular"}`,
-        "success",
+        `Brand ${updated.isPopular ? "marked as popular" : "removed from popular"}`,
+        "success"
       );
-    } catch (error) {
-      console.error("Toggle popular error:", error);
+    } catch (err) {
+      console.error(err);
       showToast(
-        error instanceof Error ? error.message : "Failed to update brand",
-        "error",
+        err instanceof Error ? err.message : "Failed to update brand",
+        "error"
       );
+    } finally {
+      setBusyId(null);
     }
   };
 
-  // Handle toggle active
   const handleToggleActive = async (brand: Brand) => {
+    setBusyId(brand._id);
     try {
-      const updatedBrand = await brandService.toggleStatus(token || "", brand._id);
-      setBrands(
-        brands.map((b) => (b._id === updatedBrand._id ? updatedBrand : b)),
+      const updated = await brandService.toggleStatus(token || "", brand._id);
+      setBrands((prev) =>
+        prev.map((b) => (b._id === updated._id ? updated : b))
       );
       showToast(
-        `Brand ${updatedBrand.isActive ? "activated" : "deactivated"}`,
-        "success",
+        `Brand ${updated.isActive ? "activated" : "deactivated"}`,
+        "success"
       );
-    } catch (error) {
-      console.error("Toggle active error:", error);
+    } catch (err) {
+      console.error(err);
       showToast(
-        error instanceof Error ? error.message : "Failed to update brand",
-        "error",
+        err instanceof Error ? err.message : "Failed to update brand",
+        "error"
       );
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -208,261 +290,386 @@ const AllBrands = () => {
     setIsDeleteModalOpen(true);
   };
 
-  // Format date
-  const formatDate = (dateString?: string) => {
-    if (!dateString) return "-";
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
+  /* ------------------ render: loading ------------------ */
   if (loading && brands.length === 0) {
     return (
       <>
         <PageMeta title="Brands | Admin" description="Manage brands" />
-        <PageBreadcrumb pageTitle="Brand Management" />
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        {/* <PageBreadcrumb pageTitle="Brand Management" /> */}
+        <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-8 h-9 w-64 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-28 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900"
+                />
+              ))}
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="space-y-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4">
+                    <div className="h-10 w-10 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                    <div className="flex-1">
+                      <div className="h-4 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="mt-1.5 h-3 w-48 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                    <div className="h-6 w-16 animate-pulse rounded-full bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-4 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </>
     );
   }
 
+  /* ------------------ render: main ------------------ */
   return (
     <>
       <PageMeta title="Brands | Admin" description="Manage brands" />
-      <PageBreadcrumb pageTitle="Brand Management" />
 
-      {/* Toast Notification - Make sure this is visible */}
+      {/* Toast */}
       {toast.show && (
-        <div className="fixed top-4 right-4 z-[100] p-4 rounded-lg shadow-lg transition-all transform animate-slide-in">
-          <div
-            className={`flex items-center gap-2 ${
-              toast.type === "success"
-                ? "bg-green-50 text-green-800 border border-green-200"
-                : "bg-red-50 text-red-800 border border-red-200"
-            } p-3 rounded-lg`}
+        <div
+          className={`fixed bottom-6 right-6 z-[100] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.type === "success" ? "bg-emerald-600" : "bg-rose-600"
+            }`}
+          style={{ animation: "toastIn .25s ease-out" }}
+        >
+          {toast.type === "success" ? (
+            <CheckCircleIcon className="h-4 w-4" />
+          ) : (
+            <XCircleIcon className="h-4 w-4" />
+          )}
+          <span className="flex-1">{toast.message}</span>
+          <button
+            onClick={() =>
+              setToast({ show: false, message: "", type: "success" })
+            }
+            className="rounded p-0.5 hover:bg-white/10"
+            aria-label="Dismiss"
           >
-            <div className="flex-1">
-              <p className="text-sm font-medium">{toast.message}</p>
-            </div>
-            <button
-              onClick={() =>
-                setToast({ show: false, message: "", type: "success" })
-              }
-              className="text-admin-gray-400 hover:text-admin-gray-600"
-            >
-              <XMarkIcon className="w-4 h-4" />
-            </button>
-          </div>
+            <XMarkIcon className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      <div className="space-y-6">
-        {/* Header Stats */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Brands
-            </p>
-            <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-              {brands.length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Active Brands
-            </p>
-            <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-              {brands.filter((b) => b.isActive).length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Popular Brands
-            </p>
-            <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-              {brands.filter((b) => b.isPopular).length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Products
-            </p>
-            <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-              {brands.reduce((sum, b) => sum + (b.productCount || 0), 0)}
-            </p>
-          </div>
-        </div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+          {/* Header */}
+          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <TagIcon className="h-3.5 w-3.5" />
+                Catalog
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                Brands
+              </h1>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Manage brand identities, popularity, and visibility.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => void fetchBrands()}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <ArrowPathIcon className="h-4 w-4" />
+                Refresh
+              </button>
+              <button
+                onClick={() => setIsAddModalOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-700 hover:to-red-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+              >
+                <DocumentPlusIcon className="h-4 w-4" /> Add Brand
+              </button>
+            </div>
+          </header>
 
-        {/* Actions Bar */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            {/* Search */}
-            <div className="relative flex-1 max-w-md">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-admin-gray-400" />
-              <input
-                type="text"
-                placeholder="Search brands by name or description..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-              />
+          {/* Error banner (non-blocking) */}
+          {error && brands.length > 0 && (
+            <div className="mb-6 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+              <XCircleIcon className="mt-0.5 h-4 w-4 flex-none" />
+              <span className="flex-1">{error}</span>
+              <button
+                onClick={() => void fetchBrands()}
+                className="rounded-md px-2 py-0.5 text-xs font-semibold underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {/* Stat cards */}
+          <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Total Brands"
+              value={stats.total}
+              accent="bg-orange-500 text-orange-600"
+              icon={<TagIcon className="h-5 w-5 text-orange-600" />}
+            />
+            <StatCard
+              label="Active Brands"
+              value={stats.active}
+              accent="bg-emerald-500 text-emerald-600"
+              icon={<CheckCircleIcon className="h-5 w-5 text-emerald-600" />}
+            />
+            <StatCard
+              label="Popular Brands"
+              value={stats.popular}
+              accent="bg-amber-500 text-amber-600"
+              icon={<StarSolidIcon className="h-5 w-5 text-amber-500" />}
+            />
+            <StatCard
+              label="Total Products"
+              value={stats.products.toLocaleString()}
+              accent="bg-blue-500 text-blue-600"
+              icon={<CubeIcon className="h-5 w-5 text-blue-600" />}
+            />
+          </section>
+
+          {/* Filters */}
+          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by name, description, or slug…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
+                    aria-label="Clear search"
+                  >
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="relative">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortKey)}
+                  className="appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-9 text-sm font-medium text-slate-700 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <option value="name">Name A–Z</option>
+                  <option value="newest">Newest</option>
+                  <option value="products">Most Products</option>
+                  <option value="founded">Founded Year</option>
+                </select>
+                <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              </div>
             </div>
 
-            {/* Add Brand Button */}
-            <Button
-              onClick={() => setIsAddModalOpen(true)}
-              className="flex items-center gap-2"
-            >
-              <DocumentPlusIcon className="w-5 h-5" />
-              <span>Add Brand</span>
-            </Button>
-          </div>
-        </div>
+            {/* Status chips */}
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              {[
+                { value: "all", label: "All" },
+                { value: "active", label: "Active" },
+                { value: "inactive", label: "Inactive" },
+                { value: "popular", label: "Popular" },
+              ].map((f) => {
+                const active = statusFilter === f.value;
+                return (
+                  <button
+                    key={f.value}
+                    onClick={() =>
+                      setStatusFilter(f.value as typeof statusFilter)
+                    }
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition ${active
+                        ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                      }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
-        {/* Brands Table */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-admin-gray-50 dark:bg-admin-gray-900/50 border-y border-admin-gray-200 dark:border-admin-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Brand
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Description
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Products
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Founded
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Created
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
-                {brands.length > 0 ? (
-                  brands.map((brand) => (
-                    <tr
-                      key={brand._id}
-                      className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors"
-                    >
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-3">
-                          {brand.logo ? (
-                            <img
-                              src={brand.logo}
-                              alt={brand.name}
-                              className="w-10 h-10 object-contain rounded-lg border border-admin-gray-200 dark:border-admin-gray-700"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center text-admin-white font-bold text-sm">
-                              {brand.name?.charAt(0)}
-                            </div>
-                          )}
-                          <div>
-                            <p className="text-sm font-medium text-admin-gray-900 dark:text-admin-white">
-                              {brand.name}
-                            </p>
-                            <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
-                              {brand.slug}
-                            </p>
-                          </div>
+          {/* Table */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="sticky top-0 z-10 bg-slate-50/80 backdrop-blur dark:bg-slate-900/80">
+                  <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="px-6 py-3.5">Brand</th>
+                    <th className="px-6 py-3.5">Description</th>
+                    <th className="px-6 py-3.5">Status</th>
+                    <th className="px-6 py-3.5">Products</th>
+                    <th className="px-6 py-3.5">Founded</th>
+                    <th className="px-6 py-3.5">Created</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredBrands.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-16 text-center">
+                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
+                          <TagIcon className="h-7 w-7 text-slate-400" />
                         </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-sm text-admin-gray-600 dark:text-admin-gray-300 line-clamp-2 max-w-xs">
-                          {brand.description || "-"}
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">
+                          {search ? "No brands match your search" : "No brands yet"}
                         </p>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="space-y-1">
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                          {search
+                            ? "Try adjusting your search or filters."
+                            : "Add your first brand to get started."}
+                        </p>
+                        {!search && (
                           <button
-                            onClick={() => handleToggleActive(brand)}
-                            className={`block text-xs px-2 py-1 rounded-full transition-colors ${
-                              brand.isActive
-                                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/50"
-                                : "bg-admin-gray-100 text-admin-gray-600 dark:bg-admin-gray-800 dark:text-admin-gray-400 hover:bg-admin-gray-200 dark:hover:bg-admin-gray-700"
-                            }`}
+                            onClick={() => setIsAddModalOpen(true)}
+                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700"
                           >
-                            {brand.isActive ? "Active" : "Inactive"}
+                            <DocumentPlusIcon className="h-4 w-4" /> Add Brand
                           </button>
-                          <button
-                            onClick={() => handleTogglePopular(brand)}
-                            className={`block text-xs px-2 py-1 rounded-full transition-colors ${
-                              brand.isPopular
-                                ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400 hover:bg-yellow-200 dark:hover:bg-yellow-900/50"
-                                : "bg-admin-gray-100 text-admin-gray-600 dark:bg-admin-gray-800 dark:text-admin-gray-400 hover:bg-admin-gray-200 dark:hover:bg-admin-gray-700"
-                            }`}
-                          >
-                            {brand.isPopular ? "Popular" : "Not Popular"}
-                          </button>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-semibold text-admin-gray-900 dark:text-admin-white">
-                          {brand.productCount || 0}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {brand.foundedYear || "-"}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {formatDate(brand.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() => openEditModal(brand)}
-                            className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30 rounded-full transition"
-                            title="Edit brand"
-                          >
-                            <PencilIcon className="w-5 h-5" />
-                          </button>
-                          <button
-                            onClick={() => openDeleteModal(brand)}
-                            className="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30 rounded-full transition"
-                            title="Delete brand"
-                          >
-                            <TrashBinIcon className="w-5 h-5" />
-                          </button>
-                        </div>
+                        )}
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center">
-                        <p className="text-admin-gray-500 dark:text-admin-gray-400 text-sm font-medium">
-                          {search
-                            ? "No brands found matching your search"
-                            : "No brands yet"}
-                        </p>
-                        {search && (
-                          <p className="text-admin-gray-400 dark:text-admin-gray-500 text-xs mt-1">
-                            Try adjusting your search
+                  ) : (
+                    filteredBrands.map((brand) => (
+                      <tr
+                        key={brand._id}
+                        className="group transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                      >
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            {brand.logo ? (
+                              <img
+                                src={brand.logo}
+                                alt={brand.name}
+                                className="h-10 w-10 flex-none rounded-lg border border-slate-200 bg-white object-contain p-1 dark:border-slate-700 dark:bg-slate-800"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display =
+                                    "none";
+                                }}
+                              />
+                            ) : (
+                              <div className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-rose-500 text-sm font-bold text-white shadow-sm">
+                                {brand.name?.charAt(0).toUpperCase() || "?"}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                                {brand.name}
+                              </p>
+                              <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                {brand.slug}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="px-6 py-4">
+                          <p className="line-clamp-2 max-w-xs text-sm text-slate-600 dark:text-slate-300">
+                            {brand.description || (
+                              <span className="text-slate-400 dark:text-slate-500">—</span>
+                            )}
                           </p>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col items-start gap-1">
+                            <button
+                              onClick={() => handleToggleActive(brand)}
+                              disabled={busyId === brand._id}
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset transition disabled:opacity-60 ${brand.isActive
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30 dark:hover:bg-emerald-500/20"
+                                  : "bg-slate-100 text-slate-600 ring-slate-500/20 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-500/30 dark:hover:bg-slate-700"
+                                }`}
+                            >
+                              {brand.isActive ? (
+                                <CheckCircleIcon className="h-3 w-3" />
+                              ) : (
+                                <XCircleIcon className="h-3 w-3" />
+                              )}
+                              {brand.isActive ? "Active" : "Inactive"}
+                            </button>
+                            <button
+                              onClick={() => handleTogglePopular(brand)}
+                              disabled={busyId === brand._id}
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset transition disabled:opacity-60 ${brand.isPopular
+                                  ? "bg-amber-50 text-amber-700 ring-amber-600/20 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30 dark:hover:bg-amber-500/20"
+                                  : "bg-slate-100 text-slate-600 ring-slate-500/20 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-500/30 dark:hover:bg-slate-700"
+                                }`}
+                            >
+                              <StarIcon className="h-3 w-3" />
+                              {brand.isPopular ? "Popular" : "Not popular"}
+                            </button>
+                          </div>
+                        </td>
+
+                        <td className="px-6 py-4">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            <CubeIcon className="h-3 w-3 text-slate-500" />
+                            {brand.productCount || 0}
+                          </span>
+                        </td>
+
+                        <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                          {brand.foundedYear || "—"}
+                        </td>
+
+                        <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                          {fmtDate(brand.createdAt)}
+                        </td>
+
+                        <td className="px-6 py-4 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() => openEditModal(brand)}
+                              className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"
+                              title="Edit brand"
+                              aria-label="Edit brand"
+                            >
+                              <PencilSquareIcon className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => openDeleteModal(brand)}
+                              className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                              title="Delete brand"
+                              aria-label="Delete brand"
+                            >
+                              <TrashIcon className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Footer count */}
+            {filteredBrands.length > 0 && (
+              <div className="border-t border-slate-100 px-6 py-4 dark:border-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Showing{" "}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {filteredBrands.length}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {brands.length}
+                  </span>{" "}
+                  brands
+                </p>
+              </div>
+            )}
+          </section>
         </div>
       </div>
 
@@ -472,7 +679,6 @@ const AllBrands = () => {
         onClose={() => setIsAddModalOpen(false)}
         onSave={handleAddBrand}
       />
-
       <EditBrandModal
         isOpen={isEditModalOpen}
         brand={selectedBrand}
@@ -482,7 +688,6 @@ const AllBrands = () => {
         }}
         onSave={handleEditBrand}
       />
-
       <DeleteBrandModal
         isOpen={isDeleteModalOpen}
         brand={selectedBrand}
@@ -492,8 +697,47 @@ const AllBrands = () => {
         }}
         onConfirm={handleDeleteBrand}
       />
+
+      <style>{`
+        @keyframes toastIn {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </>
   );
 };
+
+/* ---------------------------------------------------------------- */
+/* Small components                                                  */
+/* ---------------------------------------------------------------- */
+
+const StatCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  accent: string;
+  icon: React.ReactNode;
+}> = ({ label, value, accent, icon }) => (
+  <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
+    <div
+      className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`}
+    />
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          {label}
+        </p>
+        <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          {value}
+        </p>
+      </div>
+      <div
+        className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}
+      >
+        {icon}
+      </div>
+    </div>
+  </div>
+);
 
 export default AllBrands;

@@ -1,22 +1,30 @@
 "use client";
-import React, { useState, useEffect } from "react";
+
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
-import {
-  PlusIcon,
-  PencilIcon,
-  TrashBinIcon,
-  EyeIcon,
-} from "../../icons";
 import {
   MagnifyingGlassIcon,
   DocumentArrowDownIcon,
   ArrowPathIcon,
   XMarkIcon,
+  PlusIcon,
+  PencilSquareIcon,
+  TrashIcon,
+  EyeIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  ChatBubbleLeftRightIcon,
+  StarIcon,
+  EyeIcon as ViewsIcon,
 } from "@heroicons/react/24/outline";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
-import Button from "../../components/ui/button/Button";
 import { useAuth } from "../../context/AuthContext";
+import { ThumbsUpIcon } from "lucide-react";
+
+/* ---------------------------------------------------------------- */
+/* Types & Constants                                                 */
+/* ---------------------------------------------------------------- */
 
 interface FAQ {
   _id: string;
@@ -26,231 +34,165 @@ interface FAQ {
   popular: boolean;
   order: number;
   views: number;
-  helpful: {
-    yes: number;
-    no: number;
-  };
+  helpful: { yes: number; no: number };
   isActive: boolean;
   createdAt: string;
 }
 
-const categories = [
-  { id: "orders", name: "Orders & Shipping", color: "bg-blue-500/20 text-blue-400" },
-  { id: "payment", name: "Payment & Billing", color: "bg-green-500/20 text-green-400" },
-  { id: "returns", name: "Returns & Refunds", color: "bg-yellow-500/20 text-yellow-400" },
-  { id: "account", name: "Account Management", color: "bg-purple-500/20 text-purple-400" },
-  { id: "games", name: "Games & Digital", color: "bg-pink-500/20 text-pink-400" },
-  { id: "technical", name: "Technical Support", color: "bg-orange-500/20 text-orange-400" },
+const CATEGORIES = [
+  { id: "orders", name: "Orders & Shipping", color: "bg-blue-50 text-blue-700 ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30" },
+  { id: "payment", name: "Payment & Billing", color: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30" },
+  { id: "returns", name: "Returns & Refunds", color: "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30" },
+  { id: "account", name: "Account Management", color: "bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-400/30" },
+  { id: "games", name: "Games & Digital", color: "bg-pink-50 text-pink-700 ring-pink-600/20 dark:bg-pink-500/10 dark:text-pink-300 dark:ring-pink-400/30" },
+  { id: "technical", name: "Technical Support", color: "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30" },
 ];
 
-const Faq = () => {
+/* ---------------------------------------------------------------- */
+/* Main Component                                                    */
+/* ---------------------------------------------------------------- */
+
+export default function Faq() {
   const { token } = useAuth();
   const [faqs, setFaqs] = useState<FAQ[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [selectedFaq, setSelectedFaq] = useState<FAQ | null>(null);
 
-  // Modal states
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+
+  const [selectedFaq, setSelectedFaq] = useState<FAQ | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
 
-  // Toast notification
-  const [toast, setToast] = useState<{
-    show: boolean;
-    message: string;
-    type: "success" | "error";
-  }>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  const [toast, setToast] = useState<{ show: boolean; message: string; type: "success" | "error" }>({ show: false, message: "", type: "success" });
+  const toastTimer = useRef<number | null>(null);
 
-  const showToast = (message: string, type: "success" | "error") => {
+  const showToast = useCallback((message: string, type: "success" | "error") => {
     setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: "", type: "success" });
-    }, 3000);
-  };
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3200);
+  }, []);
 
-  // Fetch FAQs
-  const fetchFAQs = async () => {
+  /* ------------------ Fetch ------------------ */
+  const fetchFAQs = useCallback(async () => {
     if (!token) return;
-
     try {
       setLoading(true);
-      const response = await fetch(`${API_ROOT_URL}/faqs`, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to fetch FAQs");
-      }
-
+      const res = await fetch(`${API_ROOT_URL}/faqs`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to fetch FAQs");
       setFaqs(data.data);
     } catch (error) {
-      console.error("Fetch FAQs error:", error);
-      showToast(
-        error instanceof Error ? error.message : "Failed to load FAQs",
-        "error"
-      );
+      showToast(error instanceof Error ? error.message : "Failed to load FAQs", "error");
     } finally {
       setLoading(false);
     }
-  };
+  }, [token, showToast]);
 
+  useEffect(() => { if (token) void fetchFAQs(); }, [token, fetchFAQs]);
+
+  /* ------------------ Debounce ------------------ */
   useEffect(() => {
-    if (token) {
-      fetchFAQs();
-    }
-  }, [token]);
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
-  // Filter FAQs
-  const filteredFaqs = faqs.filter((faq) => {
-    const matchesSearch =
-      faq.question.toLowerCase().includes(search.toLowerCase()) ||
-      faq.answer.toLowerCase().includes(search.toLowerCase());
-    const matchesCategory =
-      selectedCategory === "all" || faq.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
+  /* ------------------ Filter ------------------ */
+  const filteredFaqs = useMemo(() => {
+    return faqs.filter((faq) => {
+      const matchesSearch = faq.question.toLowerCase().includes(debouncedSearch.toLowerCase()) || faq.answer.toLowerCase().includes(debouncedSearch.toLowerCase());
+      const matchesCategory = selectedCategory === "all" || faq.category === selectedCategory;
+      return matchesSearch && matchesCategory;
+    });
+  }, [faqs, debouncedSearch, selectedCategory]);
 
-  // Create FAQ
+  /* ------------------ Stats ------------------ */
+  const stats = useMemo(() => {
+    const total = faqs.length;
+    const popular = faqs.filter(f => f.popular).length;
+    const views = faqs.reduce((sum, f) => sum + (f.views || 0), 0);
+    const yes = faqs.reduce((sum, f) => sum + (f.helpful?.yes || 0), 0);
+    const no = faqs.reduce((sum, f) => sum + (f.helpful?.no || 0), 0);
+    const helpfulRate = yes + no > 0 ? Math.round((yes / (yes + no)) * 100) : 0;
+    return { total, popular, views, helpfulRate, categories: new Set(faqs.map(f => f.category)).size };
+  }, [faqs]);
+
+  /* ------------------ CRUD ------------------ */
   const handleCreateFAQ = async (faqData: any) => {
     try {
-      const response = await fetch(`${API_ROOT_URL}/faqs`, {
+      const res = await fetch(`${API_ROOT_URL}/faqs`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(faqData),
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to create FAQ");
-      }
-
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to create FAQ");
       await fetchFAQs();
       setIsCreateModalOpen(false);
-      showToast("FAQ created successfully!", "success");
+      showToast("FAQ created successfully", "success");
     } catch (error: any) {
-      console.error("Failed to create FAQ:", error);
       showToast(error.message || "Failed to create FAQ", "error");
       throw error;
     }
   };
 
-  // Update FAQ
   const handleUpdateFAQ = async (faqData: any) => {
     if (!selectedFaq) return;
-
     try {
-      const response = await fetch(`${API_ROOT_URL}/faqs/${selectedFaq._id}`, {
+      const res = await fetch(`${API_ROOT_URL}/faqs/${selectedFaq._id}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(faqData),
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to update FAQ");
-      }
-
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to update FAQ");
       await fetchFAQs();
       setIsEditModalOpen(false);
       setSelectedFaq(null);
-      showToast("FAQ updated successfully!", "success");
+      showToast("FAQ updated successfully", "success");
     } catch (error: any) {
-      console.error("Failed to update FAQ:", error);
       showToast(error.message || "Failed to update FAQ", "error");
       throw error;
     }
   };
 
-  // Delete FAQ
   const handleDeleteFAQ = async () => {
     if (!selectedFaq) return;
-
     try {
-      const response = await fetch(`${API_ROOT_URL}/faqs/${selectedFaq._id}`, {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to delete FAQ");
-      }
-
+      const res = await fetch(`${API_ROOT_URL}/faqs/${selectedFaq._id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to delete FAQ");
       await fetchFAQs();
       setIsDeleteModalOpen(false);
       setSelectedFaq(null);
-      showToast("FAQ deleted successfully!", "success");
+      showToast("FAQ deleted successfully", "success");
     } catch (error: any) {
-      console.error("Failed to delete FAQ:", error);
       showToast(error.message || "Failed to delete FAQ", "error");
     }
   };
 
-  // Toggle popular status
   const togglePopular = async (faq: FAQ) => {
     try {
-      const response = await fetch(`${API_ROOT_URL}/faqs/${faq._id}`, {
+      const res = await fetch(`${API_ROOT_URL}/faqs/${faq._id}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({ popular: !faq.popular }),
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Failed to update FAQ");
-      }
-
+      if (!res.ok) throw new Error("Failed to update FAQ");
       await fetchFAQs();
       showToast(`FAQ ${!faq.popular ? "marked as popular" : "removed from popular"}`, "success");
     } catch (error: any) {
-      console.error("Failed to toggle popular:", error);
       showToast(error.message || "Failed to update FAQ", "error");
     }
   };
 
-  // Export to CSV
   const exportToCSV = () => {
     const headers = ["Question", "Category", "Popular", "Views", "Helpful Yes", "Helpful No", "Created Date"];
-    const csvData = filteredFaqs.map((faq) => [
-      faq.question,
-      faq.category,
-      faq.popular ? "Yes" : "No",
-      faq.views,
-      faq.helpful.yes,
-      faq.helpful.no,
-      new Date(faq.createdAt).toLocaleDateString(),
-    ]);
-
-    const csvContent = [
-      headers.join(","),
-      ...csvData.map((row) => row.join(",")),
-    ].join("\n");
-
+    const csvData = filteredFaqs.map((faq) => [faq.question, faq.category, faq.popular ? "Yes" : "No", faq.views, faq.helpful.yes, faq.helpful.no, new Date(faq.createdAt).toLocaleDateString()]);
+    const csvContent = [headers.join(","), ...csvData.map((row) => row.join(","))].join("\n");
     const blob = new Blob([csvContent], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -258,21 +200,22 @@ const Faq = () => {
     a.download = `faqs_${new Date().toISOString().split("T")[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    showToast("CSV exported successfully", "success");
   };
 
-  // Get category badge
-  const getCategoryBadge = (categoryId: string) => {
-    const category = categories.find(c => c.id === categoryId);
-    return category || categories[0];
-  };
-
+  /* ------------------ Render ------------------ */
   if (loading && faqs.length === 0) {
     return (
       <>
-        <PageMeta title="FAQs | Admin" description="Manage FAQs" />
+        <PageMeta title="FAQs | GamersBD Admin" description="Manage FAQs" />
         <PageBreadcrumb pageTitle="FAQ Management" />
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="w-8 h-8 border-4 border-purple-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
+          <div className="mx-auto max-w-7xl space-y-6">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              {Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />)}
+            </div>
+            <div className="h-96 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900" />
+          </div>
         </div>
       </>
     );
@@ -280,807 +223,386 @@ const Faq = () => {
 
   return (
     <>
-      <PageMeta title="FAQs | Admin" description="Manage FAQs" />
-      <PageBreadcrumb pageTitle="FAQ Management" />
+      <PageMeta title="FAQs | GamersBD Admin" description="Manage FAQs" />
 
-      {/* Toast Notification */}
+      {/* Toast */}
       {toast.show && (
-        <div className="fixed top-4 right-4 z-[100] p-4 rounded-lg shadow-lg transition-all transform animate-slide-in">
-          <div
-            className={`flex items-center gap-2 p-3 rounded-lg ${
-              toast.type === "success"
-                ? "bg-green-50 text-green-800 border border-green-200"
-                : "bg-red-50 text-red-800 border border-red-200"
-            }`}
-          >
-            <div className="flex-1">
-              <p className="text-sm font-medium">{toast.message}</p>
-            </div>
-            <button
-              onClick={() =>
-                setToast({ show: false, message: "", type: "success" })
-              }
-              className="text-admin-gray-400 hover:text-admin-gray-600"
-            >
-              ×
-            </button>
-          </div>
+        <div className={`fixed bottom-6 right-6 z-[100] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.type === "success" ? "bg-emerald-600" : "bg-rose-600"}`} style={{ animation: "toastIn .25s ease-out" }}>
+          {toast.type === "success" ? <CheckCircleIcon className="h-4 w-4" /> : <XCircleIcon className="h-4 w-4" />}
+          <span className="flex-1">{toast.message}</span>
+          <button onClick={() => setToast({ show: false, message: "", type: "success" })} className="rounded p-0.5 hover:bg-white/10"><XMarkIcon className="h-4 w-4" /></button>
         </div>
       )}
 
-      <div className="space-y-6">
-        {/* Header Stats */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-5">
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Total FAQs</p>
-            <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-              {faqs.length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Popular FAQs</p>
-            <p className="text-2xl font-bold text-yellow-600">
-              {faqs.filter((f) => f.popular).length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Total Views</p>
-            <p className="text-2xl font-bold text-blue-600">
-              {faqs.reduce((sum, f) => sum + (f.views || 0), 0)}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Helpful Rate</p>
-            <p className="text-2xl font-bold text-green-600">
-              {faqs.length > 0
-                ? Math.round(
-                    (faqs.reduce((sum, f) => sum + (f.helpful?.yes || 0), 0) /
-                      (faqs.reduce((sum, f) => sum + (f.helpful?.yes || 0), 0) +
-                        faqs.reduce((sum, f) => sum + (f.helpful?.no || 0), 0))) *
-                      100
-                  ) || 0
-                : 0}
-              %
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Categories</p>
-            <p className="text-2xl font-bold text-purple-600">
-              {new Set(faqs.map((f) => f.category)).size}
-            </p>
-          </div>
-        </div>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="mx-auto container p-4 sm:p-6 lg:p-8">
 
-        {/* Actions Bar */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-4">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            {/* Search */}
-            <div className="relative flex-1 max-w-md">
-              <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-admin-gray-400" />
-              <input
-                type="text"
-                placeholder="Search FAQs by question or answer..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-              />
+          {/* Header */}
+          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <ChatBubbleLeftRightIcon className="h-3.5 w-3.5" />
+                Support
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                FAQ Management
+              </h1>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Manage frequently asked questions to help your customers.
+              </p>
+            </div>
+            <button
+              onClick={() => setIsCreateModalOpen(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-700 hover:to-red-700"
+            >
+              <PlusIcon className="h-4 w-4" /> Create FAQ
+            </button>
+          </header>
+
+          {/* Stat Cards */}
+          <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard label="Total FAQs" value={stats.total} accent="bg-orange-500 text-orange-600" icon={<ChatBubbleLeftRightIcon className="h-5 w-5 text-orange-600" />} />
+            <StatCard label="Popular" value={stats.popular} accent="bg-amber-500 text-amber-600" icon={<StarIcon className="h-5 w-5 text-amber-600" />} />
+            <StatCard label="Total Views" value={stats.views} accent="bg-blue-500 text-blue-600" icon={<ViewsIcon className="h-5 w-5 text-blue-600" />} />
+            <StatCard label="Helpful Rate" value={`${stats.helpfulRate}%`} accent="bg-emerald-500 text-emerald-600" icon={<ThumbsUpIcon className="h-5 w-5 text-emerald-600" />} />
+            <StatCard label="Categories" value={stats.categories} accent="bg-violet-500 text-violet-600" icon={<ChatBubbleLeftRightIcon className="h-5 w-5 text-violet-600" />} />
+          </section>
+
+          {/* Filters */}
+          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search FAQs by question or answer…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                />
+                {search && (
+                  <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"><XMarkIcon className="h-4 w-4" /></button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={() => void fetchFAQs()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
+                  <ArrowPathIcon className="h-4 w-4" /> Refresh
+                </button>
+                <button onClick={exportToCSV} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                  <DocumentArrowDownIcon className="h-4 w-4" /> Export CSV
+                </button>
+              </div>
             </div>
 
-            {/* Filters and Actions */}
-            <div className="flex gap-2">
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-              >
-                <option value="all">All Categories</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
-
+            {/* Category Chips */}
+            <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
               <button
-                onClick={fetchFAQs}
-                className="p-2 bg-admin-gray-100 dark:bg-admin-gray-700 rounded-lg hover:bg-admin-gray-200 dark:hover:bg-admin-gray-600 transition"
-                title="Refresh"
+                onClick={() => setSelectedCategory("all")}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition ${selectedCategory === "all" ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"}`}
               >
-                <ArrowPathIcon className="w-5 h-5 text-admin-gray-600 dark:text-admin-gray-400" />
+                All
               </button>
-
-              <button
-                onClick={exportToCSV}
-                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-admin-white rounded-lg transition"
-              >
-                <DocumentArrowDownIcon className="w-5 h-5" />
-                Export CSV
-              </button>
-
-              <Button
-                onClick={() => setIsCreateModalOpen(true)}
-                className="flex items-center gap-2"
-              >
-                <PlusIcon className="w-5 h-5" />
-                Create FAQ
-              </Button>
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition ${selectedCategory === cat.id ? "bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900" : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"}`}
+                >
+                  {cat.name}
+                </button>
+              ))}
             </div>
-          </div>
-        </div>
+          </section>
 
-        {/* FAQs Table */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-admin-gray-50 dark:bg-admin-gray-900/50 border-y border-admin-gray-200 dark:border-admin-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Question
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Category
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Views
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Helpful
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Created
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
-                {filteredFaqs.length > 0 ? (
-                  filteredFaqs.map((faq) => {
-                    const category = getCategoryBadge(faq.category);
-                    return (
-                      <tr
-                        key={faq._id}
-                        className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors"
-                      >
-                        <td className="px-6 py-4">
-                          <div>
-                            <p className="text-sm font-medium text-admin-gray-900 dark:text-admin-white line-clamp-2">
-                              {faq.question}
-                            </p>
-                            <p className="text-xs text-admin-gray-500 dark:text-admin-gray-400 line-clamp-1 mt-1">
-                              {faq.answer.substring(0, 100)}...
-                            </p>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span
-                            className={`inline-flex px-2 py-1 text-xs rounded-full ${category.color}`}
-                          >
-                            {category.name}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => togglePopular(faq)}
-                              className={`px-2 py-1 text-xs rounded-full transition ${
-                                faq.popular
-                                  ? "bg-yellow-500/20 text-yellow-400 hover:bg-yellow-500/30"
-                                  : "bg-admin-gray-500/20 text-admin-gray-400 hover:bg-admin-gray-500/30"
-                              }`}
-                            >
-                              {faq.popular ? "Popular" : "Not Popular"}
-                            </button>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                          {faq.views || 0}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-green-500">
-                              👍 {faq.helpful?.yes || 0}
-                            </span>
-                            <span className="text-sm text-red-500">
-                              👎 {faq.helpful?.no || 0}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                          {new Date(faq.createdAt).toLocaleDateString()}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => {
-                                setSelectedFaq(faq);
-                                setIsViewModalOpen(true);
-                              }}
-                              className="p-1 text-green-600 hover:text-green-800 hover:bg-green-50 dark:text-green-400 dark:hover:text-green-300 dark:hover:bg-green-900/30 rounded-full transition"
-                              title="View FAQ"
-                            >
-                              <EyeIcon className="w-5 h-5" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                setSelectedFaq(faq);
-                                setIsEditModalOpen(true);
-                              }}
-                              className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/30 rounded-full transition"
-                              title="Edit FAQ"
-                            >
-                              <PencilIcon className="w-5 h-5" />
-                            </button>
-                            <button
-                              onClick={() => {
-                                setSelectedFaq(faq);
-                                setIsDeleteModalOpen(true);
-                              }}
-                              className="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30 rounded-full transition"
-                              title="Delete FAQ"
-                            >
-                              <TrashBinIcon className="w-5 h-5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center">
-                        <p className="text-admin-gray-500 dark:text-admin-gray-400 text-sm font-medium">
-                          {search || selectedCategory !== "all"
-                            ? "No FAQs found matching your filters"
-                            : "No FAQs yet"}
+          {/* Table */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="sticky top-0 z-10 bg-slate-50/80 backdrop-blur dark:bg-slate-900/80">
+                  <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="px-6 py-3.5">Question</th>
+                    <th className="px-6 py-3.5">Category</th>
+                    <th className="px-6 py-3.5">Status</th>
+                    <th className="px-6 py-3.5">Views</th>
+                    <th className="px-6 py-3.5">Helpful</th>
+                    <th className="px-6 py-3.5">Created</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredFaqs.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-16 text-center">
+                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
+                          <ChatBubbleLeftRightIcon className="h-7 w-7 text-slate-400" />
+                        </div>
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">
+                          {search || selectedCategory !== "all" ? "No FAQs match your filters" : "No FAQs yet"}
+                        </p>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                          {search || selectedCategory !== "all" ? "Try adjusting your search or category." : "Create your first FAQ to help customers."}
                         </p>
                         {(search || selectedCategory !== "all") && (
-                          <button
-                            onClick={() => {
-                              setSearch("");
-                              setSelectedCategory("all");
-                            }}
-                            className="mt-4 text-purple-400 hover:text-purple-300 text-sm"
-                          >
-                            Clear filters
-                          </button>
+                          <button onClick={() => { setSearch(""); setSelectedCategory("all"); }} className="mt-4 text-sm font-medium text-orange-600 hover:underline">Clear all filters</button>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredFaqs.map((faq) => {
+                      const cat = CATEGORIES.find(c => c.id === faq.category) || CATEGORIES[0];
+                      return (
+                        <tr key={faq._id} className="group transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                          <td className="px-6 py-4">
+                            <p className="text-sm font-medium text-slate-900 dark:text-white line-clamp-1">{faq.question}</p>
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 line-clamp-1">{faq.answer}</p>
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4">
+                            <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${cat.color}`}>{cat.name}</span>
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4">
+                            <button onClick={() => togglePopular(faq)} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset transition ${faq.popular ? "bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300" : "bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300"}`}>
+                              <StarIcon className={`h-3 w-3 ${faq.popular ? "fill-current" : ""}`} />
+                              {faq.popular ? "Popular" : "Normal"}
+                            </button>
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-600 dark:text-slate-300">{faq.views || 0}</td>
+                          <td className="whitespace-nowrap px-6 py-4 text-sm">
+                            <div className="flex items-center gap-2">
+                              <span className="text-emerald-600 dark:text-emerald-400">👍 {faq.helpful?.yes || 0}</span>
+                              <span className="text-slate-300 dark:text-slate-600">|</span>
+                              <span className="text-rose-600 dark:text-rose-400">👎 {faq.helpful?.no || 0}</span>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                            {new Date(faq.createdAt).toLocaleDateString()}
+                          </td>
+                          <td className="whitespace-nowrap px-6 py-4 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button onClick={() => { setSelectedFaq(faq); setIsViewModalOpen(true); }} className="rounded-lg p-2 text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-500/10" title="View"><EyeIcon className="h-4 w-4" /></button>
+                              <button onClick={() => { setSelectedFaq(faq); setIsEditModalOpen(true); }} className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10" title="Edit"><PencilSquareIcon className="h-4 w-4" /></button>
+                              <button onClick={() => { setSelectedFaq(faq); setIsDeleteModalOpen(true); }} className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10" title="Delete"><TrashIcon className="h-4 w-4" /></button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
 
-      {/* Create FAQ Modal */}
-      <CreateFAQModal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSave={handleCreateFAQ}
-      />
+      {/* Modals */}
+      <CreateFAQModal isOpen={isCreateModalOpen} onClose={() => setIsCreateModalOpen(false)} onSave={handleCreateFAQ} />
+      <EditFAQModal isOpen={isEditModalOpen} faq={selectedFaq} onClose={() => { setIsEditModalOpen(false); setSelectedFaq(null); }} onSave={handleUpdateFAQ} />
+      <ViewFAQModal isOpen={isViewModalOpen} faq={selectedFaq} onClose={() => { setIsViewModalOpen(false); setSelectedFaq(null); }} />
+      <DeleteFAQModal isOpen={isDeleteModalOpen} faq={selectedFaq} onClose={() => { setIsDeleteModalOpen(false); setSelectedFaq(null); }} onConfirm={handleDeleteFAQ} />
 
-      {/* Edit FAQ Modal */}
-      <EditFAQModal
-        isOpen={isEditModalOpen}
-        faq={selectedFaq}
-        onClose={() => {
-          setIsEditModalOpen(false);
-          setSelectedFaq(null);
-        }}
-        onSave={handleUpdateFAQ}
-      />
-
-      {/* View FAQ Modal */}
-      <ViewFAQModal
-        isOpen={isViewModalOpen}
-        faq={selectedFaq}
-        onClose={() => {
-          setIsViewModalOpen(false);
-          setSelectedFaq(null);
-        }}
-      />
-
-      {/* Delete FAQ Modal */}
-      <DeleteFAQModal
-        isOpen={isDeleteModalOpen}
-        faq={selectedFaq}
-        onClose={() => {
-          setIsDeleteModalOpen(false);
-          setSelectedFaq(null);
-        }}
-        onConfirm={handleDeleteFAQ}
-      />
+      <style>{`@keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }`}</style>
     </>
   );
-};
+}
 
-// Create FAQ Modal Component
-const CreateFAQModal = ({ isOpen, onClose, onSave }: any) => {
-  const [formData, setFormData] = useState({
-    question: "",
-    answer: "",
-    category: "orders",
-    popular: false,
-    order: 0,
-  });
+/* ---------------------------------------------------------------- */
+/* Small components                                                  */
+/* ---------------------------------------------------------------- */
+
+function StatCard({ label, value, accent, icon }: { label: string; value: React.ReactNode; accent: string; icon: React.ReactNode }) {
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
+      <div className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</p>
+        </div>
+        <div className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}>{icon}</div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- */
+/* Modals                                                            */
+/* ---------------------------------------------------------------- */
+
+function ModalShell({ isOpen, onClose, title, subtitle, children }: any) {
+  if (!isOpen) return null;
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+      <div className="flex w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
+        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+          <div>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
+          </div>
+          <button onClick={onClose} className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"><XMarkIcon className="h-5 w-5" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function CreateFAQModal({ isOpen, onClose, onSave }: any) {
+  const [formData, setFormData] = useState({ question: "", answer: "", category: "orders", popular: false, order: 0 });
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    try {
-      await onSave(formData);
-      setFormData({
-        question: "",
-        answer: "",
-        category: "orders",
-        popular: false,
-        order: 0,
-      });
-    } catch (error) {
-      console.error("Error saving FAQ:", error);
-    } finally {
-      setSaving(false);
-    }
+    try { await onSave(formData); setFormData({ question: "", answer: "", category: "orders", popular: false, order: 0 }); }
+    finally { setSaving(false); }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="fixed inset-0 bg-admin-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-4 pb-4 border-b border-admin-gray-200 dark:border-admin-gray-700">
-              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white">
-                Create New FAQ
-              </h3>
-              <button
-                onClick={onClose}
-                className="p-1 text-admin-gray-400 hover:text-admin-gray-600 rounded-full hover:bg-admin-gray-100 dark:hover:bg-admin-gray-700"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                  Question *
-                </label>
-                <textarea
-                  rows={2}
-                  value={formData.question}
-                  onChange={(e) =>
-                    setFormData({ ...formData, question: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                  placeholder="Enter the question"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                  Answer *
-                </label>
-                <textarea
-                  rows={6}
-                  value={formData.answer}
-                  onChange={(e) =>
-                    setFormData({ ...formData, answer: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                  placeholder="Enter the answer"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                    Category
-                  </label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) =>
-                      setFormData({ ...formData, category: e.target.value })
-                    }
-                    className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                    Order
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.order}
-                    onChange={(e) =>
-                      setFormData({ ...formData, order: parseInt(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                    placeholder="Display order"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={formData.popular}
-                    onChange={(e) =>
-                      setFormData({ ...formData, popular: e.target.checked })
-                    }
-                    className="rounded border-admin-gray-300 text-purple-600 focus:ring-purple-500"
-                  />
-                  <span className="text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                    Mark as Popular
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex gap-3 mt-6 pt-4 border-t border-admin-gray-200 dark:border-admin-gray-700">
-                <Button variant="outline" onClick={onClose} className="flex-1">
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={saving || !formData.question || !formData.answer}
-                  className="flex-1"
-                >
-                  {saving ? "Creating..." : "Create FAQ"}
-                </Button>
-              </div>
-            </form>
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Create New FAQ" subtitle="Add a new question and answer.">
+      <form onSubmit={handleSubmit} className="flex flex-col">
+        <div className="max-h-[60vh] overflow-y-auto p-6 space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Question *</label>
+            <textarea rows={2} value={formData.question} onChange={e => setFormData({ ...formData, question: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" required />
           </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Answer *</label>
+            <textarea rows={5} value={formData.answer} onChange={e => setFormData({ ...formData, answer: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Category</label>
+              <select value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })} className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                {CATEGORIES.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Order</label>
+              <input type="number" value={formData.order} onChange={e => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 pt-2">
+            <input type="checkbox" checked={formData.popular} onChange={e => setFormData({ ...formData, popular: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500" />
+            <span className="text-sm text-slate-700 dark:text-slate-300">Mark as Popular</span>
+          </label>
         </div>
-      </div>
-    </div>
+        <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4 dark:border-slate-800">
+          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" disabled={saving || !formData.question || !formData.answer} className="rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:from-orange-700 hover:to-red-700 disabled:opacity-60">{saving ? "Creating..." : "Create FAQ"}</button>
+        </div>
+      </form>
+    </ModalShell>
   );
-};
+}
 
-// Edit FAQ Modal Component
-const EditFAQModal = ({ isOpen, faq, onClose, onSave }: any) => {
-  const [formData, setFormData] = useState({
-    question: "",
-    answer: "",
-    category: "orders",
-    popular: false,
-    order: 0,
-  });
+function EditFAQModal({ isOpen, faq, onClose, onSave }: any) {
+  const [formData, setFormData] = useState({ question: "", answer: "", category: "orders", popular: false, order: 0 });
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (faq) {
-      setFormData({
-        question: faq.question || "",
-        answer: faq.answer || "",
-        category: faq.category || "orders",
-        popular: faq.popular || false,
-        order: faq.order || 0,
-      });
-    }
+    if (faq) setFormData({ question: faq.question || "", answer: faq.answer || "", category: faq.category || "orders", popular: faq.popular || false, order: faq.order || 0 });
   }, [faq]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    try {
-      await onSave(formData);
-    } catch (error) {
-      console.error("Error updating FAQ:", error);
-    } finally {
-      setSaving(false);
-    }
+    try { await onSave(formData); } finally { setSaving(false); }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="fixed inset-0 bg-admin-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-4 pb-4 border-b border-admin-gray-200 dark:border-admin-gray-700">
-              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white">
-                Edit FAQ
-              </h3>
-              <button
-                onClick={onClose}
-                className="p-1 text-admin-gray-400 hover:text-admin-gray-600 rounded-full hover:bg-admin-gray-100 dark:hover:bg-admin-gray-700"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                  Question *
-                </label>
-                <textarea
-                  rows={2}
-                  value={formData.question}
-                  onChange={(e) =>
-                    setFormData({ ...formData, question: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                  placeholder="Enter the question"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                  Answer *
-                </label>
-                <textarea
-                  rows={6}
-                  value={formData.answer}
-                  onChange={(e) =>
-                    setFormData({ ...formData, answer: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                  placeholder="Enter the answer"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                    Category
-                  </label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) =>
-                      setFormData({ ...formData, category: e.target.value })
-                    }
-                    className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-700 dark:text-admin-gray-300 mb-1">
-                    Order
-                  </label>
-                  <input
-                    type="number"
-                    value={formData.order}
-                    onChange={(e) =>
-                      setFormData({ ...formData, order: parseInt(e.target.value) || 0 })
-                    }
-                    className="w-full px-3 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                    placeholder="Display order"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-4">
-                <label className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={formData.popular}
-                    onChange={(e) =>
-                      setFormData({ ...formData, popular: e.target.checked })
-                    }
-                    className="rounded border-admin-gray-300 text-purple-600 focus:ring-purple-500"
-                  />
-                  <span className="text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                    Mark as Popular
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex gap-3 mt-6 pt-4 border-t border-admin-gray-200 dark:border-admin-gray-700">
-                <Button variant="outline" onClick={onClose} className="flex-1">
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={saving || !formData.question || !formData.answer}
-                  className="flex-1"
-                >
-                  {saving ? "Updating..." : "Update FAQ"}
-                </Button>
-              </div>
-            </form>
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Edit FAQ" subtitle="Update this question and answer.">
+      <form onSubmit={handleSubmit} className="flex flex-col">
+        <div className="max-h-[60vh] overflow-y-auto p-6 space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Question *</label>
+            <textarea rows={2} value={formData.question} onChange={e => setFormData({ ...formData, question: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" required />
           </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-// View FAQ Modal Component
-const ViewFAQModal = ({ isOpen, faq, onClose }: any) => {
-  if (!isOpen || !faq) return null;
-
-  const category = categories.find(c => c.id === faq.category) || categories[0];
-
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="fixed inset-0 bg-admin-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-            <div className="flex items-center justify-between mb-4 pb-4 border-b border-admin-gray-200 dark:border-admin-gray-700">
-              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white">
-                FAQ Details
-              </h3>
-              <button
-                onClick={onClose}
-                className="p-1 text-admin-gray-400 hover:text-admin-gray-600 rounded-full hover:bg-admin-gray-100 dark:hover:bg-admin-gray-700"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Answer *</label>
+            <textarea rows={5} value={formData.answer} onChange={e => setFormData({ ...formData, answer: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" required />
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Category</label>
+              <select value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })} className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                {CATEGORIES.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+              </select>
             </div>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                  Question
-                </label>
-                <p className="text-admin-gray-900 dark:text-admin-white font-medium">
-                  {faq.question}
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                  Answer
-                </label>
-                <div className="bg-admin-gray-50 dark:bg-admin-gray-900/50 rounded-lg p-4">
-                  <p className="text-admin-gray-700 dark:text-admin-gray-300 whitespace-pre-wrap">
-                    {faq.answer}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                    Category
-                  </label>
-                  <span className={`inline-flex px-2 py-1 text-xs rounded-full ${category.color}`}>
-                    {category.name}
-                  </span>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                    Status
-                  </label>
-                  <span className={`inline-flex px-2 py-1 text-xs rounded-full ${faq.popular ? "bg-yellow-500/20 text-yellow-400" : "bg-admin-gray-500/20 text-admin-gray-400"}`}>
-                    {faq.popular ? "Popular" : "Not Popular"}
-                  </span>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                    Views
-                  </label>
-                  <p className="text-admin-gray-900 dark:text-admin-white">{faq.views || 0}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                    Order
-                  </label>
-                  <p className="text-admin-gray-900 dark:text-admin-white">{faq.order || 0}</p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                    Helpful Votes
-                  </label>
-                  <div className="flex gap-3">
-                    <span className="text-green-500">👍 {faq.helpful?.yes || 0}</span>
-                    <span className="text-red-500">👎 {faq.helpful?.no || 0}</span>
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-admin-gray-500 dark:text-admin-gray-400 mb-1">
-                    Created Date
-                  </label>
-                  <p className="text-admin-gray-900 dark:text-admin-white">
-                    {new Date(faq.createdAt).toLocaleString()}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end mt-6 pt-4 border-t border-admin-gray-200 dark:border-admin-gray-700">
-              <Button onClick={onClose}>Close</Button>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Order</label>
+              <input type="number" value={formData.order} onChange={e => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
             </div>
           </div>
+          <label className="flex items-center gap-2 pt-2">
+            <input type="checkbox" checked={formData.popular} onChange={e => setFormData({ ...formData, popular: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500" />
+            <span className="text-sm text-slate-700 dark:text-slate-300">Mark as Popular</span>
+          </label>
+        </div>
+        <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4 dark:border-slate-800">
+          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Cancel</button>
+          <button type="submit" disabled={saving || !formData.question || !formData.answer} className="rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:from-orange-700 hover:to-red-700 disabled:opacity-60">{saving ? "Updating..." : "Save Changes"}</button>
+        </div>
+      </form>
+    </ModalShell>
+  );
+}
+
+function ViewFAQModal({ isOpen, faq, onClose }: any) {
+  if (!faq) return null;
+  const cat = CATEGORIES.find(c => c.id === faq.category) || CATEGORIES[0];
+  return (
+    <ModalShell isOpen={isOpen} onClose={onClose} title="FAQ Details">
+      <div className="max-h-[60vh] overflow-y-auto p-6 space-y-5">
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Question</label>
+          <p className="text-base font-medium text-slate-900 dark:text-white">{faq.question}</p>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Answer</label>
+          <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
+            <p className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">{faq.answer}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-4">
+          <div><label className="block text-xs font-medium text-slate-500">Category</label><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${cat.color}`}>{cat.name}</span></div>
+          <div><label className="block text-xs font-medium text-slate-500">Status</label><span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${faq.popular ? "bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{faq.popular ? "Popular" : "Normal"}</span></div>
+          <div><label className="block text-xs font-medium text-slate-500">Views</label><p className="mt-1 text-sm font-medium text-slate-900 dark:text-white">{faq.views || 0}</p></div>
+          <div><label className="block text-xs font-medium text-slate-500">Order</label><p className="mt-1 text-sm font-medium text-slate-900 dark:text-white">{faq.order || 0}</p></div>
+          <div><label className="block text-xs font-medium text-slate-500">Helpful Votes</label><div className="mt-1 flex gap-3 text-sm"><span className="text-emerald-600">👍 {faq.helpful?.yes || 0}</span><span className="text-rose-600">👎 {faq.helpful?.no || 0}</span></div></div>
+          <div><label className="block text-xs font-medium text-slate-500">Created</label><p className="mt-1 text-sm font-medium text-slate-900 dark:text-white">{new Date(faq.createdAt).toLocaleDateString()}</p></div>
         </div>
       </div>
-    </div>
+      <div className="flex items-center justify-end border-t border-slate-100 px-6 py-4 dark:border-slate-800">
+        <button onClick={onClose} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white dark:bg-white dark:text-slate-900">Close</button>
+      </div>
+    </ModalShell>
   );
-};
+}
 
-// Delete FAQ Modal Component
-const DeleteFAQModal = ({ isOpen, faq, onClose, onConfirm }: any) => {
+function DeleteFAQModal({ isOpen, faq, onClose, onConfirm }: any) {
   const [deleting, setDeleting] = useState(false);
-
+  if (!faq) return null;
   const handleConfirm = async () => {
     setDeleting(true);
-    try {
-      await onConfirm();
-    } catch (error) {
-      console.error("Error deleting FAQ:", error);
-    } finally {
-      setDeleting(false);
-    }
+    try { await onConfirm(); } finally { setDeleting(false); }
   };
-
-  if (!isOpen || !faq) return null;
-
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="fixed inset-0 bg-admin-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="fixed inset-0 overflow-y-auto">
-        <div className="flex min-h-full items-center justify-center p-4">
-          <div className="relative bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-xl max-w-md w-full p-6">
-            <div className="text-center">
-              <div className="mx-auto w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mb-4">
-                <TrashBinIcon className="w-6 h-6 text-red-600 dark:text-red-400" />
-              </div>
-              <h3 className="text-lg font-semibold text-admin-gray-900 dark:text-admin-white mb-2">
-                Delete FAQ
-              </h3>
-              <p className="text-admin-gray-500 dark:text-admin-gray-400 mb-4">
-                Are you sure you want to delete this FAQ?
-              </p>
-              <p className="text-sm text-admin-gray-600 dark:text-admin-gray-300 mb-6">
-                <strong>Question:</strong> {faq.question.substring(0, 100)}...
-              </p>
-              <p className="text-xs text-red-500 mb-6">
-                This action cannot be undone.
-              </p>
-              <div className="flex gap-3">
-                <button
-                  onClick={onClose}
-                  className="flex-1 px-4 py-2 border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleConfirm}
-                  disabled={deleting}
-                  className="flex-1 px-4 py-2 bg-red-600 hover:bg-red-700 text-admin-white rounded-lg transition disabled:opacity-50"
-                >
-                  {deleting ? "Deleting..." : "Delete"}
-                </button>
-              </div>
-            </div>
-          </div>
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Delete FAQ">
+      <div className="p-6">
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-500/10">
+          <TrashIcon className="h-7 w-7 text-rose-600 dark:text-rose-400" />
+        </div>
+        <p className="text-center text-sm text-slate-600 dark:text-slate-400">
+          Are you sure you want to delete this FAQ? This action cannot be undone.
+        </p>
+        <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+          <strong>Q:</strong> {faq.question.substring(0, 100)}...
         </div>
       </div>
-    </div>
+      <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4 dark:border-slate-800">
+        <button onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">Cancel</button>
+        <button onClick={handleConfirm} disabled={deleting} className="rounded-xl bg-rose-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:bg-rose-700 disabled:opacity-60">{deleting ? "Deleting..." : "Delete"}</button>
+      </div>
+    </ModalShell>
   );
-};
-
-export default Faq;
+}

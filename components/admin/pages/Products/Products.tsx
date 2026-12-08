@@ -1,21 +1,39 @@
 // pages/Products/Products.tsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { useAuth } from "../../context/AuthContext";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
-import Button from "../../components/ui/button/Button";
 import {
   ChevronUpDownIcon,
   DocumentPlusIcon,
   MagnifyingGlassIcon,
+  XMarkIcon,
+  ArrowPathIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+  SparklesIcon,
+  StarIcon,
+  CubeIcon,
+  FunnelIcon,
+  ArrowUpIcon,
+  ArrowDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
 } from "@heroicons/react/24/outline";
-import { PencilIcon, TrashBinIcon, EyeIcon, PlusIcon } from "../../icons";
+import {
+  PencilIcon,
+  TrashBinIcon,
+  EyeIcon,
+} from "../../icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DeleteProductModal from "./DeleteProductModal";
 
-// Product interface based on your API response
+/* ---------------------------------------------------------------- */
+/* Types                                                             */
+/* ---------------------------------------------------------------- */
+
 interface Product {
   _id: string;
   id: string;
@@ -33,7 +51,7 @@ interface Product {
   type: string;
   platform: string[];
   genre: string[];
-  brand: string;
+  brand: string | { name?: string };
   publisher: string;
   releaseDate: string;
   rating: string;
@@ -50,14 +68,8 @@ interface Product {
   soldCount: number;
   createdAt: string;
   updatedAt: string;
-  ageRange: {
-    min: number;
-    max: number;
-  };
-  players: {
-    min: number;
-    max: number;
-  };
+  ageRange: { min: number; max: number };
+  players: { min: number; max: number };
   dimensions: {
     length: number;
     width: number;
@@ -67,7 +79,7 @@ interface Product {
   weight: number;
   storageRequired: string;
   features: string[];
-  specifications: Record<string, any>;
+  specifications: Record<string, unknown>;
   metaTitle: string;
   metaDescription: string;
   metaKeywords: string[];
@@ -87,7 +99,37 @@ interface ProductsResponse {
   page: number;
   pages: number;
   data: Product[];
+  message?: string;
 }
+
+/* ---------------------------------------------------------------- */
+/* Helpers                                                           */
+/* ---------------------------------------------------------------- */
+
+const formatPrice = (
+  price: number | undefined | null,
+  currency: string = "BDT"
+) => {
+  const safe = Number(price);
+  if (!Number.isFinite(safe)) return `${currency} 0`;
+  return new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency: currency || "BDT",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(safe);
+};
+
+const formatDate = (s: string) =>
+  new Date(s).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+
+/* ---------------------------------------------------------------- */
+/* Main                                                              */
+/* ---------------------------------------------------------------- */
 
 export default function Products() {
   const { token } = useAuth();
@@ -96,580 +138,815 @@ export default function Products() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [platformFilter, setPlatformFilter] = useState<string>("all");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [availabilityFilter, setAvailabilityFilter] = useState<string>("all");
 
-  // Pagination
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [platformFilter, setPlatformFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [availabilityFilter, setAvailabilityFilter] = useState("all");
+
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [itemsPerPage] = useState(10);
 
-  // Sorting
   const [sortField, setSortField] = useState<keyof Product>("createdAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
 
-  // In your Products.tsx
-  const [deleteModal, setDeleteModal] = useState({
-    isOpen: false,
-    productId: null as string | null,
-    productName: "",
-  });
+  const [deleteModal, setDeleteModal] = useState<{
+    isOpen: boolean;
+    productId: string | null;
+    productName: string;
+  }>({ isOpen: false, productId: null, productName: "" });
 
-  // Toast notification
   const [toast, setToast] = useState<{
     show: boolean;
     message: string;
     type: "success" | "error";
-  }>({
-    show: false,
-    message: "",
-    type: "success",
-  });
+  }>({ show: false, message: "", type: "success" });
+  const toastTimer = useRef<number | null>(null);
 
-  const showToast = (message: string, type: "success" | "error") => {
-    setToast({ show: true, message, type });
-    setTimeout(() => {
-      setToast({ show: false, message: "", type: "success" });
-    }, 3000);
-  };
+  const showToast = useCallback(
+    (message: string, type: "success" | "error") => {
+      setToast({ show: true, message, type });
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(
+        () => setToast({ show: false, message: "", type: "success" }),
+        3200
+      );
+    },
+    []
+  );
 
-  // Fetch products
-  const fetchProducts = async () => {
+  /* ------------------------- fetch ------------------------- */
+  const fetchProducts = useCallback(async () => {
     if (!token) {
       setError("No authentication token found");
       setTimeout(() => router.push("/admin/signin"), 3000);
       return;
     }
-
     try {
       setLoading(true);
       setError(null);
 
-      // Build query string
-      const queryParams = new URLSearchParams({
+      const params = new URLSearchParams({
         page: currentPage.toString(),
         limit: itemsPerPage.toString(),
         sortBy: `${sortField}:${sortDirection}`,
       });
+      if (debouncedSearch) params.append("search", debouncedSearch);
+      if (platformFilter !== "all") params.append("platform", platformFilter);
+      if (typeFilter !== "all") params.append("type", typeFilter);
+      if (availabilityFilter !== "all")
+        params.append("availability", availabilityFilter);
 
-      if (search) {
-        queryParams.append("search", search);
-      }
-      if (platformFilter !== "all") {
-        queryParams.append("platform", platformFilter);
-      }
-      if (typeFilter !== "all") {
-        queryParams.append("type", typeFilter);
-      }
-      if (availabilityFilter !== "all") {
-        queryParams.append("availability", availabilityFilter);
-      }
-
-      const response = await fetch(
-        `${API_ROOT_URL}/products?${queryParams.toString()}`,
-        {
-          cache: "no-store",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
+      const res = await fetch(`${API_ROOT_URL}/products?${params}`, {
+        cache: "no-store",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-      );
+      });
 
-      const data: ProductsResponse = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          data.success === false
-            ? (data as any).message
-            : "Failed to fetch products",
-        );
-      }
+      const data: ProductsResponse = await res.json();
+      if (!res.ok) throw new Error(data.message || "Failed to fetch products");
 
-      setProducts(data.data);
-      setTotalPages(data.pages);
-      setTotalItems(data.total);
+      setProducts(data.data || []);
+      setTotalPages(data.pages || 1);
+      setTotalItems(data.total || 0);
     } catch (err) {
-      const errorMessage =
-        err instanceof Error ? err.message : "Failed to load products";
-      setError(errorMessage);
-      showToast(errorMessage, "error");
+      const msg = err instanceof Error ? err.message : "Failed to load products";
+      setError(msg);
+      showToast(msg, "error");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchProducts();
   }, [
     token,
     currentPage,
+    itemsPerPage,
     sortField,
     sortDirection,
+    debouncedSearch,
     platformFilter,
     typeFilter,
     availabilityFilter,
-    search,
+    router,
+    showToast,
   ]);
 
-  // Debounce search
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setCurrentPage(1); // Reset to first page on search
-    }, 500);
-    return () => clearTimeout(timer);
+    void fetchProducts();
+  }, [fetchProducts]);
+
+  /* ------------------ debounce search ------------------ */
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search);
+      setCurrentPage(1);
+    }, 300);
+    return () => clearTimeout(t);
   }, [search]);
 
-  // Handle sort
+  /* ------------------ reset page on filter ------------------ */
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [platformFilter, typeFilter, availabilityFilter, sortField, sortDirection]);
+
+  /* ------------------ stats ------------------ */
+  const stats = useMemo(
+    () => ({
+      inStock: products.filter((p) => p.availability === "in-stock").length,
+      onSale: products.filter((p) => p.isOnSale).length,
+      featured: products.filter((p) => p.isFeatured).length,
+    }),
+    [products]
+  );
+
+  /* ------------------ options ------------------ */
+  const allPlatforms = useMemo(
+    () => Array.from(new Set(products.flatMap((p) => p.platform))).sort(),
+    [products]
+  );
+  const allTypes = useMemo(
+    () => Array.from(new Set(products.map((p) => p.type))).sort(),
+    [products]
+  );
+
+  /* ------------------ CRUD ------------------ */
+  const handleDeleteClick = (product: Product) =>
+    setDeleteModal({
+      isOpen: true,
+      productId: product._id,
+      productName: product.name,
+    });
+
+  const confirmDelete = async () => {
+    if (!deleteModal.productId) return;
+    try {
+      const res = await fetch(
+        `${API_ROOT_URL}/products/${deleteModal.productId}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+      if (!res.ok) throw new Error("Failed to delete");
+      setProducts((prev) =>
+        prev.filter((p) => p._id !== deleteModal.productId)
+      );
+      setTotalItems((n) => Math.max(0, n - 1));
+      showToast("Product deleted successfully", "success");
+    } catch {
+      showToast("Failed to delete product", "error");
+    } finally {
+      setDeleteModal({ isOpen: false, productId: null, productName: "" });
+    }
+  };
+
   const handleSort = (field: keyof Product) => {
     if (field === sortField) {
-      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+      setSortDirection((d) => (d === "asc" ? "desc" : "asc"));
     } else {
       setSortField(field);
       setSortDirection("asc");
     }
   };
 
-  const formatPrice = (price: number | undefined | null, currency: string = "BDT") => {
-    const safePrice = Number(price);
-    if (!Number.isFinite(safePrice)) return `${currency} 0`;
-    return new Intl.NumberFormat("en-BD", {
-      style: "currency",
-      currency: currency || "BDT",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(safePrice);
-  };
-
-  // Format date
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const handleDeleteClick = (product: Product) => {
-    setDeleteModal({
-      isOpen: true,
-      productId: product._id,
-      productName: product.name,
-    });
-  };
-  const confirmDelete = async () => {
-    if (!deleteModal.productId) return;
-
-    try {
-      const response = await fetch(
-        `${API_ROOT_URL}/products/${deleteModal.productId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (!response.ok) throw new Error("Failed to delete");
-
-      // Remove from local state
-      setProducts(products.filter((p) => p._id !== deleteModal.productId));
-      showToast("Product deleted successfully", "success");
-      setDeleteModal({ isOpen: false, productId: null, productName: "" });
-    } catch (error) {
-      showToast("Failed to delete product", "error");
-    }
-  };
-  // Get all unique platforms for filter
-  const allPlatforms = [...new Set(products.flatMap((p) => p.platform))];
-
-  // Get all unique types for filter
-  const allTypes = [...new Set(products.map((p) => p.type))];
-
-  // Sort Icon Component
   const SortIcon = ({ field }: { field: keyof Product }) => {
-    if (sortField !== field) {
-      return <ChevronUpDownIcon className="w-4 h-4 ml-1 text-admin-gray-400" />;
-    }
-    return <span className="ml-1">{sortDirection === "asc" ? "↑" : "↓"}</span>;
+    if (sortField !== field)
+      return <ChevronUpDownIcon className="ml-1 h-3.5 w-3.5 text-slate-400" />;
+    return sortDirection === "asc" ? (
+      <ArrowUpIcon className="ml-1 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+    ) : (
+      <ArrowDownIcon className="ml-1 h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
+    );
   };
+
+  const hasActiveFilters =
+    search ||
+    platformFilter !== "all" ||
+    typeFilter !== "all" ||
+    availabilityFilter !== "all";
+
+  const clearFilters = () => {
+    setSearch("");
+    setPlatformFilter("all");
+    setTypeFilter("all");
+    setAvailabilityFilter("all");
+    setCurrentPage(1);
+  };
+
+  /* ------------------ render: loading ------------------ */
   if (loading && products.length === 0) {
     return (
       <>
-        <PageMeta
-          title="Products | GamersBD Admin"
-          description="Manage products"
-        />
+        <PageMeta title="Products | GamersBD Admin" description="Manage products" />
         <PageBreadcrumb pageTitle="Products" />
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+        <div className="min-h-screen bg-slate-50 p-6 lg:p-8 dark:bg-slate-950">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-28 animate-pulse rounded-2xl bg-white shadow-sm dark:bg-slate-900"
+                />
+              ))}
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="space-y-4">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <div key={i} className="flex items-center gap-4">
+                    <div className="h-12 w-12 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-700" />
+                    <div className="flex-1">
+                      <div className="h-4 w-48 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                      <div className="mt-1.5 h-3 w-24 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                    </div>
+                    <div className="h-4 w-20 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-4 w-24 animate-pulse rounded bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </>
     );
   }
 
+  /* ------------------ render: main ------------------ */
   return (
     <>
-      <PageMeta
-        title="Products | GamersBD Admin"
-        description="Manage products"
-      />
+      <PageMeta title="Products | GamersBD Admin" description="Manage products" />
       <PageBreadcrumb pageTitle="Products" />
 
-      {/* Toast Notification */}
+      {/* Toast */}
       {toast.show && (
         <div
-          className={`fixed top-4 right-4 z-[100] p-4 rounded-lg shadow-lg transition-all transform animate-slide-in ${toast.type === "success"
-              ? "bg-green-50 text-green-800 border border-green-200 dark:bg-green-900/30 dark:text-green-400 dark:border-green-800"
-              : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800"
+          className={`fixed bottom-6 right-6 z-[100] flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl ${toast.type === "success" ? "bg-emerald-600" : "bg-rose-600"
             }`}
+          style={{ animation: "toastIn .25s ease-out" }}
         >
-          <p className="text-sm font-medium">{toast.message}</p>
+          {toast.type === "success" ? (
+            <CheckCircleIcon className="h-4 w-4" />
+          ) : (
+            <XCircleIcon className="h-4 w-4" />
+          )}
+          <span className="flex-1">{toast.message}</span>
+          <button
+            onClick={() =>
+              setToast({ show: false, message: "", type: "success" })
+            }
+            className="rounded p-0.5 hover:bg-white/10"
+            aria-label="Dismiss"
+          >
+            <XMarkIcon className="h-4 w-4" />
+          </button>
         </div>
       )}
 
-      <div className="space-y-6">
-        {/* Header with Stats */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-              Total Products
-            </p>
-            <p className="text-2xl font-bold text-admin-gray-900 dark:text-admin-white">
-              {totalItems}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">In Stock</p>
-            <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-              {products.filter((p) => p.availability === "in-stock").length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">On Sale</p>
-            <p className="text-2xl font-bold text-purple-600 dark:text-purple-400">
-              {products.filter((p) => p.isOnSale).length}
-            </p>
-          </div>
-          <div className="bg-admin-white dark:bg-admin-gray-800 rounded-lg shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-6">
-            <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">Featured</p>
-            <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
-              {products.filter((p) => p.isFeatured).length}
-            </p>
-          </div>
-        </div>
-
-        {/* Filters and Search Bar */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 p-4">
-          {/* Filter Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 col-span-3">
-              <div className="relative flex-[2]">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-admin-gray-400" />
-                <input
-                  type="text"
-                  placeholder="Search all products by name, description, or SKU..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-3 text-base border border-admin-gray-300 dark:border-admin-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-admin-white dark:bg-admin-gray-700 text-admin-gray-900 dark:text-admin-white"
-                />
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+          {/* Header */}
+          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <CubeIcon className="h-3.5 w-3.5" />
+                Catalog
               </div>
-              <div>
-                <Link
-                  href="/admin/products/add"
-                  className="flex items-center justify-center px-4 py-2 text-sm font-medium text-admin-white rounded-lg bg-blue-500 hover:bg-blue-600 whitespace-nowrap"
-                >
-                  <DocumentPlusIcon className="w-4 h-4 mr-1" /> Add Product
-                </Link>
-              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                Products
+              </h1>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Manage your product catalog, pricing, and availability.
+              </p>
             </div>
-          </div>
-        </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => void fetchProducts()}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <ArrowPathIcon className="h-4 w-4" />
+                Refresh
+              </button>
+              <Link
+                href="/admin/products/add"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:from-orange-700 hover:to-red-700 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+              >
+                <DocumentPlusIcon className="h-4 w-4" />
+                Add Product
+              </Link>
+            </div>
+          </header>
 
-        {/* Products Table */}
-        <div className="bg-admin-white dark:bg-admin-gray-800 rounded-xl shadow-sm border border-admin-gray-200 dark:border-admin-gray-700 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-admin-gray-50 dark:bg-admin-gray-900/50 border-y border-admin-gray-200 dark:border-admin-gray-700">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Sl
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Product
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Brand
-                  </th>
-                  <th
-                    className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider cursor-pointer hover:text-admin-gray-700 dark:hover:text-admin-gray-300"
-                    onClick={() => handleSort("price")}
-                  >
-                    <div className="flex items-center">
-                      Price
-                      <SortIcon field="price" />
-                    </div>
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Platform
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Stock
-                  </th>
-                  <th
-                    className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider cursor-pointer hover:text-admin-gray-700 dark:hover:text-admin-gray-300"
-                    onClick={() => handleSort("soldCount")}
-                  >
-                    <div className="flex items-center">
-                      Sold
-                      <SortIcon field="soldCount" />
-                    </div>
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th
-                    className="px-6 py-3 text-left text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider cursor-pointer hover:text-admin-gray-700 dark:hover:text-admin-gray-300"
-                    onClick={() => handleSort("createdAt")}
-                  >
-                    <div className="flex items-center">
-                      Added
-                      <SortIcon field="createdAt" />
-                    </div>
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-admin-gray-500 dark:text-admin-gray-400 uppercase tracking-wider">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-admin-gray-200 dark:divide-admin-gray-700">
-                {products.length > 0 ? (
-                  products.map((product, index) => (
-                    <tr
-                      key={product._id}
-                      className="hover:bg-admin-gray-50 dark:hover:bg-admin-gray-700/50 transition-colors"
-                    >
-                      <td className="px-6 py-4 text-center text-admin-gray-600 dark:text-admin-gray-300">{index + 1}</td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 rounded-lg bg-admin-gray-100 dark:bg-admin-gray-700 overflow-hidden flex-shrink-0">
-                            {product.mainImage && (
-                              <img
-                                src={product.mainImage}
-                                alt={product.name}
-                                className="w-full h-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.src =
-                                    "https://via.placeholder.com/48?text=No+Image";
-                                }}
-                              />
-                            )}
-                          </div>
-                          <div>
-                            <div className="text-sm font-medium text-admin-gray-900 dark:text-admin-white">
-                              {product.name}
-                            </div>
-                            <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
-                              SKU: {product.sku}
-                            </div>
-                            {product.offerDisplay && (
-                              <span
-                                className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium mt-1"
-                                style={{
-                                  backgroundColor: `${product.offerBadgeColor}20`,
-                                  color: product.offerBadgeColor,
-                                }}
-                              >
-                                {product.offerBadge}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-admin-gray-900 dark:text-admin-white">
-                          {(product.brand as any)?.name ||
-                            product.brand ||
-                            "-"}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm">
-                          {product.isOnSale ? (
-                            <>
-                              <span className="text-admin-gray-900 dark:text-admin-white font-medium">
-                                {formatPrice(
-                                  product.finalPrice,
-                                  product.currency,
-                                )}
-                              </span>
-                              <span className="text-xs text-admin-gray-500 dark:text-admin-gray-400 line-through ml-2">
-                                {formatPrice(product.price, product.currency)}
-                              </span>
-                              <span className="text-xs text-green-600 dark:text-green-400 block">
-                                -{product.discountPercentage}%
-                              </span>
-                            </>
-                          ) : (
-                            <span className="text-admin-gray-900 dark:text-admin-white font-medium">
-                              {formatPrice(product.price, product.currency)}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex flex-wrap gap-1">
-                          {product.platform.map((p) => (
-                            <span
-                              key={p}
-                              className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400"
-                            >
-                              {p}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm">
-                          <span
-                            className={`font-medium ${product.stock > 10
-                                ? "text-green-600 dark:text-green-400"
-                                : product.stock > 0
-                                  ? "text-yellow-600 dark:text-yellow-400"
-                                  : "text-red-600 dark:text-red-400"
-                              }`}
-                          >
-                            {product.stock}
-                          </span>
-                          <span className="text-xs text-admin-gray-500 dark:text-admin-gray-400 ml-1">
-                            units
-                          </span>
-                        </div>
-                        <div className="text-xs text-admin-gray-500 dark:text-admin-gray-400">
-                          {product.availability === "in-stock" && "In Stock"}
-                          {product.availability === "out-of-stock" &&
-                            "Out of Stock"}
-                          {product.availability === "pre-order" && "Pre-Order"}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {product.soldCount}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          {product.isFeatured && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
-                              Featured
-                            </span>
-                          )}
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${product.isActive
-                                ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-                                : "bg-admin-gray-100 text-admin-gray-800 dark:bg-admin-gray-700 dark:text-admin-gray-400"
-                              }`}
-                          >
-                            {product.isActive ? "Active" : "Inactive"}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                        {formatDate(product.createdAt)}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={() =>
-                              router.push(`/product/${product._id}`)
-                            }
-                            className="p-1 text-admin-gray-600 hover:text-admin-gray-800 hover:bg-admin-gray-50 dark:text-admin-gray-400 dark:hover:text-admin-gray-300 dark:hover:bg-admin-gray-700/50 rounded-full transition"
-                            title="View product"
-                          >
-                            <EyeIcon className="w-5 h-5" />
-                          </button>
-                          <button
-                            onClick={() =>
-                              router.push(`/admin/edit-product/${product._id}`)
-                            }
-                            className="p-1 text-blue-600 hover:text-blue-800 hover:bg-blue-50 rounded-full"
-                          >
-                            <PencilIcon className="w-5 h-5" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteClick(product)}
-                            className="p-1 text-red-600 hover:text-red-800 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/30 rounded-full transition"
-                            title="Delete product"
-                          >
-                            <TrashBinIcon className="w-5 h-5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={10} className="px-6 py-12 text-center">
-                      <div className="flex flex-col items-center justify-center">
-                        <p className="text-admin-gray-500 dark:text-admin-gray-400 text-sm font-medium">
-                          No products found
-                        </p>
-                        <p className="text-admin-gray-400 dark:text-admin-gray-500 text-xs mt-1">
-                          Try adjusting your search or filters
-                        </p>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-6 py-4 border-t border-admin-gray-200 dark:border-admin-gray-700">
-              <div className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
-                Showing {(currentPage - 1) * itemsPerPage + 1} to{" "}
-                {Math.min(currentPage * itemsPerPage, totalItems)} of{" "}
-                {totalItems} products
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    setCurrentPage((prev) => Math.max(prev - 1, 1))
-                  }
-                  disabled={currentPage === 1}
-                >
-                  Previous
-                </Button>
-                <span className="px-4 py-2 text-sm text-admin-gray-700 dark:text-admin-gray-300">
-                  Page {currentPage} of {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-                  }
-                  disabled={currentPage === totalPages}
-                >
-                  Next
-                </Button>
-              </div>
+          {/* Error banner */}
+          {error && products.length > 0 && (
+            <div className="mb-6 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+              <XCircleIcon className="mt-0.5 h-4 w-4 flex-none" />
+              <span className="flex-1">{error}</span>
+              <button
+                onClick={() => void fetchProducts()}
+                className="rounded-md px-2 py-0.5 text-xs font-semibold underline"
+              >
+                Retry
+              </button>
             </div>
           )}
+
+          {/* Stats cards */}
+          <section className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              label="Total Products"
+              value={totalItems.toLocaleString()}
+              accent="bg-orange-500 text-orange-600"
+              icon={<CubeIcon className="h-5 w-5 text-orange-600" />}
+            />
+            <StatCard
+              label="In Stock"
+              value={stats.inStock.toLocaleString()}
+              accent="bg-emerald-500 text-emerald-600"
+              icon={<CheckCircleIcon className="h-5 w-5 text-emerald-600" />}
+            />
+            <StatCard
+              label="On Sale"
+              value={stats.onSale.toLocaleString()}
+              accent="bg-violet-500 text-violet-600"
+              icon={<SparklesIcon className="h-5 w-5 text-violet-600" />}
+            />
+            <StatCard
+              label="Featured"
+              value={stats.featured.toLocaleString()}
+              accent="bg-amber-500 text-amber-600"
+              icon={<StarIcon className="h-5 w-5 text-amber-600" />}
+            />
+          </section>
+
+          {/* Filters */}
+          <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search by name, description, or SKU…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500"
+                />
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
+                    aria-label="Clear search"
+                  >
+                    <XMarkIcon className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <SelectPill
+                  value={platformFilter}
+                  onChange={setPlatformFilter}
+                  options={[
+                    { value: "all", label: "All Platforms" },
+                    ...allPlatforms.map((p) => ({ value: p, label: p })),
+                  ]}
+                />
+                <SelectPill
+                  value={typeFilter}
+                  onChange={setTypeFilter}
+                  options={[
+                    { value: "all", label: "All Types" },
+                    ...allTypes.map((t) => ({ value: t, label: t })),
+                  ]}
+                />
+                <SelectPill
+                  value={availabilityFilter}
+                  onChange={setAvailabilityFilter}
+                  options={[
+                    { value: "all", label: "All Availability" },
+                    { value: "in-stock", label: "In Stock" },
+                    { value: "out-of-stock", label: "Out of Stock" },
+                    { value: "pre-order", label: "Pre-Order" },
+                  ]}
+                />
+                {hasActiveFilters && (
+                  <button
+                    onClick={clearFilters}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    <XMarkIcon className="h-3.5 w-3.5" />
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Table */}
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="sticky top-0 z-10 bg-slate-50/80 backdrop-blur dark:bg-slate-900/80">
+                  <tr className="text-left text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <th className="w-12 px-6 py-3.5">#</th>
+                    <th className="px-6 py-3.5">
+                      <button
+                        onClick={() => handleSort("name")}
+                        className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                      >
+                        Product <SortIcon field="name" />
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5">Brand</th>
+                    <th className="px-6 py-3.5">
+                      <button
+                        onClick={() => handleSort("price")}
+                        className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                      >
+                        Price <SortIcon field="price" />
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5">Platform</th>
+                    <th className="px-6 py-3.5">
+                      <button
+                        onClick={() => handleSort("stock")}
+                        className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                      >
+                        Stock <SortIcon field="stock" />
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5">
+                      <button
+                        onClick={() => handleSort("soldCount")}
+                        className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                      >
+                        Sold <SortIcon field="soldCount" />
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5">Status</th>
+                    <th className="px-6 py-3.5">
+                      <button
+                        onClick={() => handleSort("createdAt")}
+                        className="inline-flex items-center hover:text-slate-700 dark:hover:text-slate-200"
+                      >
+                        Added <SortIcon field="createdAt" />
+                      </button>
+                    </th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {products.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="px-6 py-16 text-center">
+                        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
+                          <CubeIcon className="h-7 w-7 text-slate-400" />
+                        </div>
+                        <p className="text-sm font-medium text-slate-900 dark:text-white">
+                          No products found
+                        </p>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                          {hasActiveFilters
+                            ? "Try adjusting your search or filters."
+                            : "Add your first product to get started."}
+                        </p>
+                        {hasActiveFilters ? (
+                          <button
+                            onClick={clearFilters}
+                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-md transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
+                          >
+                            <XMarkIcon className="h-4 w-4" /> Clear filters
+                          </button>
+                        ) : (
+                          <Link
+                            href="/admin/products/add"
+                            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-orange-500/20 transition hover:from-orange-700 hover:to-red-700"
+                          >
+                            <DocumentPlusIcon className="h-4 w-4" /> Add Product
+                          </Link>
+                        )}
+                      </td>
+                    </tr>
+                  ) : (
+                    products.map((product, index) => {
+                      const brandName =
+                        typeof product.brand === "object"
+                          ? product.brand?.name || "—"
+                          : product.brand || "—";
+                      const visiblePlatforms = product.platform.slice(0, 2);
+                      const extraPlatforms =
+                        product.platform.length - visiblePlatforms.length;
+
+                      return (
+                        <tr
+                          key={product._id}
+                          className="group transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                        >
+                          <td className="px-6 py-4 text-xs text-slate-400 dark:text-slate-500">
+                            {(currentPage - 1) * itemsPerPage + index + 1}
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="h-12 w-12 flex-none overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                                {product.mainImage ? (
+                                  <img
+                                    src={product.mainImage}
+                                    alt={product.name}
+                                    className="h-full w-full object-cover"
+                                    onError={(e) => {
+                                      (e.currentTarget as HTMLImageElement).src =
+                                        "https://placehold.co/48x48/f1f5f9/94a3b8?text=?";
+                                    }}
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center">
+                                    <CubeIcon className="h-5 w-5 text-slate-400" />
+                                  </div>
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                                  {product.name}
+                                </p>
+                                <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                  SKU: {product.sku}
+                                </p>
+                                {product.offerDisplay && (
+                                  <span
+                                    className="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                    style={{
+                                      backgroundColor: `${product.offerBadgeColor}1a`,
+                                      color: product.offerBadgeColor,
+                                    }}
+                                  >
+                                    {product.offerBadge}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
+                            {brandName}
+                          </td>
+
+                          <td className="px-6 py-4">
+                            {product.isOnSale ? (
+                              <div className="space-y-0.5">
+                                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                  {formatPrice(
+                                    product.finalPrice,
+                                    product.currency
+                                  )}
+                                </p>
+                                <p className="text-[11px] text-slate-500 line-through dark:text-slate-400">
+                                  {formatPrice(
+                                    product.price,
+                                    product.currency
+                                  )}
+                                </p>
+                                <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                                  -{product.discountPercentage}%
+                                </p>
+                              </div>
+                            ) : (
+                              <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                {formatPrice(product.price, product.currency)}
+                              </p>
+                            )}
+                          </td>
+
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap gap-1">
+                              {visiblePlatforms.map((p) => (
+                                <span
+                                  key={p}
+                                  className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30"
+                                >
+                                  {p}
+                                </span>
+                              ))}
+                              {extraPlatforms > 0 && (
+                                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                  +{extraPlatforms}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`h-2 w-2 flex-none rounded-full ${product.stock > 10
+                                    ? "bg-emerald-500"
+                                    : product.stock > 0
+                                      ? "bg-amber-500"
+                                      : "bg-rose-500"
+                                  }`}
+                              />
+                              <div>
+                                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                  {product.stock}{" "}
+                                  <span className="text-xs font-normal text-slate-500">
+                                    units
+                                  </span>
+                                </p>
+                                <p className="text-[11px] capitalize text-slate-500 dark:text-slate-400">
+                                  {product.availability.replace(/-/g, " ")}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
+                            {product.soldCount}
+                          </td>
+
+                          <td className="px-6 py-4">
+                            <div className="flex flex-wrap items-center gap-1">
+                              {product.isFeatured && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/30">
+                                  <StarIcon className="h-3 w-3" />
+                                  Featured
+                                </span>
+                              )}
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${product.isActive
+                                    ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30"
+                                    : "bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-500/30"
+                                  }`}
+                              >
+                                {product.isActive ? (
+                                  <CheckCircleIcon className="h-3 w-3" />
+                                ) : (
+                                  <XCircleIcon className="h-3 w-3" />
+                                )}
+                                {product.isActive ? "Active" : "Inactive"}
+                              </span>
+                            </div>
+                          </td>
+
+                          <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
+                            {formatDate(product.createdAt)}
+                          </td>
+
+                          <td className="px-6 py-4 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                onClick={() =>
+                                  router.push(`/product/${product._id}`)
+                                }
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                                title="View product"
+                                aria-label="View product"
+                              >
+                                <EyeIcon className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() =>
+                                  router.push(
+                                    `/admin/edit-product/${product._id}`
+                                  )
+                                }
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"
+                                title="Edit product"
+                                aria-label="Edit product"
+                              >
+                                <PencilIcon className="h-4 w-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteClick(product)}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10"
+                                title="Delete product"
+                                aria-label="Delete product"
+                              >
+                                <TrashBinIcon className="h-4 w-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            {totalItems > 0 && (
+              <div className="flex flex-col items-center justify-between gap-3 border-t border-slate-100 px-6 py-4 sm:flex-row dark:border-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Showing{" "}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {(currentPage - 1) * itemsPerPage + 1}–
+                    {Math.min(currentPage * itemsPerPage, totalItems)}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {totalItems}
+                  </span>{" "}
+                  products
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() =>
+                      setCurrentPage((p) => Math.max(1, p - 1))
+                    }
+                    disabled={currentPage === 1}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <ChevronLeftIcon className="h-3.5 w-3.5" /> Prev
+                  </button>
+                  <span className="px-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                    {currentPage} / {totalPages}
+                  </span>
+                  <button
+                    onClick={() =>
+                      setCurrentPage((p) => Math.min(totalPages, p + 1))
+                    }
+                    disabled={currentPage === totalPages}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Next <ChevronRightIcon className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
-        {/* Add the Delete Modal at the end of your component, before the closing fragment */}
-        <DeleteProductModal
-          isOpen={deleteModal.isOpen}
-          productName={deleteModal.productName}
-          onClose={() =>
-            setDeleteModal({ isOpen: false, productId: null, productName: "" })
-          }
-          onConfirm={confirmDelete}
-        />
       </div>
+
+      {/* Delete modal */}
+      <DeleteProductModal
+        isOpen={deleteModal.isOpen}
+        productName={deleteModal.productName}
+        onClose={() =>
+          setDeleteModal({ isOpen: false, productId: null, productName: "" })
+        }
+        onConfirm={confirmDelete}
+      />
+
+      <style>{`
+        @keyframes toastIn {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </>
   );
 }
+
+/* ---------------------------------------------------------------- */
+/* Small components                                                  */
+/* ---------------------------------------------------------------- */
+
+const StatCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  accent: string;
+  icon: React.ReactNode;
+}> = ({ label, value, accent, icon }) => (
+  <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
+    <div
+      className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`}
+    />
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          {label}
+        </p>
+        <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          {value}
+        </p>
+      </div>
+      <div
+        className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}
+      >
+        {icon}
+      </div>
+    </div>
+  </div>
+);
+
+const SelectPill: React.FC<{
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+}> = ({ value, onChange, options }) => (
+  <div className="relative">
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3 pr-8 text-sm font-medium text-slate-700 transition focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+    <FunnelIcon className="pointer-events-none absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+  </div>
+);

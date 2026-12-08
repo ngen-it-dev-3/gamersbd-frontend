@@ -1,45 +1,55 @@
 import Link from "next/link";
+import { HomeIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 
 interface BreadcrumbProps {
   pageTitle: string;
+  /** Optional small caption above the title */
+  caption?: string;
+  /** Optional custom home label (default: "Home") */
+  homeLabel?: string;
+  /** Optional custom home href (default: "/") */
+  homeHref?: string;
 }
 
-const PageBreadcrumb: React.FC<BreadcrumbProps> = ({ pageTitle }) => {
+const PageBreadcrumb: React.FC<BreadcrumbProps> = ({
+  pageTitle,
+  caption,
+  homeLabel = "Home",
+  homeHref = "/",
+}) => {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-      <h2
-        className="text-xl font-semibold text-admin-gray-800 dark:text-admin-white/90"
-        x-text="pageName"
-      >
-        {pageTitle}
-      </h2>
-      <nav>
-        <ol className="flex items-center gap-1.5">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+      {/* Title block */}
+      <div className="min-w-0">
+        {caption && (
+          <p className="mb-1 text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {caption}
+          </p>
+        )}
+        <h2 className="truncate text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+          {pageTitle}
+        </h2>
+      </div>
+
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="shrink-0">
+        <ol className="flex items-center gap-1 text-sm">
           <li>
             <Link
-              className="inline-flex items-center gap-1.5 text-sm text-admin-gray-500 dark:text-admin-gray-400"
-              href="/"
+              href={homeHref}
+              className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
-              Home
-              <svg
-                className="stroke-current"
-                width="17"
-                height="16"
-                viewBox="0 0 17 16"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M6.0765 12.667L10.2432 8.50033L6.0765 4.33366"
-                  stroke=""
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <HomeIcon className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{homeLabel}</span>
             </Link>
           </li>
-          <li className="text-sm text-admin-gray-800 dark:text-admin-white/90">
+          <li aria-hidden="true" className="text-slate-300 dark:text-slate-600">
+            <ChevronRightIcon className="h-3.5 w-3.5" />
+          </li>
+          <li
+            aria-current="page"
+            className="truncate font-medium text-slate-900 dark:text-white"
+          >
             {pageTitle}
           </li>
         </ol>
