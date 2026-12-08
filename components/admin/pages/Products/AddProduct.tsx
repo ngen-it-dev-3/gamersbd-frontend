@@ -3,7 +3,6 @@ import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { API_ROOT_URL } from "@/services/apiBase";
 import { uploadImage } from "@/services/imageUpload.service";
 import { useAuth } from "../../context/AuthContext";
-import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
 import ProductVariantsEditor, {
   type ProductVariantForm,

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
-import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
 import { useAuth } from "../../context/AuthContext";
 import {
