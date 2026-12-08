@@ -22,7 +22,6 @@ import {
   ChevronDownIcon,
 } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
-import PageBreadcrumb from "../../components/common/PageBreadCrumb";
 import PageMeta from "../../components/common/PageMeta";
 import AddBrandModal from "./AddBrandModal";
 import EditBrandModal from "./EditBrandModal";
