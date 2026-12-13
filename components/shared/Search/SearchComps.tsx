@@ -23,6 +23,7 @@ import {
   Loader2
 } from "lucide-react";
 import { debounce } from "lodash";
+import { resolveImageSource } from "@/services/imageFallback";
 
 interface Product {
   _id: string;
@@ -30,7 +31,9 @@ interface Product {
   slug: string;
   description: string;
   shortDescription: string;
-  images: string[];
+  images?: unknown[];
+  mainImage?: unknown;
+  image?: unknown;
   price: number;
   finalPrice: number;
   discount: number;
@@ -240,7 +243,9 @@ const SearchComps = () => {
     // Safely extract all values
     const productName = safeToString(product.name);
     const productSlug = safeToString(product.slug);
-    const productImage = product.images?.[0] || "https://placehold.co/400x400/1a1a1a/ffffff?text=No+Image";
+    const productImage = resolveImageSource(
+      product.mainImage || product.images?.[0] || product.image,
+    );
     const productDiscount = safePrice(product.discount);
     const productPrice = safePrice(product.price);
     const productFinalPrice = safePrice(product.finalPrice) || productPrice;
@@ -250,7 +255,7 @@ const SearchComps = () => {
     const description = safeToString(product.shortDescription) || safeToString(product.description);
     
     return (
-      <Link href={`/product/${productSlug}`} className="group">
+      <Link href={`/product/${productSlug || product._id}`} className="group">
         <div className="bg-gray-900 rounded-xl overflow-hidden border border-gray-800 hover:border-orange-500/50 transition-all duration-300 hover:transform hover:scale-105">
           <div className="relative">
             <img

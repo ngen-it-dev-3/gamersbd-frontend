@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
+import { getRefundMetrics } from "./orderMetrics";
 import { toast } from "react-hot-toast";
 import PageMeta from "../../components/common/PageMeta";
 import { useAuth } from "../../context/AuthContext";
@@ -42,9 +43,11 @@ interface AfterSalesRequest {
   refundApprovedAt?: string;
   refundInitiatedAt?: string;
   refundExpectedBy?: string;
+  refundAmount?: number;
   order: {
     _id: string;
     orderNumber: string;
+    total?: number;
     payment: { method: string };
     user: { name?: string; email?: string };
   };
@@ -177,6 +180,9 @@ const fmtDate = (s?: string) =>
     })
     : "";
 
+const fmtCurrency = (amount: number) =>
+  `৳${amount.toLocaleString("en-BD", { maximumFractionDigits: 0 })}`;
+
 const isFinalStatus = (status: string) =>
   ["completed", "rejected"].includes(status);
 
@@ -306,21 +312,19 @@ export default function AfterSalesRequests() {
   }, [searchTerm]);
 
   /* ----------------------- stats --------------------------- */
-  const stats = useMemo(
-    () => ({
+  const stats = useMemo(() => {
+    const refunds = getRefundMetrics(requests);
+    return {
       total: requests.length,
       inReview: requests.filter(
         (r) =>
           !isFinalStatus(r.status) &&
           ["requested", "approved", "inspection", "repairing"].includes(r.status)
       ).length,
-      refunds: requests.filter((r) =>
-        ["refund_approved", "refund_initiated"].includes(r.status)
-      ).length,
+      refunds,
       completed: requests.filter((r) => r.status === "completed").length,
-    }),
-    [requests]
-  );
+    };
+  }, [requests]);
 
   /* --------------------- filtering ------------------------- */
   const filteredRequests = useMemo(() => {
@@ -459,11 +463,11 @@ export default function AfterSalesRequests() {
                   accent="bg-amber-500 text-amber-600"
                 />
                 <StatCard
-                  label="Refund Flow"
-                  value={stats.refunds.toLocaleString()}
+                  label="Refunded Revenue"
+                  value={fmtCurrency(stats.refunds.amount)}
                   icon={<RotateCcw className="h-5 w-5 text-rose-600" />}
                   accent="bg-rose-500 text-rose-600"
-                  hint="Approved or initiated"
+                  hint={`${stats.refunds.count.toLocaleString()} refunds initiated`}
                 />
                 <StatCard
                   label="Completed"

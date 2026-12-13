@@ -290,7 +290,7 @@ export default function RecentOrders() {
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </button>
           <Link
-            href="/admin/orders"
+            href="/admin/all-orders"
             className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-medium text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
           >
             View All <ArrowRight className="h-3.5 w-3.5" />

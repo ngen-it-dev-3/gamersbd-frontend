@@ -113,6 +113,30 @@ const formatProductPrice = (price: number, currency = "BDT") =>
     maximumFractionDigits: 2,
   }).format(price);
 
+const getVideoEmbedUrl = (videoUrl: string): string | null => {
+  try {
+    const url = new URL(videoUrl);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+
+    const host = url.hostname.replace(/^www\./, "");
+    let videoId: string | undefined;
+    if (host === "youtu.be") {
+      videoId = url.pathname.split("/").filter(Boolean)[0];
+    } else if (host === "youtube.com" || host === "m.youtube.com") {
+      videoId =
+        url.pathname === "/watch"
+          ? url.searchParams.get("v") || undefined
+          : url.pathname.match(/^\/(?:embed|shorts)\/([^/]+)/)?.[1];
+    }
+
+    return videoId
+      ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}`
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 const detectBase64Mime = (cleanBase64: string): string => {
   if (cleanBase64.startsWith("/9j/")) return "image/jpeg";
   if (cleanBase64.startsWith("iVBORw0KGgo")) return "image/png";
@@ -659,6 +683,7 @@ const ProductDetails = () => {
       stock: availableStock,
       inStock: availableStock > 0,
       image: mainImgSrc,
+      platform: product.platform?.length === 1 ? product.platform[0] : undefined,
       variantId: selectedVariant?._id,
       variantLabel:
         selectedVariant?.label ||
@@ -691,6 +716,7 @@ const ProductDetails = () => {
         stock: availableStock,
         inStock: availableStock > 0,
         image: mainImgSrc,
+        platform: product.platform?.length === 1 ? product.platform[0] : undefined,
         variantId: selectedVariant?._id,
         variantLabel:
           selectedVariant?.label ||
@@ -882,16 +908,32 @@ const ProductDetails = () => {
             {!!product.videos?.length && (
               <div className="space-y-3">
                 {product.videos.map((videoUrl) => (
-                  <video
-                    key={videoUrl}
-                    controls
-                    preload="metadata"
-                    className="w-full rounded-xl border border-gray-800 bg-black"
-                    aria-label={`${product.name} product video`}
-                  >
-                    <source src={videoUrl} />
-                    Your browser does not support product video playback.
-                  </video>
+                  getVideoEmbedUrl(videoUrl) ? (
+                    <div
+                      key={videoUrl}
+                      className="aspect-video overflow-hidden rounded-xl border border-gray-800 bg-black"
+                    >
+                      <iframe
+                        src={getVideoEmbedUrl(videoUrl) || undefined}
+                        title={`${product.name} product video`}
+                        className="h-full w-full"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        allowFullScreen
+                      />
+                    </div>
+                  ) : (
+                    <video
+                      key={videoUrl}
+                      src={videoUrl}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="w-full rounded-xl border border-gray-800 bg-black"
+                      aria-label={`${product.name} product video`}
+                    >
+                      Your browser does not support product video playback.
+                    </video>
+                  )
                 ))}
               </div>
             )}

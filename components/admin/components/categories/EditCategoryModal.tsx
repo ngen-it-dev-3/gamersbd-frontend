@@ -229,6 +229,9 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
   const [bannerPreview, setBannerPreview] = useState<string>("");
   const [uploadingImage, setUploadingImage] = useState(false);
   const [uploadingBanner, setUploadingBanner] = useState(false);
+  const [uploadingLandingImageId, setUploadingLandingImageId] = useState<
+    string | null
+  >(null);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
@@ -247,6 +250,48 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
         ),
       },
     }));
+  };
+
+  const handleLandingSectionImageUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    sectionId: string,
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (
+      !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(
+        file.type,
+      )
+    ) {
+      alert("Please upload a valid image file (JPEG, PNG, WEBP, or GIF)");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      alert("Image size must be less than 2MB");
+      event.target.value = "";
+      return;
+    }
+
+    setUploadingLandingImageId(sectionId);
+    try {
+      const imageUrl = await uploadImage(file);
+      setFormData((previous) => ({
+        ...previous,
+        landingPage: {
+          ...previous.landingPage,
+          sections: previous.landingPage.sections.map((section) =>
+            section.id === sectionId ? { ...section, image: imageUrl } : section,
+          ),
+        },
+      }));
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Failed to upload image");
+    } finally {
+      setUploadingLandingImageId(null);
+      event.target.value = "";
+    }
   };
 
   const moveLandingSection = (index: number, offset: -1 | 1) => {
@@ -485,7 +530,8 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
 
   if (!isOpen || !category) return null;
 
-  const isBusy = saving || uploadingImage || uploadingBanner;
+  const isBusy =
+    saving || uploadingImage || uploadingBanner || uploadingLandingImageId !== null;
 
   const navItems: Array<{
     key: ModalSectionKey;
@@ -1179,6 +1225,24 @@ const EditCategoryModal: React.FC<EditCategoryModalProps> = ({
                               }
                               className={compactInputCls}
                             />
+                          </label>
+
+                          <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                            Upload section image
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/gif"
+                              disabled={isBusy}
+                              onChange={(event) =>
+                                handleLandingSectionImageUpload(event, section.id)
+                              }
+                              className="mt-1 block w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-orange-700 hover:file:bg-orange-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:file:bg-slate-800 dark:file:text-orange-300"
+                            />
+                            {uploadingLandingImageId === section.id && (
+                              <span className="mt-1 block text-[11px] text-orange-600 dark:text-orange-400">
+                                Uploading image…
+                              </span>
+                            )}
                           </label>
 
                           <label className="text-xs font-bold text-slate-700 dark:text-slate-300 sm:col-span-2">

@@ -29,6 +29,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DeleteProductModal from "./DeleteProductModal";
+import { getProductPriceDisplay } from "@/services/admin/productPricing";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -461,12 +462,12 @@ export default function Products() {
               accent="bg-orange-500 text-orange-600"
               icon={<CubeIcon className="h-5 w-5 text-orange-600" />}
             />
-            <StatCard
+            {/* <StatCard
               label="In Stock"
               value={stats.inStock.toLocaleString()}
               accent="bg-emerald-500 text-emerald-600"
               icon={<CheckCircleIcon className="h-5 w-5 text-emerald-600" />}
-            />
+            /> */}
             <StatCard
               label="On Sale"
               value={stats.onSale.toLocaleString()}
@@ -638,6 +639,7 @@ export default function Products() {
                       const visiblePlatforms = product.platform.slice(0, 2);
                       const extraPlatforms =
                         product.platform.length - visiblePlatforms.length;
+                      const priceDisplay = getProductPriceDisplay(product);
 
                       return (
                         <tr
@@ -693,27 +695,21 @@ export default function Products() {
                           </td>
 
                           <td className="px-6 py-4">
-                            {product.isOnSale ? (
+                            {priceDisplay.isDiscounted ? (
                               <div className="space-y-0.5">
                                 <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                  {formatPrice(
-                                    product.finalPrice,
-                                    product.currency
-                                  )}
+                                  {formatPrice(priceDisplay.currentPrice, product.currency)}
                                 </p>
                                 <p className="text-[11px] text-slate-500 line-through dark:text-slate-400">
-                                  {formatPrice(
-                                    product.price,
-                                    product.currency
-                                  )}
+                                  {formatPrice(priceDisplay.originalPrice, product.currency)}
                                 </p>
                                 <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                  -{product.discountPercentage}%
+                                  -{priceDisplay.discountPercentage}%
                                 </p>
                               </div>
                             ) : (
                               <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                {formatPrice(product.price, product.currency)}
+                                {formatPrice(priceDisplay.originalPrice, product.currency)}
                               </p>
                             )}
                           </td>
@@ -798,7 +794,7 @@ export default function Products() {
                                 onClick={() =>
                                   router.push(`/product/${product._id}`)
                                 }
-                                className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                                className="rounded-lg p-2 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
                                 title="View product"
                                 aria-label="View product"
                               >

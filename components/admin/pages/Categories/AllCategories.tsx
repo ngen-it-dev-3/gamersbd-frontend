@@ -2,6 +2,10 @@ import React, { useState, useMemo, useEffect, useCallback, useRef } from "react"
 import { API_ROOT_URL } from "@/services/apiBase";
 import { getStoredAuthToken } from "@/services/imageUpload.service";
 import {
+  matchesCategoryLevel,
+  sortCategoriesByHierarchy,
+} from "@/services/admin/categoryHierarchy";
+import {
   MagnifyingGlassIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -166,7 +170,9 @@ const AllCategories: React.FC = () => {
     }
 
     if (levelFilter !== "all") {
-      result = result.filter((c) => c.level === parseInt(levelFilter));
+      result = result.filter((category) =>
+        matchesCategoryLevel(category, levelFilter)
+      );
     }
 
     if (sortConfig.key) {
@@ -186,15 +192,7 @@ const AllCategories: React.FC = () => {
         return 0;
       });
     } else if (showHierarchy) {
-      result.sort((a, b) => {
-        if (!a.parent && b.parent) return -1;
-        if (a.parent && !b.parent) return 1;
-        if (a.parent && b.parent) {
-          const c = a.parent.name.localeCompare(b.parent.name);
-          if (c !== 0) return c;
-        }
-        return a.name.localeCompare(b.name);
-      });
+      result = sortCategoriesByHierarchy(result);
     } else {
       result.sort((a, b) => a.name.localeCompare(b.name));
     }
@@ -237,8 +235,8 @@ const AllCategories: React.FC = () => {
   const stats = useMemo(
     () => ({
       total: categories.length,
-      parents: categories.filter((c) => c.level === 0).length,
-      children: categories.filter((c) => c.level === 1).length,
+      parents: categories.filter((category) => !category.parent).length,
+      children: categories.filter((category) => Boolean(category.parent)).length,
       withDesc: categories.filter((c) => c.description).length,
     }),
     [categories]
@@ -518,25 +516,29 @@ const AllCategories: React.FC = () => {
             label="Total Categories"
             value={stats.total}
             accent="bg-blue-500 text-blue-600"
-            icon={<Squares2X2Icon className="h-5 w-5 text-blue-600" />}
+            icon={<Squares2X2Icon className="h-5 w-5 text-blue-700 dark:text-blue-300" />}
+            iconBackground="bg-blue-50 dark:bg-blue-500/15"
           />
           <StatCard
             label="Parent Categories"
             value={stats.parents}
             accent="bg-violet-500 text-violet-600"
-            icon={<FolderIcon className="h-5 w-5 text-violet-600" />}
+            icon={<FolderIcon className="h-5 w-5 text-violet-700 dark:text-violet-300" />}
+            iconBackground="bg-violet-50 dark:bg-violet-500/15"
           />
           <StatCard
             label="Child Categories"
             value={stats.children}
             accent="bg-emerald-500 text-emerald-600"
-            icon={<DocumentIcon className="h-5 w-5 text-emerald-600" />}
+            icon={<DocumentIcon className="h-5 w-5 text-emerald-700 dark:text-emerald-300" />}
+            iconBackground="bg-emerald-50 dark:bg-emerald-500/15"
           />
           <StatCard
             label="With Description"
             value={stats.withDesc}
             accent="bg-orange-500 text-orange-600"
-            icon={<QueueListIcon className="h-5 w-5 text-orange-600" />}
+            icon={<QueueListIcon className="h-5 w-5 text-orange-700 dark:text-orange-300" />}
+            iconBackground="bg-orange-50 dark:bg-orange-500/15"
           />
         </section>
 
@@ -830,7 +832,8 @@ const StatCard: React.FC<{
   value: number;
   accent: string;
   icon: React.ReactNode;
-}> = ({ label, value, accent, icon }) => (
+  iconBackground: string;
+}> = ({ label, value, accent, icon, iconBackground }) => (
   <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
     <div
       className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`}
@@ -844,9 +847,7 @@ const StatCard: React.FC<{
           {value}
         </p>
       </div>
-      <div
-        className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}
-      >
+      <div className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${iconBackground}`}>
         {icon}
       </div>
     </div>

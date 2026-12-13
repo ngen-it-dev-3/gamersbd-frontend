@@ -8,6 +8,10 @@ import { ChevronRight, Loader2, Star, ShoppingCart, Eye, Heart } from "lucide-re
 import axios from "axios";
 import { Toaster, toast } from "react-hot-toast";
 import AddToCartButton from "../../../../components/ui/AddToCartButton";
+import {
+  NO_IMAGE_FALLBACK,
+  resolveImageSource,
+} from "@/services/imageFallback";
 
 interface Category {
   _id: string;
@@ -25,8 +29,9 @@ interface Product {
   price: number;
   discountPrice?: number;
   originalPrice?: number;
-  images?: string[];
-  mainImage?: string;
+  images?: unknown[];
+  mainImage?: unknown;
+  image?: unknown;
   rating?: number;
   reviewCount?: number;
   stock?: number;
@@ -43,6 +48,7 @@ const CategoryPage = () => {
   const [subCategoryProducts, setSubCategoryProducts] = useState<{
     [key: string]: Product[];
   }>({});
+  const [productsLoading, setProductsLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -93,18 +99,21 @@ const CategoryPage = () => {
     if (categorySlug) fetchCategory();
   }, [categorySlug]);
 
-  // Fetch products for all subcategories
+  // Products may be assigned directly to this category, not only its children.
   const fetchAllSubCategoryProducts = useCallback(async () => {
+    if (!category) return;
+    setProductsLoading(true);
     try {
       const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
       const results: { [key: string]: Product[] } = {};
+      const categoriesToLoad = [category, ...subcategories];
 
       await Promise.all(
-        subcategories.map(async (sub) => {
+        categoriesToLoad.map(async (sub) => {
           try {
             const res = await axios.get(`${API_URL}/api/categories/${sub._id}/products`);
             if (res.data.success) {
-              results[sub._id] = res.data.data.map((p: any) => ({
+              results[sub._id] = (Array.isArray(res.data.data) ? res.data.data : []).map((p: any) => ({
                 ...p,
                 finalPrice: formatPrice(p.discountPrice || p.price),
                 originalPrice: p.originalPrice ? formatPrice(p.originalPrice) : formatPrice(p.price),
@@ -124,14 +133,23 @@ const CategoryPage = () => {
       setSubCategoryProducts(results);
     } catch (error) {
       console.error("Error fetching subcategory products", error);
+    } finally {
+      setProductsLoading(false);
     }
-  }, [subcategories]);
+  }, [category, subcategories]);
 
   useEffect(() => {
-    if (subcategories.length > 0) {
+    if (category) {
       fetchAllSubCategoryProducts();
     }
-  }, [subcategories, fetchAllSubCategoryProducts]);
+  }, [category, fetchAllSubCategoryProducts]);
+
+  const categoryProducts = category
+    ? subCategoryProducts[category._id] || []
+    : [];
+  const hasProducts =
+    categoryProducts.length > 0 ||
+    subcategories.some((sub) => (subCategoryProducts[sub._id] || []).length > 0);
 
   // Loading state
   if (loading) {
@@ -187,6 +205,22 @@ const CategoryPage = () => {
 
       {/* Subcategories and Products */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        {categoryProducts.length > 0 && (
+          <section className="mb-12">
+            <div className="border-b border-gray-800 pb-4 mb-6">
+              <h2 className="text-2xl font-bold text-white">Products</h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {categoryProducts.map((product) => (
+                <ProductCard
+                  key={product._id}
+                  product={product}
+                  onQuickView={setSelectedProduct}
+                />
+              ))}
+            </div>
+          </section>
+        )}
         {subcategories.map((sub) => {
           const products = subCategoryProducts[sub._id] || [];
           
@@ -215,9 +249,14 @@ const CategoryPage = () => {
           );
         })}
 
-        {subcategories.length === 0 && (
+        {!hasProducts && !productsLoading && subcategories.length === 0 && (
           <div className="text-center py-16 bg-[#2a2a2a] rounded-2xl border border-gray-800">
-            <p className="text-gray-400">No subcategories found</p>
+            <p className="text-gray-400">No products or subcategories found</p>
+          </div>
+        )}
+        {productsLoading && !hasProducts && (
+          <div className="flex justify-center py-12" role="status">
+            <Loader2 className="h-8 w-8 animate-spin text-purple-500" />
           </div>
         )}
       </div>
@@ -237,7 +276,9 @@ const ProductCard = ({ product, onQuickView }: { product: Product; onQuickView: 
   const originalPrice = product.originalPrice || product.price;
   const discount = getDiscountPercent(originalPrice, finalPrice);
   const rating = product.rating || 0;
-  const imageUrl = product.images?.[0] || product.mainImage || "https://via.placeholder.com/300";
+  const imageUrl = resolveImageSource(
+    product.images?.[0] || product.mainImage || product.image,
+  );
 
   return (
     <div
@@ -251,6 +292,11 @@ const ProductCard = ({ product, onQuickView }: { product: Product; onQuickView: 
           <img
             src={imageUrl}
             alt={product.name}
+            onError={(event) => {
+              if (event.currentTarget.getAttribute("src") !== NO_IMAGE_FALLBACK) {
+                event.currentTarget.src = NO_IMAGE_FALLBACK;
+              }
+            }}
             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
           />
           
@@ -356,7 +402,9 @@ const QuickViewModal = ({ product, onClose }: { product: Product; onClose: () =>
   const finalPrice = product.finalPrice || product.discountPrice || product.price;
   const originalPrice = product.originalPrice || product.price;
   const discount = getDiscountPercent(originalPrice, finalPrice);
-  const imageUrl = product.images?.[0] || product.mainImage || "https://via.placeholder.com/300";
+  const imageUrl = resolveImageSource(
+    product.images?.[0] || product.mainImage || product.image,
+  );
 
   useEffect(() => {
     setIsVisible(true);
@@ -395,7 +443,16 @@ const QuickViewModal = ({ product, onClose }: { product: Product; onClose: () =>
           <div className="grid md:grid-cols-2 gap-8 p-8">
             {/* Image */}
             <div className="relative aspect-square rounded-xl overflow-hidden bg-[#1a1a1a]">
-              <img src={imageUrl} alt={product.name} className="w-full h-full object-cover" />
+              <img
+                src={imageUrl}
+                alt={product.name}
+                onError={(event) => {
+                  if (event.currentTarget.getAttribute("src") !== NO_IMAGE_FALLBACK) {
+                    event.currentTarget.src = NO_IMAGE_FALLBACK;
+                  }
+                }}
+                className="w-full h-full object-cover"
+              />
               {discount > 0 && (
                 <div className="absolute top-2 left-2 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full">
                   -{discount}%
