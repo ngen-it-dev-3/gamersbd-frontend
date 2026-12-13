@@ -13,11 +13,13 @@ export interface OrderItem {
     price: number;
     discountPrice?: number;
     images: string[];
+    mainImage?: string;
+    image?: string;
     slug: string;
     sku?: string;
   };
   quantity: number;
-  platform: string;
+  platform?: string;
   priceAtTime: number;
 }
 

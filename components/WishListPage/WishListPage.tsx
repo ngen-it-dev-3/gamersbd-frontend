@@ -2,10 +2,15 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Trash2, ShoppingCart, Heart, ChevronRight, AlertCircle } from "lucide-react";
+import {
+  Trash2,
+  ShoppingCart,
+  Heart,
+  ChevronRight,
+  AlertCircle,
+  Star,
+} from "lucide-react";
 
-// Sample wishlist data structure
 interface WishlistItem {
   id: string;
   productId: string;
@@ -26,17 +31,11 @@ const WishListPage = () => {
   const [loading, setLoading] = useState(true);
   const [selectedItems, setSelectedItems] = useState<string[]>([]);
 
-  // Fetch wishlist items (replace with your actual API call)
   useEffect(() => {
     const fetchWishlist = async () => {
       setLoading(true);
       try {
-        // Simulate API call - Replace with your actual API
-        // const response = await fetch('/api/wishlist');
-        // const data = await response.json();
-        
-        // Sample data
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        await new Promise((resolve) => setTimeout(resolve, 1000));
         const sampleData: WishlistItem[] = [
           {
             id: "1",
@@ -107,11 +106,8 @@ const WishListPage = () => {
 
   const removeFromWishlist = async (itemId: string) => {
     try {
-      // Replace with your actual API call
-      // await fetch(`/api/wishlist/${itemId}`, { method: 'DELETE' });
-      
-      setWishlistItems(prev => prev.filter(item => item.id !== itemId));
-      setSelectedItems(prev => prev.filter(id => id !== itemId));
+      setWishlistItems((prev) => prev.filter((item) => item.id !== itemId));
+      setSelectedItems((prev) => prev.filter((id) => id !== itemId));
     } catch (error) {
       console.error("Error removing item:", error);
     }
@@ -119,15 +115,7 @@ const WishListPage = () => {
 
   const addToCart = async (item: WishlistItem) => {
     if (!item.inStock) return;
-    
     try {
-      // Replace with your actual API call
-      // await fetch('/api/cart', {
-      //   method: 'POST',
-      //   body: JSON.stringify({ productId: item.productId, quantity: 1 })
-      // });
-      
-      // Show success toast/notification
       console.log(`Added ${item.name} to cart`);
     } catch (error) {
       console.error("Error adding to cart:", error);
@@ -135,18 +123,18 @@ const WishListPage = () => {
   };
 
   const moveAllToCart = () => {
-    wishlistItems.forEach(item => {
+    wishlistItems.forEach((item) => {
       if (item.inStock) {
-        addToCart(item);
+        void addToCart(item);
       }
     });
   };
 
   const toggleSelectItem = (itemId: string) => {
-    setSelectedItems(prev =>
+    setSelectedItems((prev) =>
       prev.includes(itemId)
-        ? prev.filter(id => id !== itemId)
-        : [...prev, itemId]
+        ? prev.filter((id) => id !== itemId)
+        : [...prev, itemId],
     );
   };
 
@@ -154,26 +142,36 @@ const WishListPage = () => {
     if (selectedItems.length === wishlistItems.length) {
       setSelectedItems([]);
     } else {
-      setSelectedItems(wishlistItems.map(item => item.id));
+      setSelectedItems(wishlistItems.map((item) => item.id));
     }
   };
 
   const removeSelected = () => {
-    setWishlistItems(prev => prev.filter(item => !selectedItems.includes(item.id)));
+    setWishlistItems((prev) =>
+      prev.filter((item) => !selectedItems.includes(item.id)),
+    );
     setSelectedItems([]);
   };
 
   const totalItems = wishlistItems.length;
   const totalPrice = wishlistItems.reduce((sum, item) => sum + item.price, 0);
+  const inStockCount = wishlistItems.filter((item) => item.inStock).length;
+  const allSelected =
+    wishlistItems.length > 0 && selectedItems.length === wishlistItems.length;
 
   if (loading) {
     return (
-      <div id="wishlist-root" className="min-h-screen bg-gray-50 dark:bg-gray-900">
-        <div className="max-w-7xl mx-auto px-4 py-8">
-          <div className="flex items-center justify-center min-h-[400px]">
+      <div
+        id="wishlist-root"
+        className="min-h-screen bg-[#f8fafc] text-[#0f172a] transition-colors duration-300 dark:bg-[#020617] dark:text-[#f8fafc]"
+      >
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+          <div className="flex min-h-[400px] items-center justify-center">
             <div className="text-center">
-              <div className="loading loading-spinner loading-lg text-orange-500"></div>
-              <p className="mt-4 text-gray-600 dark:text-gray-400">Loading your wishlist...</p>
+              <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-orange-500/30 border-t-orange-500" />
+              <p className="mt-4 text-sm text-[#475569] dark:text-[#94a3b8]">
+                Loading your wishlist...
+              </p>
             </div>
           </div>
         </div>
@@ -183,28 +181,35 @@ const WishListPage = () => {
 
   if (wishlistItems.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-        <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] transition-colors duration-300 dark:bg-[#020617] dark:text-[#f8fafc]">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
           {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-6">
-            <Link href="/" className="hover:text-orange-500">Home</Link>
-            <ChevronRight className="w-4 h-4" />
-            <span className="text-gray-900 dark:text-white">Wishlist</span>
+          <div className="mb-6 flex items-center gap-2 text-sm text-[#475569] dark:text-[#94a3b8]">
+            <Link href="/" className="hover:text-orange-600 dark:hover:text-orange-400">
+              Home
+            </Link>
+            <ChevronRight className="h-4 w-4" />
+            <span className="font-medium text-[#0f172a] dark:text-[#ffffff]">
+              Wishlist
+            </span>
           </div>
 
           {/* Empty State */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-12 text-center">
+          <div className="rounded-2xl border border-[#e2e8f0] bg-[#ffffff] p-12 text-center shadow-sm dark:border-[#1e293b] dark:bg-[#0f172a]">
             <div className="flex flex-col items-center justify-center">
-              <div className="w-24 h-24 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mb-6">
-                <Heart className="w-12 h-12 text-gray-400 dark:text-gray-500" />
+              <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-[#f1f5f9] dark:bg-[#1e293b]">
+                <Heart className="h-12 w-12 text-[#64748b] dark:text-[#94a3b8]" />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+              <h2 className="mb-2 text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
                 Your wishlist is empty
               </h2>
-              <p className="text-gray-600 dark:text-gray-400 mb-6">
+              <p className="mb-6 text-[#475569] dark:text-[#94a3b8]">
                 Save your favorite items here and come back to them anytime.
               </p>
-              <Link href="/shop" className="btn btn-primary bg-orange-500 hover:bg-orange-600 border-none text-white">
+              <Link
+                href="/shop"
+                className="inline-flex items-center justify-center rounded-lg bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+              >
                 Start Shopping
               </Link>
             </div>
@@ -215,93 +220,110 @@ const WishListPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
-      <div className="max-w-7xl mx-auto px-4 py-8">
+    <div className="min-h-screen bg-[#f8fafc] text-[#0f172a] transition-colors duration-300 dark:bg-[#020617] dark:text-[#f8fafc]">
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         {/* Breadcrumb */}
-        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-6">
-          <Link href="/" className="hover:text-orange-500">Home</Link>
-          <ChevronRight className="w-4 h-4" />
-          <span className="text-gray-900 dark:text-white">Wishlist</span>
+        <div className="mb-6 flex items-center gap-2 text-sm text-[#475569] dark:text-[#94a3b8]">
+          <Link href="/" className="hover:text-orange-600 dark:hover:text-orange-400">
+            Home
+          </Link>
+          <ChevronRight className="h-4 w-4" />
+          <span className="font-medium text-[#0f172a] dark:text-[#ffffff]">
+            Wishlist
+          </span>
         </div>
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+        <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+            <h1 className="text-3xl font-bold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
               My Wishlist
-              <span className="text-sm font-normal text-gray-500 dark:text-gray-400 ml-2">
-                ({totalItems} {totalItems === 1 ? 'item' : 'items'})
+              <span className="ml-2 text-sm font-normal text-[#64748b] dark:text-[#94a3b8]">
+                ({totalItems} {totalItems === 1 ? "item" : "items"})
               </span>
             </h1>
-            <p className="text-gray-600 dark:text-gray-400 mt-1">
-              Products you've saved for later
+            <p className="mt-1 text-sm text-[#475569] dark:text-[#94a3b8]">
+              Products you&apos;ve saved for later
             </p>
           </div>
-          
-          <div className="flex gap-3">
+
+          <div className="flex flex-wrap gap-3">
             {selectedItems.length > 0 && (
               <button
+                type="button"
                 onClick={removeSelected}
-                className="btn btn-outline btn-error gap-2"
+                className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
               >
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="h-4 w-4" />
                 Remove ({selectedItems.length})
               </button>
             )}
             <button
+              type="button"
               onClick={moveAllToCart}
-              className="btn btn-primary bg-orange-500 hover:bg-orange-600 border-none text-white gap-2"
+              className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
             >
-              <ShoppingCart className="w-4 h-4" />
+              <ShoppingCart className="h-4 w-4" />
               Move All to Cart
             </button>
           </div>
         </div>
 
         {/* Wishlist Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
+        <div className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm dark:border-[#1e293b] dark:bg-[#0f172a]">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Items</p>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">{totalItems}</p>
+                <p className="text-sm text-[#64748b] dark:text-[#94a3b8]">
+                  Total Items
+                </p>
+                <p className="text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
+                  {totalItems}
+                </p>
               </div>
-              <Heart className="w-8 h-8 text-orange-500" />
+              <Heart className="h-8 w-8 text-orange-500" />
             </div>
           </div>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm dark:border-[#1e293b] dark:bg-[#0f172a]">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Value</p>
-                <p className="text-2xl font-bold text-gray-900 dark:text-white">
+                <p className="text-sm text-[#64748b] dark:text-[#94a3b8]">
+                  Total Value
+                </p>
+                <p className="text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
                   ${totalPrice.toFixed(2)}
                 </p>
               </div>
-              <ShoppingCart className="w-8 h-8 text-orange-500" />
+              <ShoppingCart className="h-8 w-8 text-orange-500" />
             </div>
           </div>
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm dark:border-[#1e293b] dark:bg-[#0f172a]">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-500 dark:text-gray-400 text-sm">In Stock</p>
-                <p className="text-2xl font-bold text-green-600 dark:text-green-400">
-                  {wishlistItems.filter(item => item.inStock).length}
+                <p className="text-sm text-[#64748b] dark:text-[#94a3b8]">
+                  In Stock
+                </p>
+                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                  {inStockCount}
                 </p>
               </div>
-              <div className="badge badge-success">Available</div>
+              <span className="rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                Available
+              </span>
             </div>
           </div>
         </div>
 
         {/* Wishlist Items */}
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden">
+        <div className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-[#ffffff] shadow-sm dark:border-[#1e293b] dark:bg-[#0f172a]">
           {/* Desktop Table Header */}
-          <div className="hidden md:grid grid-cols-12 gap-4 p-4 bg-gray-50 dark:bg-gray-700/50 border-b border-gray-200 dark:border-gray-700">
-            <div className="col-span-1">
+          <div className="hidden grid-cols-12 gap-4 border-b border-[#e2e8f0] bg-[#f8fafc] p-4 text-xs font-semibold uppercase tracking-wide text-[#475569] dark:border-[#1e293b] dark:bg-[#1e293b]/50 dark:text-[#94a3b8] md:grid">
+            <div className="col-span-1 flex items-center">
               <input
                 type="checkbox"
-                className="checkbox checkbox-sm"
-                checked={selectedItems.length === wishlistItems.length}
+                aria-label="Select all wishlist items"
+                className="h-4 w-4 rounded border-[#cbd5e1] text-orange-500 focus:ring-orange-500 dark:border-[#475569] dark:bg-[#020617]"
+                checked={allSelected}
                 onChange={toggleSelectAll}
               />
             </div>
@@ -312,18 +334,19 @@ const WishListPage = () => {
           </div>
 
           {/* Items List */}
-          <div className="divide-y divide-gray-200 dark:divide-gray-700">
+          <div className="divide-y divide-[#e2e8f0] dark:divide-[#1e293b]">
             {wishlistItems.map((item) => (
               <div
                 key={item.id}
-                className="p-4 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                className="p-4 transition-colors hover:bg-[#f8fafc] dark:hover:bg-[#1e293b]/30"
               >
-                <div className="flex flex-col md:grid md:grid-cols-12 gap-4">
+                <div className="flex flex-col gap-4 md:grid md:grid-cols-12">
                   {/* Select Checkbox */}
-                  <div className="flex items-start md:items-center md:col-span-1">
+                  <div className="flex items-start md:col-span-1 md:items-center">
                     <input
                       type="checkbox"
-                      className="checkbox checkbox-sm"
+                      aria-label={`Select ${item.name}`}
+                      className="h-4 w-4 rounded border-[#cbd5e1] text-orange-500 focus:ring-orange-500 dark:border-[#475569] dark:bg-[#020617]"
                       checked={selectedItems.includes(item.id)}
                       onChange={() => toggleSelectItem(item.id)}
                     />
@@ -331,40 +354,35 @@ const WishListPage = () => {
 
                   {/* Product Info */}
                   <div className="flex gap-4 md:col-span-5">
-                    <div className="flex-shrink-0 w-24 h-24 bg-gray-100 dark:bg-gray-700 rounded-lg overflow-hidden">
+                    <div className="h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-[#e2e8f0] bg-[#f1f5f9] dark:border-[#334155] dark:bg-[#1e293b]">
                       <img
                         src={item.image}
                         alt={item.name}
-                        className="w-full h-full object-cover"
+                        className="h-full w-full object-cover"
                       />
                     </div>
                     <div className="flex-1">
                       <Link href={`/product/${item.slug}`}>
-                        <h3 className="font-semibold text-gray-900 dark:text-white hover:text-orange-500 transition-colors line-clamp-2">
+                        <h3 className="line-clamp-2 font-semibold text-[#0f172a] transition-colors hover:text-orange-600 dark:text-[#ffffff] dark:hover:text-orange-400">
                           {item.name}
                         </h3>
                       </Link>
-                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                      <p className="mt-1 text-sm text-[#64748b] dark:text-[#94a3b8]">
                         {item.brand}
                       </p>
-                      <div className="flex items-center gap-2 mt-2">
-                        <div className="rating rating-xs">
-                          {[...Array(5)].map((_, i) => (
-                            <input
-                              key={i}
-                              type="radio"
-                              name={`rating-${item.id}`}
-                              className={`mask mask-star-2 ${
-                                i < Math.floor(item.rating)
-                                  ? "bg-orange-400"
-                                  : "bg-gray-300 dark:bg-gray-600"
-                              }`}
-                              defaultChecked={i < Math.floor(item.rating)}
-                              disabled
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <div className="flex items-center gap-0.5">
+                          {[0, 1, 2, 3, 4].map((idx) => (
+                            <Star
+                              key={idx}
+                              className={`h-3.5 w-3.5 ${idx < Math.floor(item.rating)
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-[#cbd5e1] dark:text-[#475569]"
+                                }`}
                             />
                           ))}
                         </div>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">
+                        <span className="text-xs text-[#64748b] dark:text-[#94a3b8]">
                           ({item.reviewCount})
                         </span>
                       </div>
@@ -372,56 +390,58 @@ const WishListPage = () => {
                   </div>
 
                   {/* Price */}
-                  <div className="md:col-span-2 flex flex-col items-start md:items-end justify-center">
-                    <div className="text-lg font-bold text-gray-900 dark:text-white">
+                  <div className="flex flex-col items-start justify-center md:col-span-2 md:items-end">
+                    <div className="text-lg font-bold text-[#0f172a] dark:text-[#ffffff]">
                       ${item.price.toFixed(2)}
                     </div>
                     {item.originalPrice && (
-                      <div className="text-sm text-gray-400 dark:text-gray-500 line-through">
-                        ${item.originalPrice.toFixed(2)}
-                      </div>
-                    )}
-                    {item.originalPrice && (
-                      <div className="text-xs text-green-600 dark:text-green-400">
-                        Save ${(item.originalPrice - item.price).toFixed(2)}
-                      </div>
+                      <>
+                        <div className="text-sm text-[#94a3b8] line-through dark:text-[#64748b]">
+                          ${item.originalPrice.toFixed(2)}
+                        </div>
+                        <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                          Save ${(item.originalPrice - item.price).toFixed(2)}
+                        </div>
+                      </>
                     )}
                   </div>
 
                   {/* Stock Status */}
-                  <div className="md:col-span-2 flex items-center justify-center">
+                  <div className="flex items-center justify-start md:col-span-2 md:justify-center">
                     {item.inStock ? (
-                      <div className="badge badge-success gap-1">
-                        <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
                         In Stock
-                      </div>
+                      </span>
                     ) : (
-                      <div className="badge badge-error gap-1">
-                        <AlertCircle className="w-3 h-3" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-100 px-2.5 py-1 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300">
+                        <AlertCircle className="h-3 w-3" />
                         Out of Stock
-                      </div>
+                      </span>
                     )}
                   </div>
 
                   {/* Actions */}
-                  <div className="md:col-span-2 flex items-center justify-end gap-2">
+                  <div className="flex items-center justify-end gap-2 md:col-span-2">
                     <button
-                      onClick={() => addToCart(item)}
+                      type="button"
+                      onClick={() => void addToCart(item)}
                       disabled={!item.inStock}
-                      className={`btn btn-sm gap-2 ${
-                        item.inStock
-                          ? "btn-primary bg-orange-500 hover:bg-orange-600 border-none text-white"
-                          : "btn-ghost text-gray-400 cursor-not-allowed"
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${item.inStock
+                          ? "bg-orange-500 text-white hover:bg-orange-600"
+                          : "cursor-not-allowed bg-[#f1f5f9] text-[#94a3b8] dark:bg-[#1e293b] dark:text-[#64748b]"
+                        }`}
                     >
-                      <ShoppingCart className="w-4 h-4" />
+                      <ShoppingCart className="h-3.5 w-3.5" />
                       Add to Cart
                     </button>
                     <button
-                      onClick={() => removeFromWishlist(item.id)}
-                      className="btn btn-sm btn-ghost text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                      type="button"
+                      aria-label={`Remove ${item.name} from wishlist`}
+                      onClick={() => void removeFromWishlist(item.id)}
+                      className="rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -430,31 +450,37 @@ const WishListPage = () => {
           </div>
 
           {/* Footer */}
-          <div className="p-4 bg-gray-50 dark:bg-gray-700/50 border-t border-gray-200 dark:border-gray-700">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+          <div className="border-t border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-[#1e293b] dark:bg-[#1e293b]/50">
+            <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
               <div className="flex items-center gap-4">
                 <button
+                  type="button"
                   onClick={toggleSelectAll}
-                  className="btn btn-sm btn-ghost"
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-[#475569] transition hover:bg-[#e2e8f0]/70 hover:text-[#0f172a] dark:text-[#94a3b8] dark:hover:bg-[#334155] dark:hover:text-[#ffffff]"
                 >
-                  {selectedItems.length === wishlistItems.length ? "Deselect All" : "Select All"}
+                  {allSelected ? "Deselect All" : "Select All"}
                 </button>
                 {selectedItems.length > 0 && (
                   <button
+                    type="button"
                     onClick={removeSelected}
-                    className="btn btn-sm btn-error"
+                    className="rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-rose-700"
                   >
                     Remove Selected
                   </button>
                 )}
               </div>
-              <div className="flex gap-3">
-                <Link href="/shop" className="btn btn-outline">
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/shop"
+                  className="inline-flex items-center justify-center rounded-lg border border-[#cbd5e1] bg-[#ffffff] px-4 py-2 text-sm font-medium text-[#0f172a] transition hover:bg-[#f1f5f9] dark:border-[#334155] dark:bg-[#0f172a] dark:text-[#ffffff] dark:hover:bg-[#1e293b]"
+                >
                   Continue Shopping
                 </Link>
                 <button
+                  type="button"
                   onClick={moveAllToCart}
-                  className="btn btn-primary bg-orange-500 hover:bg-orange-600 border-none text-white"
+                  className="inline-flex items-center justify-center rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-600"
                 >
                   Move All to Cart
                 </button>
@@ -465,17 +491,18 @@ const WishListPage = () => {
 
         {/* Recommended Products Section */}
         <div className="mt-12">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6">
+          <h2 className="mb-6 text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
             You May Also Like
           </h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="card bg-white dark:bg-gray-800 shadow-sm hover:shadow-md transition-shadow">
-                <div className="card-body p-4">
-                  <div className="w-full h-32 bg-gray-100 dark:bg-gray-700 rounded-lg mb-3 animate-pulse"></div>
-                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded mb-2 animate-pulse"></div>
-                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-2/3 animate-pulse"></div>
-                </div>
+              <div
+                key={i}
+                className="rounded-xl border border-[#e2e8f0] bg-[#ffffff] p-4 shadow-sm transition-shadow hover:shadow-md dark:border-[#1e293b] dark:bg-[#0f172a]"
+              >
+                <div className="mb-3 h-32 w-full animate-pulse rounded-lg bg-[#e2e8f0] dark:bg-[#1e293b]" />
+                <div className="mb-2 h-4 w-full animate-pulse rounded bg-[#e2e8f0] dark:bg-[#1e293b]" />
+                <div className="h-4 w-2/3 animate-pulse rounded bg-[#e2e8f0] dark:bg-[#1e293b]" />
               </div>
             ))}
           </div>

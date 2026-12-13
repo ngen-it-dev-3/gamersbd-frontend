@@ -264,6 +264,7 @@ export default function CategoryLandingPage({
   const selectSubcategory = (subcategoryId: string) => {
     setSelectedSubcategory(subcategoryId);
     setSelectedAgeGroup("all");
+    setCurrentPage(1);
     scrollToProducts();
   };
 
@@ -356,7 +357,7 @@ export default function CategoryLandingPage({
             </p>
             <h1 className="mt-5 text-5xl font-black leading-[0.96] tracking-[-0.06em] text-white sm:text-6xl lg:text-7xl">
               {data.title}{" "}
-              <span style={{ color: theme.accent }}>{data.highlight}</span>
+              <span>{data.highlight}</span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-white/70 sm:text-lg">
               {data.description}
@@ -706,7 +707,7 @@ export default function CategoryLandingPage({
                   key={subcategory.id}
                   type="button"
                   aria-pressed={selectedSubcategory === subcategory.id}
-                  onClick={() => setSelectedSubcategory(subcategory.id)}
+                  onClick={() => selectSubcategory(subcategory.id)}
                   className="rounded-full border px-3.5 py-2 text-xs font-bold transition"
                   style={
                     selectedSubcategory === subcategory.id

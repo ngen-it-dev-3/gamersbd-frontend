@@ -361,7 +361,7 @@ export default function CheckoutPage() {
       product: item.productId,
       variantId: item.variantId,
       quantity: item.quantity,
-      platform: item.platform || "PC",
+      platform: item.platform || undefined,
     }));
 
     // Prepare order data

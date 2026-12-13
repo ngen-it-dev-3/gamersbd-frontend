@@ -28,6 +28,12 @@ import {
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { uploadImage } from "@/services/imageUpload.service";
 
+const fieldClassName =
+  "w-full rounded-lg border border-[#cbd5e1] bg-[#ffffff] px-3 py-2 text-sm text-[#0f172a] placeholder-[#64748b] outline-none transition focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 dark:border-[#334155] dark:bg-[#020617] dark:text-[#f8fafc] dark:placeholder-[#94a3b8]";
+
+const cardRowClassName =
+  "flex items-center gap-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-[#1e293b] dark:bg-[#1e293b]/40";
+
 export default function UserProfile() {
   const { user, updateProfile, changePassword, deleteAccount } = useUserAuth();
   const [isEditing, setIsEditing] = useState(false);
@@ -43,7 +49,6 @@ export default function UserProfile() {
     newPassword: "",
     confirmPassword: "",
   });
-  const [showPasswordFields, setShowPasswordFields] = useState(false);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -76,79 +81,91 @@ export default function UserProfile() {
 
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar || "");
 
-  useEffect(() => {
-    if (!user || isEditing) return;
-
+  const resetFormState = () => {
+    setAvatarUrl(user?.avatar || "");
+    setPasswordData({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
     setFormData({
-      firstName: user.firstName || "",
-      lastName: user.lastName || "",
-      email: user.email || "",
-      phone: user.phone || "",
-      bio: user.bio || "",
-      gender: user.gender || "prefer_not_to_say",
+      firstName: user?.firstName || "",
+      lastName: user?.lastName || "",
+      email: user?.email || "",
+      phone: user?.phone || "",
+      bio: user?.bio || "",
+      gender: user?.gender || "prefer_not_to_say",
       address: {
-        street: user.address?.street || "",
-        city: user.address?.city || "",
-        state: user.address?.state || "",
-        postalCode: user.address?.postalCode || "",
-        country: user.address?.country || "Bangladesh",
+        street: user?.address?.street || "",
+        city: user?.address?.city || "",
+        state: user?.address?.state || "",
+        postalCode: user?.address?.postalCode || "",
+        country: user?.address?.country || "Bangladesh",
       },
       social: {
-        facebook: user.social?.facebook || "",
-        twitter: user.social?.twitter || "",
-        instagram: user.social?.instagram || "",
-        linkedin: user.social?.linkedin || "",
-        discord: user.social?.discord || "",
+        facebook: user?.social?.facebook || "",
+        twitter: user?.social?.twitter || "",
+        instagram: user?.social?.instagram || "",
+        linkedin: user?.social?.linkedin || "",
+        discord: user?.social?.discord || "",
       },
       preferences: {
-        newsletter: user.preferences?.newsletter || false,
-        emailNotifications: user.preferences?.emailNotifications ?? true,
-        theme: user.preferences?.theme || "dark",
+        newsletter: user?.preferences?.newsletter || false,
+        emailNotifications: user?.preferences?.emailNotifications ?? true,
+        theme: user?.preferences?.theme || "dark",
       },
     });
-    setAvatarUrl(user.avatar || "");
+  };
+
+  useEffect(() => {
+    if (!user || isEditing) return;
+    resetFormState();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, isEditing]);
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      // Validate file type
-      const validTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/gif",
-        "image/webp",
-      ];
-      if (!validTypes.includes(file.type)) {
-        setError("Please upload a valid image file (JPEG, PNG, GIF, WEBP)");
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
+    if (!file) return;
 
-      // Validate file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        setError("Image size should be less than 5MB");
-        setTimeout(() => setError(""), 3000);
-        return;
-      }
+    const validTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+      "image/webp",
+    ];
+    if (!validTypes.includes(file.type)) {
+      setError("Please upload a valid image file (JPEG, PNG, GIF, WEBP)");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
 
-      try {
-        setAvatarUrl(await uploadImage(file));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to upload image");
-        setTimeout(() => setError(""), 3000);
-      }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("Image size should be less than 5MB");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
+
+    try {
+      setAvatarUrl(await uploadImage(file));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to upload image");
+      setTimeout(() => setError(""), 3000);
     }
   };
 
   const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) => {
     const { name, value, type } = e.target;
     const checked = (e.target as HTMLInputElement).checked;
 
     if (name.includes(".")) {
-      const [parent, child] = name.split(".") as [keyof typeof formData, string];
+      const [parent, child] = name.split(".") as [
+        keyof typeof formData,
+        string,
+      ];
 
       setFormData((prev) => {
         const parentValue = prev[parent];
@@ -190,8 +207,8 @@ export default function UserProfile() {
       setError("Current password is required");
       return false;
     }
-    if (passwordData.newPassword.length < 8) {
-      setError("New password must be at least 8 characters");
+    if (passwordData.newPassword.length < 6) {
+      setError("New password must be at least 6 characters");
       return false;
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
@@ -221,7 +238,6 @@ export default function UserProfile() {
         newPassword: "",
         confirmPassword: "",
       });
-      setShowPasswordFields(false);
       setIsChangingPassword(false);
       setTimeout(() => setSuccess(""), 3000);
     } catch (err: any) {
@@ -239,7 +255,6 @@ export default function UserProfile() {
     setSuccess("");
 
     try {
-      // Prepare update data
       const updateData: any = {
         firstName: formData.firstName,
         lastName: formData.lastName,
@@ -269,7 +284,11 @@ export default function UserProfile() {
   };
 
   const handleDeleteAccount = async () => {
-    if (!confirm("Are you sure you want to delete your account? This action cannot be undone!")) {
+    if (
+      !confirm(
+        "Are you sure you want to delete your account? This action cannot be undone!"
+      )
+    ) {
       return;
     }
 
@@ -279,7 +298,6 @@ export default function UserProfile() {
 
     try {
       await deleteAccount();
-      // User will be redirected to home page automatically by the context
     } catch (err: any) {
       setError(err.message || "Failed to delete account");
       setTimeout(() => setError(""), 3000);
@@ -310,23 +328,35 @@ export default function UserProfile() {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto pb-20">
+    <div className="mx-auto max-w-4xl px-4 py-8 pb-20 text-[#0f172a] transition-colors duration-300 dark:text-[#f8fafc] sm:px-6">
       {/* Header with Edit/Save buttons */}
-      <div className="flex justify-between items-center mb-8 flex-wrap gap-4">
-        <h1 className="text-3xl font-bold text-white">My Profile</h1>
-        <div className="flex gap-3">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-3xl font-bold tracking-tight text-[#0f172a] dark:text-[#ffffff]">
+          My Profile
+        </h1>
+        <div className="flex flex-wrap gap-3">
           {!isEditing && !isChangingPassword && (
             <>
               <button
-                onClick={() => setIsChangingPassword(true)}
-                className="px-4 py-2 bg-orange-600 hover:bg-blue-500 text-white rounded-lg transition-colors flex items-center gap-2"
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setSuccess("");
+                  setIsChangingPassword(true);
+                }}
+                className="flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-700"
               >
                 <Key size={18} />
                 Change Password
               </button>
               <button
-                onClick={() => setIsEditing(true)}
-                className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors flex items-center gap-2"
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setSuccess("");
+                  setIsEditing(true);
+                }}
+                className="flex items-center gap-2 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-700"
               >
                 <Edit2 size={18} />
                 Edit Profile
@@ -336,54 +366,23 @@ export default function UserProfile() {
           {(isEditing || isChangingPassword) && (
             <>
               <button
+                type="button"
                 onClick={() => {
                   setIsEditing(false);
                   setIsChangingPassword(false);
-                  setShowPasswordFields(false);
-                  setAvatarUrl(user?.avatar || "");
-                  setPasswordData({
-                    currentPassword: "",
-                    newPassword: "",
-                    confirmPassword: "",
-                  });
-                  setFormData({
-                    firstName: user?.firstName || "",
-                    lastName: user?.lastName || "",
-                    email: user?.email || "",
-                    phone: user?.phone || "",
-                    bio: user?.bio || "",
-                    gender: user?.gender || "prefer_not_to_say",
-                    address: {
-                      street: user?.address?.street || "",
-                      city: user?.address?.city || "",
-                      state: user?.address?.state || "",
-                      postalCode: user?.address?.postalCode || "",
-                      country: user?.address?.country || "Bangladesh",
-                    },
-                    social: {
-                      facebook: user?.social?.facebook || "",
-                      twitter: user?.social?.twitter || "",
-                      instagram: user?.social?.instagram || "",
-                      linkedin: user?.social?.linkedin || "",
-                      discord: user?.social?.discord || "",
-                    },
-                    preferences: {
-                      newsletter: user?.preferences?.newsletter || false,
-                      emailNotifications: user?.preferences?.emailNotifications ?? true,
-                      theme: user?.preferences?.theme || "dark",
-                    },
-                  });
+                  resetFormState();
                 }}
-                className="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded-lg transition-colors flex items-center gap-2"
+                className="flex items-center gap-2 rounded-lg border border-[#cbd5e1] bg-[#ffffff] px-4 py-2 text-sm font-medium text-[#1e293b] transition-colors hover:bg-[#f1f5f9] dark:border-[#334155] dark:bg-[#1e293b] dark:text-[#e2e8f0] dark:hover:bg-[#334155]"
               >
                 <X size={18} />
                 Cancel
               </button>
               {isEditing && (
                 <button
+                  type="button"
                   onClick={handleSubmit}
                   disabled={isLoading}
-                  className="px-4 py-2 bg-green-600 hover:bg-green-500 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                  className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
                 >
                   {isLoading ? (
                     <Loader2 size={18} className="animate-spin" />
@@ -400,78 +399,87 @@ export default function UserProfile() {
 
       {/* Success/Error Messages */}
       {success && (
-        <div className="mb-4 p-3 bg-green-500/20 border border-green-500/50 rounded-lg text-green-400 animate-in fade-in duration-300 flex items-center gap-2">
-          <CheckCircle size={18} />
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm font-medium text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300">
+          <CheckCircle size={18} className="shrink-0" />
           {success}
         </div>
       )}
       {error && (
-        <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg text-red-400 animate-in fade-in duration-300 flex items-center gap-2">
-          <AlertCircle size={18} />
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm font-medium text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300">
+          <AlertCircle size={18} className="shrink-0" />
           {error}
         </div>
       )}
 
       {/* Password Change Form */}
       {isChangingPassword && (
-        <div className="mb-6 bg-[#161618]/40 backdrop-blur-2xl rounded-2xl border border-white/5 p-6">
-          <h3 className="text-xl font-bold text-white mb-4">Change Password</h3>
+        <div className="mb-6 rounded-2xl border border-[#e2e8f0] bg-[#ffffff] p-6 shadow-sm dark:border-[#1e293b] dark:bg-[#0f172a]">
+          <h3 className="mb-4 text-xl font-bold text-[#0f172a] dark:text-[#ffffff]">
+            Change Password
+          </h3>
           <form onSubmit={handleSubmitPasswordChange} className="space-y-4">
             <div>
-              <label className="block text-sm text-gray-400 mb-2">Current Password</label>
+              <label className="mb-2 block text-sm font-medium text-[#475569] dark:text-[#94a3b8]">
+                Current Password
+              </label>
               <input
                 type="password"
                 name="currentPassword"
                 value={passwordData.currentPassword}
                 onChange={handlePasswordChange}
-                className="w-full px-4 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                className={fieldClassName}
                 required
               />
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-2">New Password</label>
+              <label className="mb-2 block text-sm font-medium text-[#475569] dark:text-[#94a3b8]">
+                New Password
+              </label>
               <input
                 type="password"
                 name="newPassword"
                 value={passwordData.newPassword}
                 onChange={handlePasswordChange}
-                className="w-full px-4 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                className={fieldClassName}
                 required
               />
-              <p className="text-xs text-gray-500 mt-1">Must be at least 6 characters</p>
+              <p className="mt-1 text-xs text-[#64748b] dark:text-[#94a3b8]">
+                Must be at least 6 characters
+              </p>
             </div>
             <div>
-              <label className="block text-sm text-gray-400 mb-2">Confirm New Password</label>
+              <label className="mb-2 block text-sm font-medium text-[#475569] dark:text-[#94a3b8]">
+                Confirm New Password
+              </label>
               <input
                 type="password"
                 name="confirmPassword"
                 value={passwordData.confirmPassword}
                 onChange={handlePasswordChange}
-                className="w-full px-4 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                className={fieldClassName}
                 required
               />
             </div>
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-3 pt-2">
               <button
                 type="submit"
                 disabled={isLoading}
-                className="px-6 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg bg-purple-600 px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-purple-700 disabled:opacity-50"
               >
-                {isLoading ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
+                {isLoading ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <Save size={18} />
+                )}
                 {isLoading ? "Updating..." : "Update Password"}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   setIsChangingPassword(false);
-                  setShowPasswordFields(false);
-                  setPasswordData({
-                    currentPassword: "",
-                    newPassword: "",
-                    confirmPassword: "",
-                  });
+                  resetFormState();
                 }}
-                className="px-6 py-2 bg-gray-600 hover:bg-gray-500 text-white rounded-lg transition-colors"
+                className="rounded-lg border border-[#cbd5e1] bg-[#ffffff] px-6 py-2 text-sm font-medium text-[#1e293b] transition-colors hover:bg-[#f1f5f9] dark:border-[#334155] dark:bg-[#1e293b] dark:text-[#e2e8f0] dark:hover:bg-[#334155]"
               >
                 Cancel
               </button>
@@ -480,29 +488,28 @@ export default function UserProfile() {
         </div>
       )}
 
-      {/* Profile Form */}
-      <div className="bg-[#161618]/40 backdrop-blur-2xl rounded-2xl border border-white/5 overflow-hidden">
+      {/* Profile Card */}
+      <div className="overflow-hidden rounded-2xl border border-[#e2e8f0] bg-[#ffffff] shadow-sm dark:border-[#1e293b] dark:bg-[#0f172a]">
         {/* Header with Avatar */}
-        <div className="bg-gradient-to-r from-purple-600/20 to-indigo-600/20 p-8 border-b border-white/10">
-          <div className="flex items-center gap-4">
-            {/* Avatar with edit option */}
-            <div className="relative">
-              <div className="w-24 h-24 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center overflow-hidden">
+        <div className="border-b border-[#e2e8f0] bg-gradient-to-r from-purple-500/15 via-indigo-500/10 to-transparent p-8 dark:border-[#1e293b]">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            <div className="relative shrink-0">
+              <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 ring-4 ring-purple-500/20">
                 {avatarUrl ? (
                   <img
                     src={avatarUrl}
                     alt="Avatar"
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="text-white text-3xl font-bold">
+                  <span className="text-3xl font-bold text-white">
                     {getUserInitials()}
                   </span>
                 )}
               </div>
               {isEditing && (
-                <label className="absolute bottom-0 right-0 p-2 bg-purple-600 rounded-full cursor-pointer hover:bg-purple-500 transition-colors">
-                  <Camera size={16} className="text-white" />
+                <label className="absolute bottom-0 right-0 cursor-pointer rounded-full bg-purple-600 p-2 text-white shadow-sm transition-colors hover:bg-purple-700">
+                  <Camera size={16} />
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/gif,image/webp"
@@ -513,27 +520,29 @@ export default function UserProfile() {
               )}
             </div>
 
-            <div className="flex-1">
+            <div className="w-full flex-1">
               {!isEditing ? (
                 <>
-                  <h2 className="text-2xl font-bold text-white">
+                  <h2 className="text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
                     {getFullName()}
                   </h2>
-                  <p className="text-gray-400 capitalize mt-3">Role: <span className="text-orange-600">{user?.role}</span></p>
-                  {/* <p className="text-sm text-purple-400 mt-1">
-                    {user?.emailVerified ? "✓ Email Verified" : "⚠ Email not verified"}
-                  </p> */}
+                  <p className="mt-2 text-sm capitalize text-[#475569] dark:text-[#94a3b8]">
+                    Role:{" "}
+                    <span className="font-semibold text-orange-600 dark:text-orange-400">
+                      {user?.role || "user"}
+                    </span>
+                  </p>
                 </>
               ) : (
                 <div className="space-y-3">
-                  <div className="flex gap-3 flex-wrap">
+                  <div className="flex flex-wrap gap-3">
                     <input
                       type="text"
                       name="firstName"
                       value={formData.firstName}
                       onChange={handleInputChange}
                       placeholder="First Name"
-                      className="flex-1 min-w-[150px] px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                      className={`${fieldClassName} min-w-[150px] flex-1`}
                     />
                     <input
                       type="text"
@@ -541,16 +550,16 @@ export default function UserProfile() {
                       value={formData.lastName}
                       onChange={handleInputChange}
                       placeholder="Last Name"
-                      className="flex-1 min-w-[150px] px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                      className={`${fieldClassName} min-w-[150px] flex-1`}
                     />
                   </div>
                   <select
                     name="gender"
                     value={formData.gender}
                     onChange={handleInputChange}
-                    className="px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={`${fieldClassName} max-w-xs`}
                   >
-                    {genderOptions.map(option => (
+                    {genderOptions.map((option) => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>
@@ -563,28 +572,31 @@ export default function UserProfile() {
         </div>
 
         {/* Content */}
-        <div className="p-8 space-y-6">
+        <div className="space-y-6 p-6 sm:p-8">
           {/* Email - Readonly */}
-          <div className="flex items-center gap-3 p-4 bg-white/5 rounded-xl">
-            <Mail className="w-5 h-5 text-purple-400" />
+          <div className={cardRowClassName}>
+            <Mail className="h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
             <div className="flex-1">
-              <p className="text-sm text-gray-400">Email Address</p>
-              <p className="text-white">{user?.email}</p>
+              <p className="text-sm text-[#64748b] dark:text-[#94a3b8]">
+                Email Address
+              </p>
+              <p className="font-medium text-[#0f172a] dark:text-[#ffffff]">
+                {user?.email}
+              </p>
             </div>
-            {!user?.emailVerified && (
-              <button className="text-xs text-purple-400 hover:text-purple-300">
-                Verify Email
-              </button>
-            )}
           </div>
 
           {/* Phone */}
-          <div className="flex items-center gap-3 p-4 bg-white/5 rounded-xl">
-            <Phone className="w-5 h-5 text-purple-400" />
+          <div className={cardRowClassName}>
+            <Phone className="h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
             <div className="flex-1">
-              <p className="text-sm text-gray-400">Phone Number</p>
+              <p className="mb-1 text-sm text-[#64748b] dark:text-[#94a3b8]">
+                Phone Number
+              </p>
               {!isEditing ? (
-                <p className="text-white">{user?.phone || "Not provided"}</p>
+                <p className="font-medium text-[#0f172a] dark:text-[#ffffff]">
+                  {user?.phone || "Not provided"}
+                </p>
               ) : (
                 <input
                   type="tel"
@@ -592,19 +604,23 @@ export default function UserProfile() {
                   value={formData.phone}
                   onChange={handleInputChange}
                   placeholder="Enter phone number"
-                  className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                  className={fieldClassName}
                 />
               )}
             </div>
           </div>
 
           {/* Bio */}
-          <div className="flex items-start gap-3 p-4 bg-white/5 rounded-xl">
-            <User className="w-5 h-5 text-purple-400 mt-1" />
+          <div className="flex items-start gap-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-[#1e293b] dark:bg-[#1e293b]/40">
+            <User className="mt-1 h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
             <div className="flex-1">
-              <p className="text-sm text-gray-400">Bio</p>
+              <p className="mb-1 text-sm text-[#64748b] dark:text-[#94a3b8]">
+                Bio
+              </p>
               {!isEditing ? (
-                <p className="text-white">{user?.bio || "No bio added"}</p>
+                <p className="text-[#0f172a] dark:text-[#e2e8f0]">
+                  {user?.bio || "No bio added"}
+                </p>
               ) : (
                 <textarea
                   name="bio"
@@ -612,23 +628,29 @@ export default function UserProfile() {
                   onChange={handleInputChange}
                   placeholder="Tell us about yourself"
                   rows={3}
-                  className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none resize-none"
+                  className={`${fieldClassName} resize-none`}
                 />
               )}
             </div>
           </div>
 
           {/* Address Section */}
-          <div className="p-4 bg-white/5 rounded-xl">
-            <div className="flex items-center gap-3 mb-4">
-              <MapPin className="w-5 h-5 text-purple-400" />
-              <p className="text-sm text-gray-400">Address Information</p>
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-[#1e293b] dark:bg-[#1e293b]/40">
+            <div className="mb-4 flex items-center gap-3">
+              <MapPin className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+              <p className="text-sm font-medium text-[#475569] dark:text-[#94a3b8]">
+                Address Information
+              </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label className="text-xs text-gray-500">Street</label>
+                <label className="mb-1 block text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  Street
+                </label>
                 {!isEditing ? (
-                  <p className="text-white">{user?.address?.street || "Not provided"}</p>
+                  <p className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                    {user?.address?.street || "Not provided"}
+                  </p>
                 ) : (
                   <input
                     type="text"
@@ -636,14 +658,18 @@ export default function UserProfile() {
                     value={formData.address.street}
                     onChange={handleInputChange}
                     placeholder="Street address"
-                    className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={fieldClassName}
                   />
                 )}
               </div>
               <div>
-                <label className="text-xs text-gray-500">City</label>
+                <label className="mb-1 block text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  City
+                </label>
                 {!isEditing ? (
-                  <p className="text-white">{user?.address?.city || "Not provided"}</p>
+                  <p className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                    {user?.address?.city || "Not provided"}
+                  </p>
                 ) : (
                   <input
                     type="text"
@@ -651,14 +677,18 @@ export default function UserProfile() {
                     value={formData.address.city}
                     onChange={handleInputChange}
                     placeholder="City"
-                    className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={fieldClassName}
                   />
                 )}
               </div>
               <div>
-                <label className="text-xs text-gray-500">State</label>
+                <label className="mb-1 block text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  State
+                </label>
                 {!isEditing ? (
-                  <p className="text-white">{user?.address?.state || "Not provided"}</p>
+                  <p className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                    {user?.address?.state || "Not provided"}
+                  </p>
                 ) : (
                   <input
                     type="text"
@@ -666,14 +696,18 @@ export default function UserProfile() {
                     value={formData.address.state}
                     onChange={handleInputChange}
                     placeholder="State"
-                    className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={fieldClassName}
                   />
                 )}
               </div>
               <div>
-                <label className="text-xs text-gray-500">Postal Code</label>
+                <label className="mb-1 block text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  Postal Code
+                </label>
                 {!isEditing ? (
-                  <p className="text-white">{user?.address?.postalCode || "Not provided"}</p>
+                  <p className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                    {user?.address?.postalCode || "Not provided"}
+                  </p>
                 ) : (
                   <input
                     type="text"
@@ -681,14 +715,18 @@ export default function UserProfile() {
                     value={formData.address.postalCode}
                     onChange={handleInputChange}
                     placeholder="Postal Code"
-                    className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={fieldClassName}
                   />
                 )}
               </div>
               <div>
-                <label className="text-xs text-gray-500">Country</label>
+                <label className="mb-1 block text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  Country
+                </label>
                 {!isEditing ? (
-                  <p className="text-white">{user?.address?.country || "Not provided"}</p>
+                  <p className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                    {user?.address?.country || "Not provided"}
+                  </p>
                 ) : (
                   <input
                     type="text"
@@ -696,7 +734,7 @@ export default function UserProfile() {
                     value={formData.address.country}
                     onChange={handleInputChange}
                     placeholder="Country"
-                    className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={fieldClassName}
                   />
                 )}
               </div>
@@ -704,16 +742,18 @@ export default function UserProfile() {
           </div>
 
           {/* Social Media Section */}
-          <div className="p-4 bg-white/5 rounded-xl">
-            <div className="flex items-center gap-3 mb-4">
-              <Globe className="w-5 h-5 text-purple-400" />
-              <p className="text-sm text-gray-400">Social Media</p>
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-[#1e293b] dark:bg-[#1e293b]/40">
+            <div className="mb-4 flex items-center gap-3">
+              <Globe className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+              <p className="text-sm font-medium text-[#475569] dark:text-[#94a3b8]">
+                Social Media
+              </p>
             </div>
             <div className="space-y-3">
               <div className="flex items-center gap-3">
-                <Facebook size={18} className="text-blue-400 flex-shrink-0" />
+                <Facebook size={18} className="shrink-0 text-blue-600 dark:text-blue-400" />
                 {!isEditing ? (
-                  <p className="text-white flex-1 truncate">
+                  <p className="flex-1 truncate text-sm text-[#0f172a] dark:text-[#e2e8f0]">
                     {user?.social?.facebook || "Not connected"}
                   </p>
                 ) : (
@@ -723,14 +763,14 @@ export default function UserProfile() {
                     value={formData.social.facebook}
                     onChange={handleInputChange}
                     placeholder="Facebook URL"
-                    className="flex-1 px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={`${fieldClassName} flex-1`}
                   />
                 )}
               </div>
               <div className="flex items-center gap-3">
-                <Twitter size={18} className="text-blue-400 flex-shrink-0" />
+                <Twitter size={18} className="shrink-0 text-sky-500 dark:text-sky-400" />
                 {!isEditing ? (
-                  <p className="text-white flex-1 truncate">
+                  <p className="flex-1 truncate text-sm text-[#0f172a] dark:text-[#e2e8f0]">
                     {user?.social?.twitter || "Not connected"}
                   </p>
                 ) : (
@@ -740,14 +780,14 @@ export default function UserProfile() {
                     value={formData.social.twitter}
                     onChange={handleInputChange}
                     placeholder="Twitter URL"
-                    className="flex-1 px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={`${fieldClassName} flex-1`}
                   />
                 )}
               </div>
               <div className="flex items-center gap-3">
-                <Instagram size={18} className="text-pink-400 flex-shrink-0" />
+                <Instagram size={18} className="shrink-0 text-pink-600 dark:text-pink-400" />
                 {!isEditing ? (
-                  <p className="text-white flex-1 truncate">
+                  <p className="flex-1 truncate text-sm text-[#0f172a] dark:text-[#e2e8f0]">
                     {user?.social?.instagram || "Not connected"}
                   </p>
                 ) : (
@@ -757,14 +797,14 @@ export default function UserProfile() {
                     value={formData.social.instagram}
                     onChange={handleInputChange}
                     placeholder="Instagram URL"
-                    className="flex-1 px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={`${fieldClassName} flex-1`}
                   />
                 )}
               </div>
               <div className="flex items-center gap-3">
-                <Linkedin size={18} className="text-blue-600 flex-shrink-0" />
+                <Linkedin size={18} className="shrink-0 text-blue-700 dark:text-blue-400" />
                 {!isEditing ? (
-                  <p className="text-white flex-1 truncate">
+                  <p className="flex-1 truncate text-sm text-[#0f172a] dark:text-[#e2e8f0]">
                     {user?.social?.linkedin || "Not connected"}
                   </p>
                 ) : (
@@ -774,7 +814,7 @@ export default function UserProfile() {
                     value={formData.social.linkedin}
                     onChange={handleInputChange}
                     placeholder="LinkedIn URL"
-                    className="flex-1 px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-white focus:border-purple-500 outline-none"
+                    className={`${fieldClassName} flex-1`}
                   />
                 )}
               </div>
@@ -782,16 +822,25 @@ export default function UserProfile() {
           </div>
 
           {/* Preferences Section */}
-          <div className="p-4 bg-white/5 rounded-xl">
-            <div className="flex items-center gap-3 mb-4">
-              <Shield className="w-5 h-5 text-purple-400" />
-              <p className="text-sm text-gray-400">Preferences</p>
+          <div className="rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-[#1e293b] dark:bg-[#1e293b]/40">
+            <div className="mb-4 flex items-center gap-3">
+              <Shield className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+              <p className="text-sm font-medium text-[#475569] dark:text-[#94a3b8]">
+                Preferences
+              </p>
             </div>
             <div className="space-y-3">
-              <label className="flex items-center justify-between cursor-pointer">
-                <span className="text-white">Newsletter Subscription</span>
+              <label className="flex cursor-pointer items-center justify-between">
+                <span className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                  Newsletter Subscription
+                </span>
                 {!isEditing ? (
-                  <span className={`px-2 py-1 rounded text-xs ${user?.preferences?.newsletter ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/20 text-gray-400'}`}>
+                  <span
+                    className={`rounded px-2.5 py-1 text-xs font-medium ${user?.preferences?.newsletter
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                        : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+                      }`}
+                  >
                     {user?.preferences?.newsletter ? "Subscribed" : "Not Subscribed"}
                   </span>
                 ) : (
@@ -800,14 +849,21 @@ export default function UserProfile() {
                     name="preferences.newsletter"
                     checked={formData.preferences.newsletter}
                     onChange={handleInputChange}
-                    className="w-5 h-5 rounded border-gray-600 bg-transparent text-purple-500 focus:ring-purple-500"
+                    className="h-5 w-5 rounded border-[#cbd5e1] text-purple-600 focus:ring-purple-500"
                   />
                 )}
               </label>
-              <label className="flex items-center justify-between cursor-pointer">
-                <span className="text-white">Email Notifications</span>
+              <label className="flex cursor-pointer items-center justify-between">
+                <span className="text-sm font-medium text-[#0f172a] dark:text-[#ffffff]">
+                  Email Notifications
+                </span>
                 {!isEditing ? (
-                  <span className={`px-2 py-1 rounded text-xs ${user?.preferences?.emailNotifications ? 'bg-green-500/20 text-green-400' : 'bg-gray-500/20 text-gray-400'}`}>
+                  <span
+                    className={`rounded px-2.5 py-1 text-xs font-medium ${user?.preferences?.emailNotifications
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                        : "bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
+                      }`}
+                  >
                     {user?.preferences?.emailNotifications ? "Enabled" : "Disabled"}
                   </span>
                 ) : (
@@ -816,7 +872,7 @@ export default function UserProfile() {
                     name="preferences.emailNotifications"
                     checked={formData.preferences.emailNotifications}
                     onChange={handleInputChange}
-                    className="w-5 h-5 rounded border-gray-600 bg-transparent text-purple-500 focus:ring-purple-500"
+                    className="h-5 w-5 rounded border-[#cbd5e1] text-purple-600 focus:ring-purple-500"
                   />
                 )}
               </label>
@@ -824,24 +880,37 @@ export default function UserProfile() {
           </div>
 
           {/* Account Status - Readonly */}
-          <div className="flex items-center gap-3 p-4 bg-white/5 rounded-xl">
-            <Shield className="w-5 h-5 text-purple-400" />
+          <div className={cardRowClassName}>
+            <Shield className="h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
             <div>
-              <p className="text-sm text-gray-400">Account Status</p>
-              <p className={`font-medium ${user?.status === 'active' ? 'text-green-400' : 'text-red-400'}`}>
+              <p className="text-sm text-[#64748b] dark:text-[#94a3b8]">
+                Account Status
+              </p>
+              <p
+                className={`font-medium capitalize ${(user?.status || "active").toLowerCase() === "active"
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400"
+                  }`}
+              >
                 {user?.status || "Active"}
               </p>
             </div>
           </div>
 
           {/* Member Since - Readonly */}
-          <div className="flex items-center gap-3 p-4 bg-white/5 rounded-xl">
-            <Calendar className="w-5 h-5 text-purple-400" />
+          <div className={cardRowClassName}>
+            <Calendar className="h-5 w-5 shrink-0 text-purple-600 dark:text-purple-400" />
             <div>
-              <p className="text-sm text-gray-400">Member Since</p>
-              <p className="text-white">
+              <p className="text-sm text-[#64748b] dark:text-[#94a3b8]">
+                Member Since
+              </p>
+              <p className="font-medium text-[#0f172a] dark:text-[#ffffff]">
                 {user?.createdAt
-                  ? new Date(user.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+                  ? new Date(user.createdAt).toLocaleDateString("en-US", {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })
                   : new Date().getFullYear()}
               </p>
             </div>
@@ -849,22 +918,38 @@ export default function UserProfile() {
 
           {/* Account Stats - Readonly */}
           {user?.stats && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-white/5 rounded-xl">
+            <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-4 dark:border-[#1e293b] dark:bg-[#1e293b]/40 md:grid-cols-4">
               <div className="text-center">
-                <p className="text-2xl font-bold text-white">{user.stats.totalOrders || 0}</p>
-                <p className="text-xs text-gray-400">Orders</p>
+                <p className="text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
+                  {user.stats.totalOrders || 0}
+                </p>
+                <p className="text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  Orders
+                </p>
               </div>
               <div className="text-center">
-                <p className="text-2xl font-bold text-white">${user.stats.totalSpent || 0}</p>
-                <p className="text-xs text-gray-400">Total Spent</p>
+                <p className="text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
+                  ${user.stats.totalSpent || 0}
+                </p>
+                <p className="text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  Total Spent
+                </p>
               </div>
               <div className="text-center">
-                <p className="text-2xl font-bold text-white">{user.stats.loginCount || 0}</p>
-                <p className="text-xs text-gray-400">Logins</p>
+                <p className="text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
+                  {user.stats.loginCount || 0}
+                </p>
+                <p className="text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  Logins
+                </p>
               </div>
               <div className="text-center">
-                <p className="text-2xl font-bold text-white">{user.stats.reviewsWritten || 0}</p>
-                <p className="text-xs text-gray-400">Reviews</p>
+                <p className="text-2xl font-bold text-[#0f172a] dark:text-[#ffffff]">
+                  {user.stats.reviewsWritten || 0}
+                </p>
+                <p className="text-xs text-[#64748b] dark:text-[#94a3b8]">
+                  Reviews
+                </p>
               </div>
             </div>
           )}
@@ -872,21 +957,23 @@ export default function UserProfile() {
       </div>
 
       {/* Delete Account Section */}
-      <div className="mt-8 p-6 bg-red-500/10 border border-red-500/30 rounded-2xl">
-        <div className="flex items-center justify-between flex-wrap gap-4">
+      <div className="mt-8 rounded-2xl border border-rose-200 bg-rose-50 p-6 dark:border-rose-500/30 dark:bg-rose-500/10">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg font-semibold text-red-400 flex items-center gap-2">
+            <h3 className="flex items-center gap-2 text-lg font-semibold text-rose-700 dark:text-rose-400">
               <Trash2 size={20} />
               Delete Account
             </h3>
-            <p className="text-sm text-gray-400 mt-1">
-              Once you delete your account, there is no going back. This action is permanent.
+            <p className="mt-1 text-sm text-[#475569] dark:text-[#94a3b8]">
+              Once you delete your account, there is no going back. This action is
+              permanent.
             </p>
           </div>
           <button
+            type="button"
             onClick={handleDeleteAccount}
             disabled={isDeletingAccount}
-            className="px-6 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-rose-600 px-6 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
           >
             {isDeletingAccount ? (
               <Loader2 size={18} className="animate-spin" />

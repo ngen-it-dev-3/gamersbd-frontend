@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import {
   Menu,
   X,
   MoreVertical,
   Search,
   Command,
-  Sparkles,
 } from "lucide-react";
 import { useSidebar } from "../context/SidebarContext";
 import { useAuth } from "../context/AuthContext";
@@ -16,6 +16,8 @@ import UserDropdown from "../components/header/UserDropdown";
 
 const AppHeader: React.FC = () => {
   const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const hideGlobalSearch = pathname === "/admin/all-products";
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
   const { user, logout } = useAuth();
 
@@ -39,6 +41,7 @@ const AppHeader: React.FC = () => {
 
   // ⌘K / Ctrl+K focuses search
   useEffect(() => {
+    if (hideGlobalSearch) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key === "k") {
         event.preventDefault();
@@ -47,7 +50,7 @@ const AppHeader: React.FC = () => {
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [hideGlobalSearch]);
 
   // Auto-close mobile menu on resize to desktop
   useEffect(() => {
@@ -99,29 +102,31 @@ const AppHeader: React.FC = () => {
           </Link>
 
           {/* Desktop search */}
-          <div className="ml-2 hidden lg:block">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                // handle search
-              }}
-              className="relative"
-            >
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500">
-                <Search className="h-[18px] w-[18px]" />
-              </span>
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder="Search or type command…"
-                className="h-11 w-[300px] rounded-xl border border-slate-200 bg-slate-50/70 pl-11 pr-24 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-brand-500 dark:focus:bg-slate-800 xl:w-[420px]"
-              />
-              <div className="pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-400">
-                <Command className="h-3 w-3" />
-                <span>K</span>
-              </div>
-            </form>
-          </div>
+          {!hideGlobalSearch && (
+            <div className="ml-2 hidden lg:block">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  // handle search
+                }}
+                className="relative"
+              >
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500">
+                  <Search className="h-[18px] w-[18px]" />
+                </span>
+                <input
+                  ref={inputRef}
+                  type="text"
+                  placeholder="Search or type command…"
+                  className="h-11 w-[300px] rounded-xl border border-slate-200 bg-slate-50/70 pl-11 pr-24 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-400 focus:bg-white focus:ring-4 focus:ring-brand-500/10 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-brand-500 dark:focus:bg-slate-800 xl:w-[420px]"
+                />
+                <div className="pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-1 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-400">
+                  <Command className="h-3 w-3" />
+                  <span>K</span>
+                </div>
+              </form>
+            </div>
+          )}
 
           {/* Mobile menu toggle */}
           <button
@@ -141,16 +146,18 @@ const AppHeader: React.FC = () => {
             } w-full items-center justify-between gap-3 border-t border-slate-200/80 px-5 py-3 dark:border-slate-800/80 lg:flex lg:w-auto lg:justify-end lg:border-t-0 lg:px-0 lg:py-4`}
         >
           {/* Mobile search — visible only when app menu opens */}
-          <div className="relative flex-1 lg:hidden">
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-              <Search className="h-4 w-4" />
-            </span>
-            <input
-              type="text"
-              placeholder="Search…"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
+          {!hideGlobalSearch && (
+            <div className="relative flex-1 lg:hidden">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+                <Search className="h-4 w-4" />
+              </span>
+              <input
+                type="text"
+                placeholder="Search…"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-brand-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+            </div>
+          )}
 
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Status pill (desktop) */}

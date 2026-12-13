@@ -451,24 +451,24 @@ const NewsPage = () => {
               )}
 
               {/* Social Links */}
-              <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
+              {/* <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
                 <h3 className="text-lg font-semibold text-white mb-4">
                   Follow Us
                 </h3>
                 <div className="flex gap-3">
                   {[Facebook, Twitter, Instagram, Linkedin].map(
                     (Icon, index) => (
-                      <a
+                      <Link
                         key={index}
                         href="#"
                         className="w-10 h-10 bg-[#1a1a1a] rounded-xl flex items-center justify-center hover:bg-purple-600 transition-all duration-300 hover:scale-110"
                       >
                         <Icon className="w-5 h-5 text-gray-400 hover:text-white" />
-                      </a>
+                      </Link>
                     ),
                   )}
                 </div>
-              </div>
+              </div> */}
             </div>
           </div>
 

@@ -31,7 +31,7 @@ const DEFAULT_GAMES: FeaturedGameItem[] = [
     price: "$34.99",
     oldPrice: "$59.99",
     image: "https://picsum.photos/seed/gamersbd-1/640/400",
-    href: "/product/cyber-odyssey",
+    href: "/search?q=Cyber%20Odyssey",
   },
   {
     id: "valor-points",
@@ -41,7 +41,7 @@ const DEFAULT_GAMES: FeaturedGameItem[] = [
     price: "$19.99",
     oldPrice: "$24.99",
     image: "https://picsum.photos/seed/gamersbd-2/640/400",
-    href: "/product/valor-points",
+    href: "/search?q=Valor%20Points",
   },
   {
     id: "psn-wallet",
@@ -51,7 +51,7 @@ const DEFAULT_GAMES: FeaturedGameItem[] = [
     price: "$48.50",
     oldPrice: "$50.00",
     image: "https://picsum.photos/seed/gamersbd-3/640/400",
-    href: "/product/psn-wallet",
+    href: "/search?q=PlayStation%20Store%20Gift%20Card",
   },
   {
     id: "apex-legends-bundle",
@@ -61,7 +61,7 @@ const DEFAULT_GAMES: FeaturedGameItem[] = [
     price: "$14.99",
     oldPrice: "$29.99",
     image: "https://picsum.photos/seed/gamersbd-4/640/400",
-    href: "/product/apex-legends-bundle",
+    href: "/search?q=Apex%20Legends%20Champion%20Pack",
   },
 ];
 

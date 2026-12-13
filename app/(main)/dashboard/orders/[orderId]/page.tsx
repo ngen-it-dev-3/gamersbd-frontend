@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { StatusHistory, useOrder } from "../../../../contexts/OrderContext";
+import { uploadImage } from "@/services/imageUpload.service";
 
 type WarrantyIssue =
     | "manufacturing_defect"
@@ -230,7 +231,10 @@ export default function OrderDetailsPage() {
     const [requestDetails, setRequestDetails] = useState("");
     const [originalPackaging, setOriginalPackaging] = useState(false);
     const [productOpened, setProductOpened] = useState(false);
-    const [evidenceLinks, setEvidenceLinks] = useState("");
+    const [evidenceImages, setEvidenceImages] = useState<
+        Array<{ url: string; name: string }>
+    >([]);
+    const [isUploadingEvidence, setIsUploadingEvidence] = useState(false);
     const [isSubmittingRequest, setIsSubmittingRequest] = useState(false);
 
     useEffect(() => {
@@ -309,14 +313,11 @@ export default function OrderDetailsPage() {
                 details: requestDetails,
                 unusedOriginalPackaging: originalPackaging,
                 productOpened,
-                evidenceUrls: evidenceLinks
-                    .split(/\r?\n/)
-                    .map((u) => u.trim())
-                    .filter(Boolean),
+                evidenceUrls: evidenceImages.map((image) => image.url),
             });
             if (succeeded) {
                 setRequestDetails("");
-                setEvidenceLinks("");
+                setEvidenceImages([]);
                 setOriginalPackaging(false);
                 setProductOpened(false);
                 toast.success("Request submitted");
@@ -328,10 +329,48 @@ export default function OrderDetailsPage() {
         }
     };
 
+    const handleEvidenceUpload = async (
+        event: React.ChangeEvent<HTMLInputElement>,
+    ) => {
+        const files = Array.from(event.currentTarget.files || []);
+        event.currentTarget.value = "";
+        if (files.length === 0) return;
+
+        setIsUploadingEvidence(true);
+        const uploadedImages: Array<{ url: string; name: string }> = [];
+        const uploadErrors: string[] = [];
+        try {
+            for (const file of files) {
+                try {
+                    uploadedImages.push({ url: await uploadImage(file), name: file.name });
+                } catch (uploadError) {
+                    uploadErrors.push(
+                        uploadError instanceof Error
+                            ? `${file.name}: ${uploadError.message}`
+                            : `${file.name}: upload failed`,
+                    );
+                }
+            }
+            if (uploadedImages.length > 0) {
+                setEvidenceImages((current) => [...current, ...uploadedImages]);
+                toast.success(
+                    uploadedImages.length === 1
+                        ? "Evidence image uploaded"
+                        : `${uploadedImages.length} evidence images uploaded`,
+                );
+            }
+            if (uploadErrors.length > 0) {
+                toast.error(uploadErrors.join("; "));
+            }
+        } finally {
+            setIsUploadingEvidence(false);
+        }
+    };
+
     /* ------------------ render: loading ------------------ */
     if (isLoading || !currentOrder) {
         return (
-            <div className="min-h-[60vh] bg-slate-50 p-6 dark:bg-slate-950">
+            <div id="order-details-root" className="min-h-[60vh] bg-slate-50 p-6 dark:bg-slate-950">
                 <div className="mx-auto max-w-4xl space-y-4">
                     <div className="h-6 w-32 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
                     <div className="h-10 w-64 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
@@ -357,7 +396,7 @@ export default function OrderDetailsPage() {
 
     /* ------------------ render: main ------------------ */
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+        <div id="order-details-root" className="min-h-screen bg-slate-50 dark:bg-slate-950">
             <div className="mx-auto max-w-4xl p-4 py-8 sm:p-6 lg:p-8">
                 {/* Header */}
                 <header className="mb-8">
@@ -449,8 +488,8 @@ export default function OrderDetailsPage() {
                                 <li key={i} className="relative">
                                     <span
                                         className={`absolute -left-[27px] top-1 h-3 w-3 rounded-full ring-4 ring-white dark:ring-slate-900 ${i === currentOrder.statusHistory.length - 1
-                                                ? "bg-purple-600"
-                                                : "bg-slate-300 dark:bg-slate-600"
+                                            ? "bg-purple-600"
+                                            : "bg-slate-300 dark:bg-slate-600"
                                             }`}
                                     />
                                     <p className="text-sm font-medium capitalize text-slate-900 dark:text-white">
@@ -750,22 +789,53 @@ export default function OrderDetailsPage() {
                                 />
                             </label>
 
-                            <label className="block text-sm">
+                            {/* <label className="block text-sm">
                                 <span className="font-medium text-slate-700 dark:text-slate-300">
-                                    Evidence image links{" "}
-                                    <span className="text-slate-400">(optional, one per line)</span>
+                                    Evidence images{" "}
+                                    <span className="text-slate-400">(optional)</span>
                                 </span>
-                                <textarea
-                                    value={evidenceLinks}
-                                    onChange={(e) => setEvidenceLinks(e.target.value)}
-                                    rows={2}
-                                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/gif,image/webp"
+                                    multiple
+                                    onChange={handleEvidenceUpload}
+                                    disabled={isUploadingEvidence || isSubmittingRequest}
+                                    aria-label="Upload evidence images"
+                                    className="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 file:mr-3 file:rounded-lg file:border-0 file:bg-purple-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-purple-700 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:file:bg-purple-500/20 dark:file:text-purple-300"
                                 />
-                            </label>
+                                {isUploadingEvidence && (
+                                    <p className="mt-2 text-xs text-slate-500" role="status">
+                                        Uploading evidence images…
+                                    </p>
+                                )}
+                                {evidenceImages.length > 0 && (
+                                    <ul className="mt-2 space-y-1">
+                                        {evidenceImages.map((image) => (
+                                            <li
+                                                key={image.url}
+                                                className="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300"
+                                            >
+                                                <span className="truncate">{image.name}</span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setEvidenceImages((current) =>
+                                                            current.filter((entry) => entry.url !== image.url),
+                                                        )
+                                                    }
+                                                    className="shrink-0 text-rose-600 hover:underline dark:text-rose-400"
+                                                >
+                                                    Remove
+                                                </button>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </label> */}
 
                             <button
                                 type="submit"
-                                disabled={isSubmittingRequest}
+                                disabled={isSubmittingRequest || isUploadingEvidence}
                                 className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-purple-500/20 transition hover:bg-purple-700 disabled:opacity-60"
                             >
                                 {isSubmittingRequest ? (
@@ -825,7 +895,7 @@ export default function OrderDetailsPage() {
                         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
                             <XCircle className="h-6 w-6" />
                         </div>
-                        <h3 className="text-center text-lg font-bold text-slate-900 dark:text-white">
+                        <h3 className="text-center text-lg font-bold text-white dark:text-white">
                             Cancel this order?
                         </h3>
                         <p className="mt-2 text-center text-sm text-slate-600 dark:text-slate-400">
@@ -1012,6 +1082,20 @@ export default function OrderDetailsPage() {
                                         Method: {invoiceData.order.payment.method.replace(/_/g, " ")}
                                     </p>
                                     <p className="uppercase">Status: {invoiceData.order.payment.status}</p>
+                                    {invoiceData.order.payment.amount != null && (
+                                        <p>
+                                            Amount: {invoiceData.order.payment.currency || "BDT"}{" "}
+                                            {invoiceData.order.payment.amount.toLocaleString()}
+                                        </p>
+                                    )}
+                                    {invoiceData.order.payment.completedAt && (
+                                        <p>
+                                            Paid on:{" "}
+                                            {new Date(
+                                                invoiceData.order.payment.completedAt,
+                                            ).toLocaleDateString()}
+                                        </p>
+                                    )}
                                     {invoiceData.order.payment.transactionId && (
                                         <p className="break-all">
                                             Txn: {invoiceData.order.payment.transactionId}
@@ -1061,9 +1145,23 @@ export default function OrderDetailsPage() {
             {/* Print-only styles */}
             <style>{`
         @media print {
-          body * { visibility: hidden; }
-          .invoice-print, .invoice-print * { visibility: visible; }
-          .invoice-print { position: absolute; left: 0; top: 0; width: 100%; }
+          @page { margin: 12mm; }
+          body * { visibility: hidden !important; }
+          .invoice-print, .invoice-print * { visibility: visible !important; }
+          .invoice-print {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 99999 !important;
+            width: 100% !important;
+            max-height: none !important;
+            overflow: visible !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .invoice-print > div {
+            max-width: none !important;
+            box-shadow: none !important;
+          }
         }
       `}</style>
         </div>
