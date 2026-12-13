@@ -32,7 +32,7 @@ export default function GamingCtaBanner({
     primaryCtaText = "Explore Top Deals",
     primaryCtaHref = "/shop",
     secondaryCtaText = "Instant Top-Up",
-    secondaryCtaHref = "/top-up",
+    secondaryCtaHref = "/contact",
     promoCode = "GAMERSBD20",
 }: GamingCtaBannerProps) {
     return (

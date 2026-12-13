@@ -5,8 +5,15 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import { useRouter } from "next/navigation";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { useAuth } from "../../context/AuthContext";
+import {
+  BANGLADESH_DISTRICTS,
+  collectPaginatedOrders,
+  deriveOrderStats,
+  matchesDistrict,
+} from "./orderMetrics";
 import {
   getOrderErrorAction,
   getOrderRequestError,
@@ -37,6 +44,7 @@ import {
   TrendingUp,
   ArrowUpRight,
   Loader2,
+  Pencil,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -82,12 +90,6 @@ interface Order {
     country: string;
     phone: string;
   };
-}
-
-interface OrderSummaryStats {
-  totalOrders: number;
-  byStatus: { pending: number; processing: number; delivered: number };
-  totalRevenue: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -237,23 +239,6 @@ const toDateInputValue = (value?: string) => {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 };
 
-const deriveStats = (orders: Order[]): OrderSummaryStats => {
-  const validRevenue = orders
-    .filter((o) => !["cancelled", "refunded"].includes(o.status))
-    .filter((o) => ["completed", "paid"].includes(o.payment?.status || ""))
-    .reduce((sum, o) => sum + (o.total || 0), 0);
-
-  return {
-    totalOrders: orders.length,
-    byStatus: {
-      pending: orders.filter((o) => o.status === "pending").length,
-      processing: orders.filter((o) => o.status === "processing").length,
-      delivered: orders.filter((o) => o.status === "delivered").length,
-    },
-    totalRevenue: validRevenue,
-  };
-};
-
 /* ------------------------------------------------------------------ */
 /*  Sub-components                                                     */
 /* ------------------------------------------------------------------ */
@@ -346,6 +331,7 @@ const TableSkeleton: React.FC = () => (
 
 const AllOrder: React.FC = () => {
   const { token: adminToken, isLoading: authLoading } = useAuth();
+  const router = useRouter();
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -354,6 +340,7 @@ const AllOrder: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [districtFilter, setDistrictFilter] = useState("");
   const [sortBy, setSortBy] = useState("newest");
 
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -392,11 +379,12 @@ const AllOrder: React.FC = () => {
     try {
       setLoading(true);
       setError(null);
+      const headers = {
+        Authorization: `Bearer ${adminToken}`,
+        "Content-Type": "application/json",
+      };
       const res = await fetch(`${API_ROOT_URL}/orders?page=1&limit=100`, {
-        headers: {
-          Authorization: `Bearer ${adminToken}`,
-          "Content-Type": "application/json",
-        },
+        headers,
       });
 
       if (res.status === 401 || res.status === 403) {
@@ -409,7 +397,23 @@ const AllOrder: React.FC = () => {
       if (!data.success)
         throw new Error(data.message || "Failed to load order data");
 
-      setOrders(data.orders || []);
+      const collected = await collectPaginatedOrders<Order>(data, async (page) => {
+        const pageResponse = await fetch(
+          `${API_ROOT_URL}/orders?page=${page}&limit=100`,
+          { headers },
+        );
+        if (pageResponse.status === 401 || pageResponse.status === 403) {
+          throw new Error(getOrderRequestError(pageResponse.status));
+        }
+        if (!pageResponse.ok)
+          throw new Error(getOrderRequestError(pageResponse.status));
+        const pageData = await pageResponse.json();
+        if (!pageData.success)
+          throw new Error(pageData.message || `Failed to load page ${page}`);
+        return pageData;
+      });
+
+      setOrders(collected);
     } catch (err) {
       console.error("Error fetching orders:", err);
       setError(
@@ -431,7 +435,7 @@ const AllOrder: React.FC = () => {
   }, [searchTerm]);
 
   /* ---------------- derived ---------------- */
-  const stats = useMemo(() => deriveStats(orders), [orders]);
+  const stats = useMemo(() => deriveOrderStats(orders), [orders]);
 
   const filteredOrders = useMemo(() => {
     let result = [...orders];
@@ -442,12 +446,19 @@ const AllOrder: React.FC = () => {
         (o) =>
           (o.orderNumber || "").toLowerCase().includes(q) ||
           o.user?.name?.toLowerCase().includes(q) ||
-          o.user?.email?.toLowerCase().includes(q)
+          o.user?.email?.toLowerCase().includes(q) ||
+          o.shippingAddress?.city?.toLowerCase().includes(q) ||
+          o.shippingAddress?.state?.toLowerCase().includes(q)
       );
     }
 
     if (statusFilter !== "all") {
       result = result.filter((o) => o.status === statusFilter);
+    }
+    if (districtFilter) {
+      result = result.filter((order) =>
+        matchesDistrict(order.shippingAddress, districtFilter),
+      );
     }
 
     switch (sortBy) {
@@ -470,12 +481,12 @@ const AllOrder: React.FC = () => {
         );
     }
     return result;
-  }, [orders, debouncedSearch, statusFilter, sortBy]);
+  }, [orders, debouncedSearch, statusFilter, districtFilter, sortBy]);
 
   /* ---------------- pagination ---------------- */
   useEffect(() => {
     setCurrentPage(1);
-  }, [debouncedSearch, statusFilter, sortBy]);
+  }, [debouncedSearch, statusFilter, districtFilter, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredOrders.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -788,6 +799,24 @@ const AllOrder: React.FC = () => {
               <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             </div>
+
+            {/* Bangladesh district filter */}
+            <div className="relative">
+              <select
+                value={districtFilter}
+                onChange={(event) => setDistrictFilter(event.target.value)}
+                aria-label="Filter by Bangladesh district"
+                className="appearance-none rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3 pr-9 text-sm font-medium text-slate-700 transition focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <option value="">All districts</option>
+                {BANGLADESH_DISTRICTS.map((district) => (
+                  <option key={district} value={district}>
+                    {district}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            </div>
           </div>
 
           {/* Status chips */}
@@ -887,6 +916,16 @@ const AllOrder: React.FC = () => {
                         </td>
                         <td className="whitespace-nowrap px-6 py-4 text-right">
                           <div className="inline-flex items-center gap-1">
+                            <button
+                              onClick={() =>
+                                router.push(`/admin/orders/${order._id}`)
+                              }
+                              className="rounded-lg p-2 text-slate-400 transition hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-500/10 dark:hover:text-orange-300"
+                              title="Edit order status and delivery details"
+                              aria-label={`Edit order ${order.orderNumber}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
                             <button
                               onClick={() => openDetails(order)}
                               className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"

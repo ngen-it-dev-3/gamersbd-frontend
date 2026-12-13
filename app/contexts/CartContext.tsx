@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import axios from "axios";
 import { toast } from "react-hot-toast";
+import { resolveImageSource } from "../../services/imageFallback";
 
 export interface CartItem {
   _id: string;
@@ -90,7 +91,12 @@ export const CartProvider = ({
         (candidate: any) => String(candidate._id) === String(item.variantId),
       );
       const basePrice = variant?.price ?? product.price ?? 0;
-      const availableStock = Number(variant?.stock ?? product.stock) || 0;
+      const stockValue = variant?.stock ?? product.stock;
+      const parsedStock = Number(stockValue);
+      const availableStock =
+        stockValue == null || !Number.isFinite(parsedStock)
+          ? undefined
+          : parsedStock;
       const discountPrice = variant?.discountPrice ?? (
         variant?.price == null ? product.discountPrice : undefined
       );
@@ -107,10 +113,12 @@ export const CartProvider = ({
         name: product.name || 'Unknown Product',
         price: price,
         quantity: item.quantity,
-        image: variant?.image || product.images?.[0] || product.mainImage || '/placeholder.png',
+        image: resolveImageSource(
+          variant?.image || product.images?.[0] || product.mainImage,
+        ),
         slug: product.slug,
-        inStock: availableStock > 0,
-        platform: item.platform || 'PS5',
+        inStock: availableStock == null || availableStock > 0,
+        platform: item.platform || undefined,
         originalPrice: variant?.price ?? product.price ?? price,
         variantId: item.variantId ? String(item.variantId) : variant?._id,
         variantLabel:
@@ -132,7 +140,14 @@ export const CartProvider = ({
       if (savedCart) {
         try {
           const parsed = JSON.parse(savedCart);
-          setItems(parsed);
+          setItems(
+            Array.isArray(parsed)
+              ? parsed.map((item) => ({
+                  ...item,
+                  image: resolveImageSource(item.image),
+                }))
+              : [],
+          );
         } catch (e) {
           setItems([]);
         }
@@ -197,7 +212,7 @@ export const CartProvider = ({
             { 
               productId: item.productId, 
               quantity: item.quantity,
-              platform: item.platform || "PS5",
+              platform: item.platform,
               variantId: item.variantId,
             },
             { headers: { 'Authorization': `Bearer ${token}` } }
@@ -252,9 +267,18 @@ export const CartProvider = ({
     setAddingItems(prev => new Set(prev).add(productId));
 
     try {
-      const platform = Array.isArray(product.platform)
-        ? product.platform[0] || "PS5"
-        : product.platform || "PS5";
+      const platforms = Array.isArray(product.platform)
+        ? product.platform.filter(
+            (value: unknown): value is string =>
+              typeof value === "string" && value.trim().length > 0,
+          )
+        : [];
+      const platform =
+        typeof product.platform === "string"
+          ? product.platform
+          : platforms.length === 1
+            ? platforms[0]
+            : undefined;
       if (!isLoggedIn()) {
         const existingItem = items.find(
           (item) =>
@@ -277,7 +301,9 @@ export const CartProvider = ({
           name: product.name,
           price: product.discountPrice || product.price,
           quantity: quantity,
-          image: product.image || product.images?.[0] || product.mainImage,
+          image: resolveImageSource(
+            product.image || product.images?.[0] || product.mainImage,
+          ),
           inStock: true,
           platform,
           variantId: product.variantId,
@@ -354,7 +380,10 @@ export const CartProvider = ({
     try {
       if (!isLoggedIn()) {
         const itemBeingUpdated = items.find((item) => item._id === itemId);
-        if (itemBeingUpdated?.availableStock && quantity > itemBeingUpdated.availableStock) {
+        if (
+          itemBeingUpdated?.availableStock != null &&
+          quantity > itemBeingUpdated.availableStock
+        ) {
           toast.error(`Only ${itemBeingUpdated.availableStock} items are available`);
           return false;
         }

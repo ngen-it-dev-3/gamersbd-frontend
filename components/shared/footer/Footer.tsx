@@ -13,6 +13,10 @@ import {
   FaFacebookF as Facebook,
   FaYoutube as Youtube,
   FaInstagram as InstagramIcon,
+  FaDiscord,
+  FaLinkedinIn,
+  FaTwitter,
+  FaTwitch,
 } from "react-icons/fa";
 import Image from "next/image";
 import Link from "next/link";
@@ -22,26 +26,22 @@ import { API_ROOT_URL } from "@/services/apiBase";
 import { useLanguage } from "../../../app/contexts/languageContext";
 import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
 import type { IconType } from "react-icons";
-import {
-  FaDiscord,
-  FaLinkedinIn,
-  FaTwitter,
-  FaTwitch,
-} from "react-icons/fa";
 
 const Footer = () => {
   const { t } = useLanguage();
   const { settings } = usePublicSiteSettings();
-  const theme = getStorefrontTheme(usePathname());
+  const pathname = usePathname();
+  const theme = getStorefrontTheme(pathname);
   const routeThemed = theme.route !== "/";
   const { resolvedTheme } = useNextTheme();
-  const useWhiteLogo = routeThemed
-    ? theme.headerLogo === "light"
-    : resolvedTheme !== "dark";
+
+  const isDark = resolvedTheme === "dark";
+  const useWhiteLogo = routeThemed ? theme.headerLogo === "light" : isDark;
   const configuredLogo = useWhiteLogo
     ? settings?.siteLogoWhite || settings?.siteLogo
     : settings?.siteLogoDark || settings?.siteLogo;
-  const routeStyle = {
+
+  const routeStyle: React.CSSProperties = {
     ["--storefront-accent" as string]: theme.accent,
     ...(routeThemed
       ? {
@@ -51,6 +51,7 @@ const Footer = () => {
       }
       : {}),
   };
+
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,14 +86,15 @@ const Footer = () => {
     label: string;
     value: string;
   }> = [
-    { icon: Facebook, label: "Facebook", value: settings?.socialLinks?.facebook || "" },
-    { icon: FaTwitter, label: "Twitter", value: settings?.socialLinks?.twitter || "" },
-    { icon: InstagramIcon, label: "Instagram", value: settings?.socialLinks?.instagram || "" },
-    { icon: Youtube, label: "YouTube", value: settings?.socialLinks?.youtube || "" },
-    { icon: FaLinkedinIn, label: "LinkedIn", value: settings?.socialLinks?.linkedin || "" },
-    { icon: FaDiscord, label: "Discord", value: settings?.socialLinks?.discord || "" },
-    { icon: FaTwitch, label: "Twitch", value: settings?.socialLinks?.twitch || "" },
-  ];
+      { icon: Facebook, label: "Facebook", value: settings?.socialLinks?.facebook || "" },
+      { icon: FaTwitter, label: "Twitter", value: settings?.socialLinks?.twitter || "" },
+      { icon: InstagramIcon, label: "Instagram", value: settings?.socialLinks?.instagram || "" },
+      { icon: Youtube, label: "YouTube", value: settings?.socialLinks?.youtube || "" },
+      { icon: FaLinkedinIn, label: "LinkedIn", value: settings?.socialLinks?.linkedin || "" },
+      { icon: FaDiscord, label: "Discord", value: settings?.socialLinks?.discord || "" },
+      { icon: FaTwitch, label: "Twitch", value: settings?.socialLinks?.twitch || "" },
+    ];
+
   const socialLinks = configuredSocialLinks.flatMap((social) => {
     const value = social.value.trim();
     if (!value) return [];
@@ -105,6 +107,7 @@ const Footer = () => {
       return [];
     }
   });
+
   const contactEmail = settings?.contactEmail?.trim() || "";
   const contactAddress =
     settings?.contactAddress?.trim() ||
@@ -112,7 +115,7 @@ const Footer = () => {
   const contactPhone = settings?.contactPhone?.trim() || "";
   const telephoneHref =
     /^\+?[0-9]{7,15}$/.test(contactPhone.replace(/[\s()-]/g, "")) &&
-    !/x/i.test(contactPhone)
+      !/x/i.test(contactPhone)
       ? `tel:${contactPhone.replace(/[\s()-]/g, "")}`
       : undefined;
 
@@ -144,12 +147,12 @@ const Footer = () => {
   return (
     <>
       <footer
-        className="bg-[#1f1f1f] dark:bg-white transition-colors duration-300"
+        className="border-t border-gray-200 bg-white text-gray-900 transition-colors duration-300 dark:border-gray-800 dark:bg-[#1f1f1f] dark:text-gray-100"
         style={routeStyle}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           {/* Main Footer Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 lg:gap-12 py-16">
+          <div className="grid grid-cols-1 gap-8 py-16 md:grid-cols-2 lg:grid-cols-4 lg:gap-12">
             {/* Column 1: Logo & Contact */}
             <div className="space-y-6">
               <Link href="/" className="inline-block">
@@ -176,14 +179,14 @@ const Footer = () => {
                 ) : (
                   <>
                     <Image
-                      src="/images/logo-white.png"
+                      src="/images/logo-black.png"
                       alt="GamersBD"
                       width={160}
                       height={45}
                       className="block h-auto w-auto object-contain dark:hidden"
                     />
                     <Image
-                      src="/images/logo-black.png"
+                      src="/images/logo-white.png"
                       alt="GamersBD"
                       width={160}
                       height={45}
@@ -195,24 +198,22 @@ const Footer = () => {
 
               <div className="space-y-4">
                 <div
-                  className="flex items-start gap-3 text-gray-400 dark:text-gray-600"
+                  className="flex items-start gap-3 text-gray-600 dark:text-gray-400"
                   style={routeThemed ? { color: theme.footerMuted } : undefined}
                 >
-                  <MapPin className="w-5 h-5 mt-0.5 flex-shrink-0 text-[var(--storefront-accent)]" />
-                  <p className="text-sm">
-                    {contactAddress}
-                  </p>
+                  <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-[var(--storefront-accent)]" />
+                  <p className="text-sm">{contactAddress}</p>
                 </div>
 
                 {contactEmail && (
                   <div
-                    className="flex items-center gap-3 text-gray-400 dark:text-gray-600"
+                    className="flex items-center gap-3 text-gray-600 dark:text-gray-400"
                     style={routeThemed ? { color: theme.footerMuted } : undefined}
                   >
-                    <Mail className="w-5 h-5 flex-shrink-0 text-[var(--storefront-accent)]" />
+                    <Mail className="h-5 w-5 flex-shrink-0 text-[var(--storefront-accent)]" />
                     <a
                       href={`mailto:${contactEmail}`}
-                      className="text-sm hover:text-[var(--storefront-accent)] transition-colors"
+                      className="text-sm transition-colors hover:text-[var(--storefront-accent)]"
                     >
                       {contactEmail}
                     </a>
@@ -221,14 +222,14 @@ const Footer = () => {
 
                 {contactPhone && (
                   <div
-                    className="flex items-center gap-3 text-gray-400 dark:text-gray-600"
+                    className="flex items-center gap-3 text-gray-600 dark:text-gray-400"
                     style={routeThemed ? { color: theme.footerMuted } : undefined}
                   >
-                    <Phone className="w-5 h-5 flex-shrink-0 text-[var(--storefront-accent)]" />
+                    <Phone className="h-5 w-5 flex-shrink-0 text-[var(--storefront-accent)]" />
                     {telephoneHref ? (
                       <a
                         href={telephoneHref}
-                        className="text-sm hover:text-[var(--storefront-accent)] transition-colors"
+                        className="text-sm transition-colors hover:text-[var(--storefront-accent)]"
                       >
                         {contactPhone}
                       </a>
@@ -247,10 +248,10 @@ const Footer = () => {
                     href={social.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-10 h-10 bg-gray-800 dark:bg-gray-200 rounded-lg flex items-center justify-center hover:bg-[var(--storefront-accent)] dark:hover:bg-[var(--storefront-accent)] transition-colors group"
+                    className="group flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 transition-colors hover:bg-[var(--storefront-accent)] dark:bg-gray-800 dark:hover:bg-[var(--storefront-accent)]"
                     aria-label={social.label}
                   >
-                    <social.icon className="w-4 h-4 text-gray-400 dark:text-gray-600 group-hover:text-white transition-colors" />
+                    <social.icon className="h-4 w-4 text-gray-600 transition-colors group-hover:text-white dark:text-gray-400" />
                   </a>
                 ))}
               </div>
@@ -259,20 +260,23 @@ const Footer = () => {
             {/* Column 2: Information */}
             <div>
               <h3
-                className="text-white dark:text-black text-lg font-semibold uppercase tracking-wider mb-4 pb-3 border-b border-gray-800 dark:border-gray-300 relative after:content-[''] after:absolute after:bottom-[-1px] after:left-0 after:w-12 after:h-0.5 after:bg-[var(--storefront-accent)]"
-                style={routeThemed ? { color: theme.footerText, borderColor: theme.footerBorder } : undefined}
+                className="relative mb-4 border-b border-gray-200 pb-3 text-lg font-semibold uppercase tracking-wider text-[#111827] after:absolute after:bottom-[-1px] after:left-0 after:h-0.5 after:w-12 after:bg-[var(--storefront-accent)] after:content-[''] dark:border-gray-800 dark:text-[#ffffff]"
+                style={{
+                  color: routeThemed ? theme.footerText : isDark ? "#ffffff" : "#111827",
+                  borderColor: routeThemed ? theme.footerBorder : undefined,
+                }}
               >
-                Information
+                {t("Information")}
               </h3>
               <ul className="space-y-3">
                 {footerLinks.information.map((link) => (
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-sm text-gray-400 dark:text-gray-600 hover:text-[var(--storefront-accent)] transition-colors inline-flex items-center gap-2 group"
+                      className="group inline-flex items-center gap-2 text-sm text-gray-600 transition-colors hover:text-[var(--storefront-accent)] dark:text-gray-400"
                       style={routeThemed ? { color: theme.footerMuted } : undefined}
                     >
-                      <ChevronRight className="w-3 h-3 text-[var(--storefront-accent)] opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-all" />
+                      <ChevronRight className="-ml-1 h-3 w-3 text-[var(--storefront-accent)] opacity-0 transition-all group-hover:ml-0 group-hover:opacity-100" />
                       {t(link.label)}
                     </Link>
                   </li>
@@ -283,8 +287,12 @@ const Footer = () => {
             {/* Column 3: Services */}
             <div>
               <h3
-                className="text-white dark:text-black text-lg font-semibold uppercase tracking-wider mb-4 pb-3 border-b border-gray-800 dark:border-gray-300 relative after:content-[''] after:absolute after:bottom-[-1px] after:left-0 after:w-12 after:h-0.5 after:bg-[var(--storefront-accent)]"
-                style={routeThemed ? { color: theme.footerText, borderColor: theme.footerBorder } : undefined}
+                className="relative mb-4 border-b border-gray-200 pb-3 text-lg font-semibold uppercase tracking-wider text-[#111827] after:absolute after:bottom-[-1px] after:left-0 after:h-0.5 after:w-12 after:bg-[var(--storefront-accent)] after:content-[''] dark:border-gray-800 dark:text-[#ffffff]"
+                style={
+                  routeThemed
+                    ? { color: theme.footerText, borderColor: theme.footerBorder }
+                    : undefined
+                }
               >
                 {t("Services")}
               </h3>
@@ -293,10 +301,10 @@ const Footer = () => {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-sm text-gray-400 dark:text-gray-600 hover:text-[var(--storefront-accent)] transition-colors inline-flex items-center gap-2 group"
+                      className="group inline-flex items-center gap-2 text-sm text-gray-600 transition-colors hover:text-[var(--storefront-accent)] dark:text-gray-400"
                       style={routeThemed ? { color: theme.footerMuted } : undefined}
                     >
-                      <ChevronRight className="w-3 h-3 text-[var(--storefront-accent)] opacity-0 -ml-1 group-hover:opacity-100 group-hover:ml-0 transition-all" />
+                      <ChevronRight className="-ml-1 h-3 w-3 text-[var(--storefront-accent)] opacity-0 transition-all group-hover:ml-0 group-hover:opacity-100" />
                       {t(link.label)}
                     </Link>
                   </li>
@@ -307,14 +315,20 @@ const Footer = () => {
             {/* Column 4: Newsletter */}
             <div className="space-y-4">
               <h3
-                className="text-white dark:text-black text-lg font-semibold uppercase tracking-wider mb-4 pb-3 border-b border-gray-800 dark:border-gray-300 relative after:content-[''] after:absolute after:bottom-[-1px] after:left-0 after:w-12 after:h-0.5 after:bg-[var(--storefront-accent)]"
-                style={routeThemed ? { color: theme.footerText, borderColor: theme.footerBorder } : undefined}
+                className="relative mb-4 border-b border-gray-200 pb-3 text-lg font-semibold uppercase tracking-wider text-[#111827] after:absolute after:bottom-[-1px] after:left-0 after:h-0.5 after:w-12 after:bg-[var(--storefront-accent)] after:content-[''] dark:border-gray-800 dark:text-[#ffffff]"
+                style={
+                  routeThemed
+                    ? { color: theme.footerText, borderColor: theme.footerBorder }
+                    : undefined
+                }
               >
                 {t("Newsletter")}
               </h3>
 
-              <p               className="text-sm text-gray-400 dark:text-gray-600 leading-relaxed"
-              style={routeThemed ? { color: theme.footerMuted } : undefined}>
+              <p
+                className="text-sm leading-relaxed text-gray-600 dark:text-gray-400"
+                style={routeThemed ? { color: theme.footerMuted } : undefined}
+              >
                 {t("Subscribe to get updates on new games, exclusive offers, and more!")}
               </p>
 
@@ -329,17 +343,17 @@ const Footer = () => {
                       if (subscribeError) setSubscribeError("");
                     }}
                     placeholder={t("Your email address")}
-                    className="w-full px-4 py-3 bg-gray-800 dark:bg-gray-200 text-white dark:text-black rounded-lg border border-gray-700 dark:border-gray-300 focus:border-[var(--storefront-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--storefront-accent)] transition-colors text-sm placeholder:text-gray-500 dark:placeholder:text-gray-500"
+                    className="w-full rounded-lg border border-gray-300 bg-gray-50 px-4 py-3 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-[var(--storefront-accent)] focus:outline-none focus:ring-1 focus:ring-[var(--storefront-accent)] dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
                     style={
                       routeThemed
                         ? {
-                            backgroundColor:
-                              theme.route === "/kids-zone"
-                                ? "#fff"
-                                : theme.headerSurface,
-                            color: theme.footerText,
-                            borderColor: theme.footerBorder,
-                          }
+                          backgroundColor:
+                            theme.route === "/kids-zone"
+                              ? "#fff"
+                              : theme.headerSurface,
+                          color: theme.footerText,
+                          borderColor: theme.footerBorder,
+                        }
                         : undefined
                     }
                     required
@@ -349,7 +363,7 @@ const Footer = () => {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full px-4 py-3 text-white font-medium rounded-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2 text-sm group cursor-pointer"
+                  className="group flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
                   style={{
                     backgroundColor:
                       theme.route === "/fitness" ? "#4f641d" : theme.accentStrong,
@@ -360,14 +374,16 @@ const Footer = () => {
                     : subscribed
                       ? t("Subscribed")
                       : t("Subscribe")}
-                  <Send className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  <Send className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </button>
               </form>
 
               {subscribeError ? (
-                <p className="text-xs text-red-400 font-medium">{subscribeError}</p>
+                <p className="text-xs font-medium text-rose-600 dark:text-red-400">
+                  {subscribeError}
+                </p>
               ) : subscribed ? (
-                <p className="text-xs text-emerald-400 dark:text-emerald-600 font-medium">
+                <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                   Thanks for subscribing to GamersBD updates!
                 </p>
               ) : (
@@ -382,19 +398,19 @@ const Footer = () => {
 
       {/* Bottom Bar */}
       <div
-        className="bg-[#1a1a1a] dark:bg-white border-t border-gray-800 dark:border-gray-200 transition-colors duration-300"
+        className="border-t border-gray-200 bg-gray-50 transition-colors duration-300 dark:border-gray-800 dark:bg-[#1a1a1a]"
         style={routeStyle}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="py-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col items-center justify-between gap-4 py-6 md:flex-row">
             <p
-              className="text-sm text-gray-400 dark:text-gray-600 order-2 md:order-1"
+              className="order-2 text-sm text-gray-600 dark:text-gray-400 md:order-1"
               style={routeThemed ? { color: theme.footerMuted } : undefined}
             >
               Copyright © {new Date().getFullYear()}{" "}
               <Link
                 href="/"
-                className="text-white dark:text-black font-medium hover:text-[var(--storefront-accent)] transition-colors"
+                className="font-medium text-gray-900 transition-colors hover:text-[var(--storefront-accent)] dark:text-white"
                 style={routeThemed ? { color: theme.footerText } : undefined}
               >
                 Gamers BD
@@ -402,8 +418,8 @@ const Footer = () => {
               . All rights reserved.
             </p>
 
-            <div className="flex items-center gap-2 order-1 md:order-2">
-              <span className="text-xs text-gray-500 dark:text-gray-500 mr-2">
+            <div className="order-1 flex items-center gap-2 md:order-2">
+              <span className="mr-2 text-xs text-gray-500 dark:text-gray-500">
                 We Accept:
               </span>
               <Image
@@ -411,7 +427,7 @@ const Footer = () => {
                 alt="Payment methods"
                 width={280}
                 height={30}
-                className="w-auto h-6 object-contain opacity-90 hover:opacity-100 transition-opacity"
+                className="h-6 w-auto object-contain opacity-90 transition-opacity hover:opacity-100"
               />
             </div>
           </div>

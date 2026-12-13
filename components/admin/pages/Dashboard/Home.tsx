@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Plus,
   Tag,
-  BarChart3,
   CalendarDays,
   Sparkles,
 } from "lucide-react";
@@ -21,8 +20,7 @@ import PageMeta from "../../components/common/PageMeta";
 const QUICK_ACTIONS = [
   { label: "Add product", href: "/admin/products/add", icon: Plus, tone: "from-orange-500 to-red-500" },
   { label: "New category", href: "/admin/categories", icon: Tag, tone: "from-violet-500 to-purple-500" },
-  { label: "View orders", href: "/admin/orders", icon: ShoppingBag, tone: "from-blue-500 to-indigo-500" },
-  { label: "Reports", href: "/admin/reports", icon: BarChart3, tone: "from-emerald-500 to-teal-500" },
+  { label: "View orders", href: "/admin/all-orders", icon: ShoppingBag, tone: "from-blue-500 to-indigo-500" },
 ];
 
 /* ---------------------------------------------------------------- */

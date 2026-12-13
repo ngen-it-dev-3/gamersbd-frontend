@@ -218,17 +218,19 @@ export default function NotificationSettingsPage() {
 
   if (!user) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-12">
+      <main className="mx-auto max-w-2xl px-5 py-12 text-gray-200 dark:text-gray-900">
         <h1 className="text-3xl font-bold">Notification preferences</h1>
-        <p className="mt-4">Sign in to manage email and push notifications.</p>
+        <p className="mt-4 text-gray-400 dark:text-gray-600">
+          Sign in to manage email and push notifications.
+        </p>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-5 py-12 text-gray-900 dark:text-gray-100">
+    <main className="mx-auto max-w-2xl px-5 py-12 text-gray-200 dark:text-gray-900">
       <h1 className="text-3xl font-bold">Notification preferences</h1>
-      <p className="mt-3 text-gray-600 dark:text-gray-300">
+      <p className="mt-3 text-gray-400 dark:text-gray-600">
         Choose whether GamersBD may send you optional promotional alerts.
         Order, payment, and security messages remain enabled.
       </p>
@@ -248,7 +250,7 @@ export default function NotificationSettingsPage() {
             />
             <span>
               <span className="block font-semibold">Promotional email</span>
-              <span className="text-sm text-gray-600 dark:text-gray-300">
+              <span className="text-sm text-gray-400 dark:text-gray-600">
                 Sent to {user.email}. You can unsubscribe from any promotional
                 email.
               </span>
@@ -264,7 +266,7 @@ export default function NotificationSettingsPage() {
             />
             <span>
               <span className="block font-semibold">Promotional push alerts</span>
-              <span className="text-sm text-gray-600 dark:text-gray-300">
+              <span className="text-sm text-gray-400 dark:text-gray-600">
                 {publicVapidKey
                   ? "Requires browser permission and an installed or open supported browser."
                   : "Push setup is waiting for the site administrator to configure VAPID keys."}

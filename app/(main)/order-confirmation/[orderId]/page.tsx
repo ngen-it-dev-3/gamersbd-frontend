@@ -21,6 +21,7 @@ import {
 import { useOrder } from "../../../contexts/OrderContext";
 import { useUserAuth } from "../../../contexts/UserAuthContext";
 import { toast } from "react-hot-toast";
+import { resolveImageSource } from "@/services/imageFallback";
 
 export default function OrderConfirmationPage() {
   const params = useParams();
@@ -288,7 +289,11 @@ export default function OrderConfirmationPage() {
             {currentOrder.items?.map((item, index) => (
               <div key={item._id || index} className="p-6 flex gap-4">
                 <img
-                  src={item.product?.images?.[0] || "/placeholder.png"}
+                  src={resolveImageSource(
+                    item.product?.mainImage ||
+                      item.product?.images?.[0] ||
+                      item.product?.image,
+                  )}
                   alt={item.product?.name || "Product"}
                   className="w-20 h-20 rounded-lg object-cover"
                 />
@@ -304,11 +309,11 @@ export default function OrderConfirmationPage() {
                     Quantity: {item.quantity} ×{" "}
                     {formatCurrency(item.priceAtTime)}
                   </p>
-                  {item.platform && (
+                  {/* {item.platform && (
                     <p className="text-gray-500 text-xs mt-1">
                       Platform: {item.platform}
                     </p>
-                  )}
+                  )} */}
                 </div>
                 <p className="text-purple-400 font-semibold">
                   {formatCurrency(item.priceAtTime * item.quantity)}
