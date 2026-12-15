@@ -409,8 +409,6 @@ export default function Faq() {
 /* Small components                                                  */
 /* ---------------------------------------------------------------- */
 
-import React from "react";
-
 type StatAccent =
   | "emerald"
   | "violet"

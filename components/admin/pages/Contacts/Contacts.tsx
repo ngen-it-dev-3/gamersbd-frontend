@@ -690,8 +690,6 @@ const Contacts = () => {
 /* Sub-components                                                    */
 /* ---------------------------------------------------------------- */
 
-import React from "react";
-
 type StatAccent =
   | "emerald"
   | "violet"

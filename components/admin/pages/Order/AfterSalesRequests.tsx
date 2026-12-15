@@ -190,8 +190,6 @@ const isFinalStatus = (status: string) =>
 /* Small UI primitives                                               */
 /* ---------------------------------------------------------------- */
 
-import React from "react";
-
 type StatAccent =
   | "emerald"
   | "violet"
