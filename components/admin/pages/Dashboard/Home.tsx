@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import EcommerceMetrics from "../../components/ecommerce/EcommerceMetrics";
 import MonthlySalesChart from "../../components/ecommerce/MonthlySalesChart";
-import RecentOrders from "../../components/ecommerce/RecentOrders";
+// import RecentOrders from "../../components/ecommerce/RecentOrders";
 import DemographicCard from "../../components/ecommerce/DemographicCard";
 import PageMeta from "../../components/common/PageMeta";
 
@@ -112,9 +112,9 @@ export default function Home() {
             </div>
 
             {/* Full-width recent orders */}
-            <div className="col-span-12">
+            {/* <div className="col-span-12">
               <RecentOrders />
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

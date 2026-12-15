@@ -690,20 +690,109 @@ const Contacts = () => {
 /* Sub-components                                                    */
 /* ---------------------------------------------------------------- */
 
-const StatCard = ({ label, value, icon, accent }: { label: string; value: number; icon: React.ReactNode; accent: string }) => (
-  <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
-    <div className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`} />
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</p>
-        <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{value}</p>
-      </div>
-      <div className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}>
-        {icon}
+import React from "react";
+
+type StatAccent =
+  | "emerald"
+  | "violet"
+  | "orange"
+  | "blue"
+  | "teal"
+  | "amber"
+  | "rose";
+
+const ACCENT_MAP: Record<
+  StatAccent,
+  { glow: string; badge: string; ring: string }
+> = {
+  emerald: {
+    glow: "bg-emerald-500",
+    badge:
+      "bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-300",
+    ring: "ring-emerald-500/20 dark:ring-emerald-400/25",
+  },
+  violet: {
+    glow: "bg-violet-500",
+    badge:
+      "bg-violet-500/15 text-violet-600 dark:bg-violet-400/15 dark:text-violet-300",
+    ring: "ring-violet-500/20 dark:ring-violet-400/25",
+  },
+  orange: {
+    glow: "bg-orange-500",
+    badge:
+      "bg-orange-500/15 text-orange-600 dark:bg-orange-400/15 dark:text-orange-300",
+    ring: "ring-orange-500/20 dark:ring-orange-400/25",
+  },
+  blue: {
+    glow: "bg-blue-500",
+    badge:
+      "bg-blue-500/15 text-blue-600 dark:bg-blue-400/15 dark:text-blue-300",
+    ring: "ring-blue-500/20 dark:ring-blue-400/25",
+  },
+  teal: {
+    glow: "bg-teal-500",
+    badge:
+      "bg-teal-500/15 text-teal-600 dark:bg-teal-400/15 dark:text-teal-300",
+    ring: "ring-teal-500/20 dark:ring-teal-400/25",
+  },
+  amber: {
+    glow: "bg-amber-500",
+    badge:
+      "bg-amber-500/15 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300",
+    ring: "ring-amber-500/20 dark:ring-amber-400/25",
+  },
+  rose: {
+    glow: "bg-rose-500",
+    badge:
+      "bg-rose-500/15 text-rose-600 dark:bg-rose-400/15 dark:text-rose-300",
+    ring: "ring-rose-500/20 dark:ring-rose-400/25",
+  },
+};
+
+const resolveAccent = (accent: string): StatAccent => {
+  const normalized = accent.toLowerCase();
+  const matched = (Object.keys(ACCENT_MAP) as StatAccent[]).find((key) =>
+    normalized.includes(key)
+  );
+  return matched ?? "emerald";
+};
+
+const StatCard = ({
+  label,
+  value,
+  icon,
+  accent,
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  accent: string;
+}) => {
+  const styles = ACCENT_MAP[resolveAccent(accent)];
+
+  return (
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 text-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:text-white dark:hover:border-slate-700 dark:hover:shadow-black/30">
+      <div
+        className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-15 blur-2xl transition-opacity duration-300 group-hover:opacity-25 dark:opacity-20 dark:group-hover:opacity-30 ${styles.glow}`}
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {label}
+          </p>
+          <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            {value.toLocaleString()}
+          </p>
+        </div>
+        <div
+          className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ring-1 ring-inset transition-transform duration-300 group-hover:scale-105 ${styles.badge} ${styles.ring}`}
+        >
+          {icon}
+        </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 const ReplyBox = ({ contactId, onSuccess }: { contactId: string; onSuccess: () => void }) => {
   const [text, setText] = useState("");

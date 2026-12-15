@@ -66,6 +66,7 @@ export const BANGLADESH_DISTRICTS = [
 ] as const;
 
 interface OrderMetricRecord {
+  _id?: string;
   status: string;
   total?: number;
   payment?: { status?: string };
@@ -91,11 +92,44 @@ export async function collectPaginatedOrders<T>(
   return orders;
 }
 
-export function deriveOrderStats(orders: OrderMetricRecord[]) {
+export interface RefundMetricRecord {
+  status: string;
+  refundInitiatedAt?: string;
+  refundAmount?: number;
+  order?: { _id?: string; total?: number };
+}
+
+const isRefundAccounted = (request: RefundMetricRecord) =>
+  ["refund_approved", "refund_initiated"].includes(request.status) ||
+  Boolean(request.refundInitiatedAt);
+
+const getRefundAmount = (request: RefundMetricRecord) => {
+  const amount = request.refundAmount ?? request.order?.total ?? 0;
+  return Number.isFinite(amount) ? Math.max(0, amount) : 0;
+};
+
+export function deriveOrderStats(
+  orders: OrderMetricRecord[],
+  refundRequests: RefundMetricRecord[] = [],
+) {
+  const refundsByOrderId = new Map<string, number>();
+  refundRequests.filter(isRefundAccounted).forEach((request) => {
+    const orderId = request.order?._id;
+    if (!orderId) return;
+    refundsByOrderId.set(
+      orderId,
+      (refundsByOrderId.get(orderId) || 0) + getRefundAmount(request),
+    );
+  });
+
   const validRevenue = orders
     .filter((order) => !["cancelled", "refunded"].includes(order.status))
     .filter((order) => ["completed", "paid"].includes(order.payment?.status || ""))
-    .reduce((sum, order) => sum + (order.total || 0), 0);
+    .reduce((sum, order) => {
+      const total = Number.isFinite(order.total) ? Math.max(0, order.total || 0) : 0;
+      const refund = Math.min(total, refundsByOrderId.get(order._id || "") || 0);
+      return sum + total - refund;
+    }, 0);
 
   return {
     totalOrders: orders.length,
@@ -119,24 +153,22 @@ export function matchesDistrict(
   );
 }
 
-interface RefundMetricRecord {
-  status: string;
-  refundInitiatedAt?: string;
-  refundAmount?: number;
-  order?: { total?: number };
-}
-
 export function getRefundMetrics(requests: RefundMetricRecord[]) {
-  const initiatedRefunds = requests.filter(
-    (request) =>
-      request.status === "refund_initiated" || Boolean(request.refundInitiatedAt),
-  );
+  const accountedRefunds = requests.filter(isRefundAccounted);
 
   return {
-    count: initiatedRefunds.length,
-    amount: initiatedRefunds.reduce((sum, request) => {
-      const amount = request.refundAmount ?? request.order?.total ?? 0;
-      return sum + (Number.isFinite(amount) ? Math.max(0, amount) : 0);
-    }, 0),
+    count: accountedRefunds.length,
+    amount: accountedRefunds.reduce((sum, request) => sum + getRefundAmount(request), 0),
+  };
+}
+
+export function getAfterSalesStats(requests: RefundMetricRecord[]) {
+  return {
+    total: requests.length,
+    inReview: requests.filter(
+      (request) => !["completed", "rejected"].includes(request.status),
+    ).length,
+    refunds: getRefundMetrics(requests),
+    completed: requests.filter((request) => request.status === "completed").length,
   };
 }

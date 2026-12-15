@@ -169,7 +169,7 @@ const collectCategoryNames = (
   return matched;
 };
 
-const formatPrice = (n: number) => `$${n.toFixed(2)}`;
+const formatPrice = (n: number) => `BDT ${n.toFixed(2)}`;
 
 /* ---------------------------------------------------------------- */
 /* Theme-aware class helper                                          */
@@ -1201,23 +1201,6 @@ const AllProducts: React.FC = () => {
               Browse, filter, and shop our curated collection.
             </p>
           </div>
-
-          {/* Theme Toggle */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle theme"
-            className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl border transition ${isDark
-                ? "border-slate-700 bg-slate-900 text-amber-300 hover:border-purple-500/40 hover:bg-slate-800"
-                : "border-slate-300 bg-white text-slate-700 hover:border-purple-400 hover:bg-slate-50"
-              }`}
-          >
-            {isDark ? (
-              <Sun className="h-5 w-5" />
-            ) : (
-              <Moon className="h-5 w-5" />
-            )}
-          </button>
         </header>
 
         {/* Mobile filter toggle */}

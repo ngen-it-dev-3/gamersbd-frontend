@@ -16,7 +16,8 @@ import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { API_ROOT_URL } from "@/services/apiBase";
 
-// Product type based on your API response
+const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
+
 interface Product {
   _id: string;
   id: string;
@@ -62,21 +63,16 @@ const RecentUploads = () => {
   const [error, setError] = useState<string | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [itemsToShow, setItemsToShow] = useState(4);
-  const [imagesLoaded, setImagesLoaded] = useState<{ [key: string]: boolean }>(
-    {},
-  );
-  const [imageErrors, setImageErrors] = useState<{ [key: string]: boolean }>(
-    {},
-  );
+  const [imagesLoaded, setImagesLoaded] = useState<{ [key: string]: boolean }>({});
+  const [fallbackUsed, setFallbackUsed] = useState<{ [key: string]: boolean }>({});
+  const [imageErrors, setImageErrors] = useState<{ [key: string]: boolean }>({});
   const [addingToCart, setAddingToCart] = useState<string | null>(null);
 
-  // Get cart and wishlist contexts
   const { addToCart } = useCart();
   const { wishlist, addToWishlist, removeFromWishlist, checkInWishlist } =
     useWishlist();
   const { user } = useUserAuth();
 
-  // Helper function to get currency symbol
   const getCurrencySymbol = (currency: string | undefined) => {
     switch (currency) {
       case "BDT":
@@ -92,7 +88,6 @@ const RecentUploads = () => {
     }
   };
 
-  // Helper function to format relative time
   const getRelativeTime = (dateString: string) => {
     const date = new Date(dateString);
     const now = new Date();
@@ -133,7 +128,6 @@ const RecentUploads = () => {
           throw new Error("Invalid response format");
         }
 
-        // Sort products by createdAt date (newest first) and take top 10
         const recentProducts = [...data.data]
           .sort((a: Product, b: Product) => {
             return (
@@ -193,9 +187,16 @@ const RecentUploads = () => {
 
   const handleImageLoad = (productId: string) => {
     setImagesLoaded((prev) => ({ ...prev, [productId]: true }));
+    setImageErrors((prev) => ({ ...prev, [productId]: false }));
   };
 
   const handleImageError = (productId: string) => {
+    if (!fallbackUsed[productId]) {
+      setFallbackUsed((prev) => ({ ...prev, [productId]: true }));
+      setImagesLoaded((prev) => ({ ...prev, [productId]: false }));
+      return;
+    }
+
     setImageErrors((prev) => ({ ...prev, [productId]: true }));
     setImagesLoaded((prev) => ({ ...prev, [productId]: true }));
   };
@@ -217,7 +218,7 @@ const RecentUploads = () => {
       name: product.name,
       price: product.finalPrice || product.price,
       inStock: availableStock > 0,
-      image: product.mainImage || product.images?.[0] || "",
+      image: product.mainImage || product.images?.[0] || FALLBACK_PRODUCT_IMAGE,
       quantity: 1,
     };
 
@@ -273,28 +274,33 @@ const RecentUploads = () => {
   };
 
   const getProductImage = (product: Product) => {
-    return product.mainImage || product.images?.[0] || "/placeholder.jpg";
+    if (fallbackUsed[product.id]) {
+      return FALLBACK_PRODUCT_IMAGE;
+    }
+    return (
+      product.mainImage?.trim() ||
+      product.images?.[0]?.trim() ||
+      FALLBACK_PRODUCT_IMAGE
+    );
   };
 
   const isNewArrival = (createdAt: string) => {
     const date = new Date(createdAt);
     const now = new Date();
     const diffHours = (now.getTime() - date.getTime()) / 3600000;
-    return diffHours < 24; // Less than 24 hours old
+    return diffHours < 24;
   };
 
   if (loading) {
     return (
-      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-6 bg-white dark:bg-[#1a1a1a] text-slate-900 dark:text-white transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between mb-10">
             <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                  Top New Releases
-                </h2>
-              </div>
-              <p className="text-gray-400 dark:text-gray-600">
+              <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white">
+                Top New Releases
+              </h2>
+              <p className="text-slate-600 dark:text-slate-400 mt-1">
                 Freshly added games and products
               </p>
             </div>
@@ -302,7 +308,7 @@ const RecentUploads = () => {
           <div className="flex justify-center items-center h-96">
             <div className="text-center">
               <Loader2 className="w-12 h-12 text-orange-500 animate-spin mx-auto mb-4" />
-              <p className="text-gray-400 dark:text-gray-600">
+              <p className="text-slate-600 dark:text-slate-400">
                 Loading recent releases...
               </p>
             </div>
@@ -314,29 +320,29 @@ const RecentUploads = () => {
 
   if (error) {
     return (
-      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-6 bg-white dark:bg-[#1a1a1a] text-slate-900 dark:text-white transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between mb-10">
             <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                  Top New Releases
-                </h2>
-              </div>
-              <p className="text-gray-400 dark:text-gray-600">
+              <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white">
+                Top New Releases
+              </h2>
+              <p className="text-slate-600 dark:text-slate-400 mt-1">
                 Freshly added games and products
               </p>
             </div>
           </div>
-          <div className="text-center py-12 bg-gray-800/50 dark:bg-gray-100/50 rounded-xl">
-            <div className="text-red-500 text-6xl mb-4">⚠️</div>
-            <p className="text-red-500 mb-4">Failed to load recent releases</p>
-            <p className="text-gray-400 dark:text-gray-600 text-sm mb-6 max-w-md mx-auto">
+          <div className="text-center py-12 bg-slate-50 dark:bg-[#242429] border border-slate-200 dark:border-white/10 rounded-2xl">
+            <div className="text-rose-500 text-6xl mb-4">⚠️</div>
+            <p className="text-rose-600 dark:text-rose-400 font-medium mb-2">
+              Failed to load recent releases
+            </p>
+            <p className="text-slate-600 dark:text-slate-400 text-sm mb-6 max-w-md mx-auto">
               {error}
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition-colors"
+              className="px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-semibold rounded-xl transition-colors cursor-pointer"
             >
               Try Again
             </button>
@@ -348,26 +354,24 @@ const RecentUploads = () => {
 
   if (products.length === 0) {
     return (
-      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+      <section className="py-16 pt-6 bg-white dark:bg-[#1a1a1a] text-slate-900 dark:text-white transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
           <div className="flex items-center justify-between mb-10">
             <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                  Top New Releases
-                </h2>
-              </div>
-              <p className="text-gray-400 dark:text-gray-600">
+              <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white">
+                Top New Releases
+              </h2>
+              <p className="text-slate-600 dark:text-slate-400 mt-1">
                 Freshly added games and products
               </p>
             </div>
           </div>
-          <div className="text-center py-12">
-            <ClockIcon className="w-16 h-16 text-gray-600 dark:text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-400 dark:text-gray-600">
+          <div className="text-center py-12 bg-slate-50 dark:bg-[#242429] border border-slate-200 dark:border-white/10 rounded-2xl">
+            <ClockIcon className="w-16 h-16 text-slate-400 dark:text-slate-500 mx-auto mb-4" />
+            <p className="text-slate-700 dark:text-slate-200 font-medium">
               No recent releases available.
             </p>
-            <p className="text-gray-500 dark:text-gray-500 text-sm mt-2">
+            <p className="text-slate-500 dark:text-slate-400 text-sm mt-2">
               Check back soon for new products!
             </p>
           </div>
@@ -377,17 +381,15 @@ const RecentUploads = () => {
   }
 
   return (
-    <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-300">
+    <section className="py-16 pt-6 bg-white dark:bg-[#1a1a1a] text-slate-900 dark:text-white transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3 mb-2">
-              <h2 className="text-3xl md:text-4xl text-white dark:text-black">
-                Top New Releases
-              </h2>
-            </div>
-            <p className="text-gray-400 dark:text-gray-600">
+            <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white">
+              Top New Releases
+            </h2>
+            <p className="text-slate-600 dark:text-slate-400 mt-1">
               Freshly added games and products
             </p>
           </div>
@@ -398,8 +400,8 @@ const RecentUploads = () => {
               onClick={prevSlide}
               disabled={currentIndex === 0}
               className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${currentIndex === 0
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
+                  ? "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white hover:bg-orange-600 hover:text-white dark:hover:bg-orange-600 cursor-pointer"
                 }`}
               aria-label="Previous slide"
             >
@@ -409,8 +411,8 @@ const RecentUploads = () => {
               onClick={nextSlide}
               disabled={currentIndex >= maxIndex}
               className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${currentIndex >= maxIndex
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-700 dark:bg-gray-300 text-white dark:text-gray-800 hover:bg-gray-600 dark:hover:bg-gray-400"
+                  ? "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-white hover:bg-orange-600 hover:text-white dark:hover:bg-orange-600 cursor-pointer"
                 }`}
               aria-label="Next slide"
             >
@@ -452,28 +454,25 @@ const RecentUploads = () => {
                     }}
                   >
                     <Link href={`/product/${product.id}`}>
-                      <div className="relative group/card overflow-hidden rounded-2xl transition-all duration-300 cursor-pointer">
+                      <div className="relative group/card overflow-hidden rounded-2xl bg-slate-50 dark:bg-[#242429] border border-slate-200 dark:border-white/10 hover:border-orange-500/60 shadow-sm hover:shadow-md transition-all duration-300 cursor-pointer">
                         {/* Product Image */}
-                        <div className="relative w-full aspect-square overflow-hidden rounded-2xl bg-gray-800 dark:bg-gray-200">
-                          {/* Loading Spinner */}
+                        <div className="relative w-full aspect-square overflow-hidden bg-slate-100 dark:bg-slate-900">
                           {!isImageLoaded && !hasImageError && (
-                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
+                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-slate-100 dark:bg-slate-900">
                               <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
                             </div>
                           )}
 
-                          {/* Error Fallback */}
                           {hasImageError && (
-                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-gray-800 dark:bg-gray-200">
+                            <div className="absolute inset-0 flex items-center justify-center z-10 bg-slate-100 dark:bg-slate-900">
                               <div className="text-center">
-                                <div className="text-gray-400 text-xs">
+                                <div className="text-slate-500 dark:text-slate-400 text-xs">
                                   Failed to load
                                 </div>
                               </div>
                             </div>
                           )}
 
-                          {/* Timeout Fallback */}
                           <img
                             src={productImage}
                             alt={product.name}
@@ -486,65 +485,61 @@ const RecentUploads = () => {
                             loading="lazy"
                           />
 
-                          {/* Discount Badge */}
                           {discount > 0 && isImageLoaded && !hasImageError && (
-                              <div className="absolute top-3 left-3 bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-full z-20">
-                                -{discount}%
-                              </div>
-                            )}
+                            <div className="absolute top-3 left-3 bg-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-full z-20">
+                              -{discount}%
+                            </div>
+                          )}
 
-                          {/* Upload Time Badge */}
                           {isImageLoaded && !hasImageError && (
-                            <div className="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white px-2 py-1 rounded-full text-xs font-bold flex items-center gap-1 z-20">
-                              <ClockIcon className="w-3 h-3" />
+                            <div className="absolute top-3 right-3 bg-black/75 backdrop-blur-sm text-white px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 z-20">
+                              <ClockIcon className="w-3 h-3 text-orange-400" />
                               <span>{relativeTime}</span>
                             </div>
                           )}
 
-                          {/* New Arrival Overlay for very recent items */}
                           {isNew && isImageLoaded && !hasImageError && (
-                              <div className="absolute inset-0 border-2 border-[#d88616] rounded-2xl pointer-events-none z-20" />
-                            )}
+                            <div className="absolute inset-0 border-2 border-amber-500 rounded-2xl pointer-events-none z-20" />
+                          )}
 
-                          {/* Stock Badge */}
                           {stock > 0 && stock < 10 && isImageLoaded && (
-                              <div className="absolute bottom-3 right-3 bg-red-500/90 text-white text-xs px-2 py-1 rounded-full z-20">
-                                Only {stock} left
-                              </div>
-                            )}
+                            <div className="absolute bottom-3 right-3 bg-amber-500 text-slate-950 text-xs font-bold px-2.5 py-1 rounded-full z-20">
+                              Only {stock} left
+                            </div>
+                          )}
                         </div>
 
                         {/* Product Info */}
                         <div className="p-4">
-                          <div className="flex items-center justify-between gap-2">
-                            <p className="text-sm text-gray-400 dark:text-gray-600">
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <p className="text-xs font-semibold text-orange-600 dark:text-orange-400 truncate">
                               {product.category?.name || "Product"}
                             </p>
                             <button
                               onClick={(e) => handleToggleWishlist(product, e)}
-                              className="p-1.5 rounded-full hover:bg-gray-800 dark:hover:bg-gray-200 transition-colors"
+                              className="p-1.5 rounded-full bg-slate-200/80 dark:bg-white/10 hover:bg-slate-300 dark:hover:bg-white/20 transition-colors cursor-pointer"
                               aria-label={`Add ${product.name} to wishlist`}
                             >
                               <HeartIcon
                                 className={`w-4 h-4 ${isInWishlist
-                                    ? "fill-red-500 text-red-500"
-                                    : "text-white dark:text-black"
+                                    ? "fill-rose-500 text-rose-500"
+                                    : "text-slate-700 dark:text-slate-200"
                                   }`}
                               />
                             </button>
                           </div>
 
-                          <h3 className="text-lg font-normal text-white dark:text-black mb-2 line-clamp-1">
+                          <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mb-2 line-clamp-1">
                             {product.name}
                           </h3>
 
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-white dark:text-black font-semibold text-lg">
+                            <span className="text-slate-900 dark:text-white font-extrabold text-lg">
                               {getCurrencySymbol(product.currency)}
                               {finalPrice.toFixed(2)}
                             </span>
-                            {discount > 0 && (
-                              <span className="text-sm text-gray-400 dark:text-gray-600 line-through">
+                            {discount > 0 && originalPrice > finalPrice && (
+                              <span className="text-sm text-slate-500 dark:text-slate-400 line-through">
                                 {getCurrencySymbol(product.currency)}
                                 {originalPrice.toFixed(2)}
                               </span>
@@ -555,7 +550,7 @@ const RecentUploads = () => {
                           <button
                             onClick={(e) => handleAddToCart(product, e)}
                             disabled={stock <= 0 || addingToCart === product.id}
-                            className="w-full mt-4 px-4 py-2 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-lg font-medium opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 hover:bg-gray-800 dark:hover:bg-gray-100 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="w-full mt-4 px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl opacity-100 sm:opacity-0 sm:group-hover/card:opacity-100 transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                           >
                             {addingToCart === product.id ? (
                               <>
@@ -582,7 +577,7 @@ const RecentUploads = () => {
           {products.length > itemsToShow && currentIndex > 0 && (
             <button
               onClick={prevSlide}
-              className="absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-gray-800 rounded-full shadow-lg flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all opacity-0 group-hover:opacity-100"
+              className="hidden sm:flex absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-full shadow-lg items-center justify-center text-slate-800 dark:text-white hover:bg-orange-600 hover:text-white dark:hover:bg-orange-600 transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
               aria-label="Previous slide"
             >
               <ChevronLeftIcon className="w-5 h-5" />
@@ -592,7 +587,7 @@ const RecentUploads = () => {
           {products.length > itemsToShow && currentIndex < maxIndex && (
             <button
               onClick={nextSlide}
-              className="absolute -right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-gray-800 rounded-full shadow-lg flex items-center justify-center text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all opacity-0 group-hover:opacity-100"
+              className="hidden sm:flex absolute -right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-full shadow-lg items-center justify-center text-slate-800 dark:text-white hover:bg-orange-600 hover:text-white dark:hover:bg-orange-600 transition-all opacity-0 group-hover:opacity-100 cursor-pointer"
               aria-label="Next slide"
             >
               <ChevronRightIcon className="w-5 h-5" />
@@ -602,10 +597,10 @@ const RecentUploads = () => {
 
         {/* Progress Bar */}
         {products.length > itemsToShow && (
-          <div className="flex justify-center">
-            <div className="w-48 h-1 bg-gray-800 dark:bg-gray-200 rounded-full overflow-hidden">
+          <div className="flex justify-center mt-4">
+            <div className="w-48 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#d88616] dark:bg-[#d88616] rounded-full transition-all duration-300"
+                className="h-full bg-orange-600 rounded-full transition-all duration-300"
                 style={{
                   width:
                     maxIndex > 0 ? `${(currentIndex / maxIndex) * 100}%` : "0%",

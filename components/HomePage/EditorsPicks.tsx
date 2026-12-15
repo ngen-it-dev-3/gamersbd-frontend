@@ -16,7 +16,8 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useCart } from "../../app/contexts/CartContext";
-import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
+
+const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
 
 interface CategoryRef {
   _id?: string;
@@ -215,6 +216,8 @@ export default function EditorsPicks() {
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(
     null
   );
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [fallbackFailed, setFallbackFailed] = useState<Record<string, boolean>>({});
   const [addingToCartId, setAddingToCartId] = useState<string | null>(null);
 
   const { addToCart } = useCart();
@@ -279,8 +282,11 @@ export default function EditorsPicks() {
     if (activeFilter === "sale") {
       return products.filter(isSaleItem);
     }
-    const featuredOnly = products.filter(isFeaturedItem);
-    return featuredOnly.length > 0 ? featuredOnly : products;
+    return [...products].sort((a, b) => {
+      const scoreA = (isFeaturedItem(a) ? 2 : 0) + (isSaleItem(a) ? 1 : 0);
+      const scoreB = (isFeaturedItem(b) ? 2 : 0) + (isSaleItem(b) ? 1 : 0);
+      return scoreB - scoreA;
+    });
   }, [products, activeFilter]);
 
   const maxIndex = Math.max(0, filteredProducts.length - itemsToShow);
@@ -309,14 +315,35 @@ export default function EditorsPicks() {
   }, []);
 
   const resolveProductImage = useCallback(
-    (product: Product): string => {
-      return (
-        normalizeImageSrc(product.mainImage, apiUrl) ||
-        normalizeImageSrc(product.images, apiUrl) ||
-        NO_IMAGE_FALLBACK
-      );
+    (product: Product, key?: string): string | null => {
+      const productKey = key || product._id || product.id || product.name;
+      if (!failedImages[productKey]) {
+        const primary =
+          normalizeImageSrc(product.mainImage, apiUrl) ||
+          normalizeImageSrc(product.images, apiUrl);
+        if (primary) return primary;
+      }
+      if (!fallbackFailed[productKey]) {
+        return FALLBACK_PRODUCT_IMAGE;
+      }
+      return null;
     },
-    [apiUrl]
+    [apiUrl, failedImages, fallbackFailed]
+  );
+
+  const handleProductImageError = useCallback(
+    (product: Product, productKey: string) => {
+      const primary =
+        normalizeImageSrc(product.mainImage, apiUrl) ||
+        normalizeImageSrc(product.images, apiUrl);
+
+      if (primary && !failedImages[productKey]) {
+        setFailedImages((prev) => ({ ...prev, [productKey]: true }));
+      } else {
+        setFallbackFailed((prev) => ({ ...prev, [productKey]: true }));
+      }
+    },
+    [apiUrl, failedImages]
   );
 
   const toggleFavorite = useCallback((productKey: string) => {
@@ -340,7 +367,8 @@ export default function EditorsPicks() {
       setAddingToCartId(productKey);
       try {
         const finalPrice = getEffectivePrice(product);
-        const imageSrc = resolveProductImage(product);
+        const imageSrc =
+          resolveProductImage(product, productKey) || FALLBACK_PRODUCT_IMAGE;
 
         await addToCart(
           {
@@ -370,16 +398,16 @@ export default function EditorsPicks() {
     <section
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="py-16 bg-[#1a1a1a] dark:bg-white transition-colors duration-200"
+      className="py-16 bg-white text-[#0f172a] dark:bg-[#1a1a1a] dark:text-[#f8fafc] transition-colors duration-300"
     >
       <div className="max-w-7xl mx-auto px-4">
         {/* Section Header & Filter Tabs */}
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-10">
           <div>
-            <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato">
+            <h2 className="text-3xl md:text-4xl text-[#0f172a] dark:text-white font-bold font-lato transition-colors duration-200">
               Editor&apos;s Picks
             </h2>
-            <p className="text-gray-400 dark:text-gray-600 mt-1.5 text-sm sm:text-base">
+            <p className="text-[#475569] dark:text-gray-400 mt-1.5 text-sm sm:text-base transition-colors duration-200">
               Handpicked highlights and standout deals
             </p>
           </div>
@@ -398,9 +426,9 @@ export default function EditorsPicks() {
                   role="tab"
                   aria-selected={isSelected}
                   onClick={() => handleTabClick(filter.id)}
-                  className={`px-4 py-2 rounded-full text-sm font-semibold transition-colors cursor-pointer ${isSelected
+                  className={`px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer ${isSelected
                       ? "bg-orange-600 text-white shadow-md shadow-orange-600/20"
-                      : "bg-gray-800 dark:bg-gray-100 text-gray-300 dark:text-gray-700 hover:bg-gray-700 dark:hover:bg-gray-200 border border-white/10 dark:border-gray-200"
+                      : "bg-gray-100 dark:bg-[#242429] text-[#0f172a] dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-[#2c2c33] border border-gray-200 dark:border-white/10"
                     }`}
                 >
                   {filter.label}
@@ -415,26 +443,28 @@ export default function EditorsPicks() {
           <div className="flex justify-center items-center py-24">
             <div className="text-center">
               <Loader2 className="w-10 h-10 text-orange-500 animate-spin mx-auto mb-3" />
-              <p className="text-gray-400 dark:text-gray-600 text-sm">
+              <p className="text-[#475569] dark:text-gray-400 text-sm">
                 Loading editor&apos;s picks...
               </p>
             </div>
           </div>
         ) : error ? (
-          <div className="text-center py-14 rounded-2xl bg-[#222227] dark:bg-gray-50 border border-white/10 dark:border-gray-200">
-            <p className="text-red-400 text-sm font-medium">{error}</p>
+          <div className="text-center py-14 rounded-2xl bg-gray-50 dark:bg-[#242429] border border-gray-200 dark:border-white/10">
+            <p className="text-red-500 dark:text-red-400 text-sm font-medium">
+              {error}
+            </p>
             <button
               type="button"
               onClick={() => fetchProducts()}
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+              className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Retry</span>
             </button>
           </div>
         ) : filteredProducts.length === 0 ? (
-          <div className="text-center py-14 rounded-2xl bg-[#222227] dark:bg-gray-50 border border-white/10 dark:border-gray-200">
-            <p className="text-gray-400 dark:text-gray-600 text-sm">
+          <div className="text-center py-14 rounded-2xl bg-gray-50 dark:bg-[#242429] border border-gray-200 dark:border-white/10">
+            <p className="text-[#475569] dark:text-gray-400 text-sm">
               No products found in &ldquo;
               {FILTER_OPTIONS.find((f) => f.id === activeFilter)?.label}&rdquo;.
             </p>
@@ -442,7 +472,7 @@ export default function EditorsPicks() {
               <button
                 type="button"
                 onClick={() => handleTabClick("all")}
-                className="mt-4 px-4 py-2 text-xs font-semibold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
+                className="mt-4 px-4 py-2 text-xs font-semibold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
               >
                 Show All Picks
               </button>
@@ -454,7 +484,7 @@ export default function EditorsPicks() {
             <div className="relative">
               <div className="overflow-hidden rounded-2xl">
                 <div
-                  className="flex transition-transform duration-300 ease-out gap-6 will-change-transform"
+                  className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] gap-6 will-change-transform"
                   style={{
                     transform: `translateX(-${currentIndex * (100 / itemsToShow)}%)`,
                   }}
@@ -480,11 +510,12 @@ export default function EditorsPicks() {
                       product.offerBadgeColor || product.offerDisplay?.color
                     );
                     const badgeLabel = getBadgeLabel(product, discount);
+                    const imageSrc = resolveProductImage(product, productKey);
 
                     return (
                       <article
                         key={productKey}
-                        className="shrink-0 w-full flex flex-col justify-between bg-[#242429] dark:bg-gray-50 rounded-2xl overflow-hidden border border-white/10 dark:border-gray-200 hover:border-orange-500/40 transition-colors duration-200"
+                        className="group/card shrink-0 w-full flex flex-col justify-between bg-white dark:bg-[#242429] rounded-2xl overflow-hidden border border-gray-200 dark:border-white/10 shadow-xs hover:shadow-lg dark:hover:shadow-black/30 hover:-translate-y-1 hover:border-orange-500/50 transition-all duration-300 ease-out"
                         style={{
                           flexBasis: `calc(${100 / itemsToShow}% - ${itemsToShow > 1
                               ? (24 * (itemsToShow - 1)) / itemsToShow
@@ -494,23 +525,34 @@ export default function EditorsPicks() {
                       >
                         <div>
                           {/* Media Box */}
-                          <div className="relative aspect-square w-full overflow-hidden bg-gray-900">
+                          <div className="relative aspect-square w-full overflow-hidden bg-gray-100 dark:bg-[#1a1a1a]">
                             <Link
                               href={`/product/${product._id}`}
                               className="block w-full h-full"
                             >
-                              <img
-                                src={resolveProductImage(product)}
-                                alt={product.name}
-                                loading="lazy"
-                                decoding="async"
-                                className="w-full h-full object-cover transition-transform duration-300 hover:scale-105 will-change-transform"
-                              />
+                              {imageSrc ? (
+                                <img
+                                  src={imageSrc}
+                                  alt={product.name}
+                                  loading="lazy"
+                                  decoding="async"
+                                  onError={() =>
+                                    handleProductImageError(product, productKey)
+                                  }
+                                  className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/card:scale-105 will-change-transform"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black p-4 text-center">
+                                  <span className="text-xs font-bold uppercase tracking-wider text-orange-200">
+                                    {product.name}
+                                  </span>
+                                </div>
+                              )}
                             </Link>
 
                             {/* Top-Left Badge */}
                             <span
-                              className={`absolute top-3 left-3 z-10 px-2.5 py-1 text-[11px] font-bold rounded-full text-white shadow pointer-events-none ${badgeColor}`}
+                              className={`absolute top-3 left-3 z-10 px-2.5 py-1 text-[11px] font-bold rounded-full text-white shadow pointer-events-none transition-transform duration-200 group-hover/card:scale-105 ${badgeColor}`}
                             >
                               {badgeLabel}
                             </span>
@@ -521,11 +563,11 @@ export default function EditorsPicks() {
                                 type="button"
                                 onClick={() => toggleFavorite(productKey)}
                                 aria-label="Toggle favorite"
-                                className="w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-colors cursor-pointer"
+                                className="w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
                               >
                                 <HeartIcon
-                                  className={`w-4 h-4 ${isFavorite
-                                      ? "fill-rose-500 text-rose-500"
+                                  className={`w-4 h-4 transition-transform duration-200 ${isFavorite
+                                      ? "fill-rose-500 text-rose-500 scale-110"
                                       : "text-white"
                                     }`}
                                 />
@@ -535,7 +577,7 @@ export default function EditorsPicks() {
                                 type="button"
                                 onClick={() => setQuickViewProduct(product)}
                                 aria-label="Quick view"
-                                className="w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-colors cursor-pointer"
+                                className="w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 text-white flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95 cursor-pointer"
                               >
                                 <EyeIcon className="w-4 h-4" />
                               </button>
@@ -559,12 +601,12 @@ export default function EditorsPicks() {
                           {/* Details */}
                           <div className="p-4 pb-2">
                             <div className="flex items-center justify-between gap-2 mb-1.5">
-                              <span className="text-xs font-medium text-orange-400 dark:text-orange-600 truncate">
+                              <span className="text-xs font-medium text-orange-600 dark:text-orange-400 truncate">
                                 {categoryLabel}
                               </span>
 
                               {product.rating && (
-                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-400 shrink-0">
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-500 dark:text-amber-400 shrink-0">
                                   <StarIcon className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                                   {product.rating}
                                 </span>
@@ -573,18 +615,18 @@ export default function EditorsPicks() {
 
                             <Link
                               href={`/product/${product._id}`}
-                              className="block text-base font-bold text-white dark:text-gray-900 hover:text-orange-400 transition-colors line-clamp-1 mb-2"
+                              className="block text-base font-bold text-[#0f172a] dark:text-white hover:text-orange-600 dark:hover:text-orange-400 transition-colors line-clamp-1 mb-2"
                             >
                               {product.name}
                             </Link>
 
                             <div className="flex items-baseline gap-2">
-                              <span className="text-lg font-extrabold text-white dark:text-gray-900">
+                              <span className="text-lg font-extrabold text-[#0f172a] dark:text-white">
                                 {currencySymbol}
                                 {finalPrice.toFixed(2)}
                               </span>
                               {discount > 0 && originalPrice > finalPrice && (
-                                <span className="text-xs text-gray-400 line-through">
+                                <span className="text-xs text-gray-400 dark:text-gray-500 line-through">
                                   {currencySymbol}
                                   {originalPrice.toFixed(2)}
                                 </span>
@@ -599,7 +641,7 @@ export default function EditorsPicks() {
                             type="button"
                             onClick={() => handleAddToCart(product)}
                             disabled={isOutOfStock || isAdding}
-                            className="w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            className="w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.01] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                           >
                             {isAdding ? (
                               <>
@@ -626,9 +668,11 @@ export default function EditorsPicks() {
               {currentIndex > 0 && (
                 <button
                   type="button"
-                  onClick={() => setCurrentIndex((prev) => Math.max(prev - 1, 0))}
+                  onClick={() =>
+                    setCurrentIndex((prev) => Math.max(prev - 1, 0))
+                  }
                   aria-label="Previous slide"
-                  className="hidden sm:flex absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-gray-900/95 dark:bg-white text-white dark:text-gray-900 rounded-full shadow-lg items-center justify-center border border-white/15 dark:border-gray-200 hover:bg-orange-600 hover:text-white transition-colors cursor-pointer"
+                  className="hidden sm:flex absolute -left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-[#242429] text-gray-900 dark:text-white rounded-full shadow-lg items-center justify-center border border-gray-200 dark:border-white/15 hover:bg-orange-600 hover:text-white hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
                 >
                   <ChevronLeftIcon className="w-5 h-5" />
                 </button>
@@ -641,7 +685,7 @@ export default function EditorsPicks() {
                     setCurrentIndex((prev) => Math.min(prev + 1, maxIndex))
                   }
                   aria-label="Next slide"
-                  className="hidden sm:flex absolute -right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-gray-900/95 dark:bg-white text-white dark:text-gray-900 rounded-full shadow-lg items-center justify-center border border-white/15 dark:border-gray-200 hover:bg-orange-600 hover:text-white transition-colors cursor-pointer"
+                  className="hidden sm:flex absolute -right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-white dark:bg-[#242429] text-gray-900 dark:text-white rounded-full shadow-lg items-center justify-center border border-gray-200 dark:border-white/15 hover:bg-orange-600 hover:text-white hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
                 >
                   <ChevronRightIcon className="w-5 h-5" />
                 </button>
@@ -658,9 +702,9 @@ export default function EditorsPicks() {
                       type="button"
                       onClick={() => setCurrentIndex(idx)}
                       aria-label={`Go to slide ${idx + 1}`}
-                      className={`transition-all cursor-pointer rounded-full ${idx === currentIndex
+                      className={`transition-all duration-200 cursor-pointer rounded-full ${idx === currentIndex
                           ? "w-7 h-2 bg-orange-600"
-                          : "w-2 h-2 bg-gray-600 dark:bg-gray-300 hover:bg-gray-500"
+                          : "w-2 h-2 bg-gray-300 dark:bg-gray-600 hover:bg-gray-400"
                         }`}
                     />
                   )
@@ -672,7 +716,7 @@ export default function EditorsPicks() {
             <div className="text-center mt-8">
               <Link
                 href="/shop?filter=featured"
-                className="inline-flex items-center gap-1 text-sm font-semibold text-gray-400 dark:text-gray-600 hover:text-orange-400 dark:hover:text-orange-600 transition-colors group"
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[#475569] dark:text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 transition-colors group"
               >
                 <span>View All Editor&apos;s Picks</span>
                 <ChevronRightIcon className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -685,57 +729,76 @@ export default function EditorsPicks() {
       {/* Quick View Modal */}
       {quickViewProduct && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs transition-opacity duration-200"
           onClick={() => setQuickViewProduct(null)}
         >
           <div
-            className="bg-[#242429] dark:bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-white/10 dark:border-gray-200 shadow-2xl"
+            className="bg-white dark:bg-[#242429] rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-gray-200 dark:border-white/10 shadow-2xl transition-all duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             {(() => {
+              const modalKey =
+                quickViewProduct._id ||
+                quickViewProduct.id ||
+                quickViewProduct.name;
               const originalPrice = Number(quickViewProduct.price ?? 0);
               const finalPrice = getEffectivePrice(quickViewProduct);
               const discount = getDiscountPercent(quickViewProduct, finalPrice);
               const stockCount = Number(quickViewProduct.stock ?? 0);
               const symbol = formatCurrencySymbol(quickViewProduct.currency);
+              const modalImageSrc = resolveProductImage(
+                quickViewProduct,
+                modalKey
+              );
 
               return (
                 <div className="p-6">
                   <div className="flex items-start justify-between gap-4 mb-4">
-                    <h3 className="text-xl font-bold text-white dark:text-gray-900">
+                    <h3 className="text-xl font-bold text-[#0f172a] dark:text-white">
                       {quickViewProduct.name}
                     </h3>
                     <button
                       type="button"
                       onClick={() => setQuickViewProduct(null)}
                       aria-label="Close modal"
-                      className="w-8 h-8 rounded-full bg-white/10 dark:bg-gray-100 text-white dark:text-gray-800 flex items-center justify-center hover:bg-white/20 transition-colors shrink-0 cursor-pointer"
+                      className="w-8 h-8 rounded-full bg-gray-100 dark:bg-white/10 text-gray-800 dark:text-white flex items-center justify-center hover:bg-gray-200 dark:hover:bg-white/20 transition-colors shrink-0 cursor-pointer"
                     >
                       <XIcon className="w-4 h-4" />
                     </button>
                   </div>
 
-                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-gray-900 mb-4">
-                    <img
-                      src={resolveProductImage(quickViewProduct)}
-                      alt={quickViewProduct.name}
-                      className="w-full h-full object-cover"
-                    />
+                  <div className="aspect-video w-full rounded-xl overflow-hidden bg-gray-100 dark:bg-[#1a1a1a] mb-4">
+                    {modalImageSrc ? (
+                      <img
+                        src={modalImageSrc}
+                        alt={quickViewProduct.name}
+                        onError={() =>
+                          handleProductImageError(quickViewProduct, modalKey)
+                        }
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black p-4 text-center">
+                        <span className="text-sm font-bold uppercase tracking-wider text-orange-200">
+                          {quickViewProduct.name}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  <p className="text-sm text-gray-300 dark:text-gray-600 leading-relaxed mb-4">
+                  <p className="text-sm text-[#475569] dark:text-gray-300 leading-relaxed mb-4">
                     {quickViewProduct.description ||
                       quickViewProduct.shortDescription ||
                       "No description available for this item."}
                   </p>
 
                   <div className="flex items-baseline gap-2.5 mb-5">
-                    <span className="text-2xl font-extrabold text-white dark:text-gray-900">
+                    <span className="text-2xl font-extrabold text-[#0f172a] dark:text-white">
                       {symbol}
                       {finalPrice.toFixed(2)}
                     </span>
                     {discount > 0 && originalPrice > finalPrice && (
-                      <span className="text-sm text-gray-400 line-through">
+                      <span className="text-sm text-gray-400 dark:text-gray-500 line-through">
                         {symbol}
                         {originalPrice.toFixed(2)}
                       </span>
@@ -749,7 +812,7 @@ export default function EditorsPicks() {
                       setQuickViewProduct(null);
                     }}
                     disabled={stockCount <= 0}
-                    className="w-full py-3 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="w-full py-3 bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {stockCount <= 0 ? "Out of Stock" : "Add to Cart"}
                   </button>
