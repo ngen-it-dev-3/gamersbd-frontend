@@ -84,7 +84,7 @@ const DesktopNav = ({
     <nav aria-label="Main navigation">
       <ul className="flex items-center gap-1 px-1 2xl:gap-4">
         <li>
-          <NavLink href="/shop" theme={theme}>SHOP</NavLink>
+          <NavLink href="/shop" theme={theme}>STORE</NavLink>
         </li>
 
         {DROPDOWN_ITEMS.map((item) => {
@@ -118,13 +118,13 @@ const DesktopNav = ({
           );
         })}
 
-        <li className="hidden 2xl:block">
+        {/* <li className="hidden 2xl:block">
           <NavLink href="/contact" theme={theme}>CONTACT</NavLink>
         </li>
 
         <li className="hidden 2xl:block">
           <NavLink href="/news" theme={theme}>NEWS</NavLink>
-        </li>
+        </li> */}
       </ul>
     </nav>
   );

@@ -1,9 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Heart, Star } from "lucide-react";
 import type { LandingProduct } from "@/data/category-landings/types";
 import type { StorefrontTheme } from "@/config/storefrontThemes";
+
+const FALLBACK_PRODUCT_IMAGE = "/images/sale.jfif";
+export const WISHLIST_SYNC_EVENT = "gamersbd:wishlist-updated";
 
 interface CategoryProductCardProps {
   product: LandingProduct;
@@ -21,6 +25,12 @@ function formatPrice(value: number): string {
   }).format(value);
 }
 
+function sanitizeImageSrc(src?: string | null): string | null {
+  if (typeof src !== "string") return null;
+  const trimmed = src.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 export default function CategoryProductCard({
   product,
   theme,
@@ -28,6 +38,47 @@ export default function CategoryProductCard({
   onToggleSaved,
   onQuickView,
 }: CategoryProductCardProps) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const [fallbackFailed, setFallbackFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+    setFallbackFailed(false);
+  }, [product.id, product.image]);
+
+  const primarySrc = sanitizeImageSrc(product.image);
+  const imageSrc =
+    primarySrc && !imageFailed
+      ? primarySrc
+      : !fallbackFailed
+        ? FALLBACK_PRODUCT_IMAGE
+        : null;
+
+  const handleImageError = () => {
+    if (primarySrc && !imageFailed) {
+      setImageFailed(true);
+    } else {
+      setFallbackFailed(true);
+    }
+  };
+
+  const handleWishlistClick = () => {
+    const nextSavedState = !isSaved;
+    onToggleSaved(product.id);
+
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(WISHLIST_SYNC_EVENT, {
+          detail: {
+            productId: product.id,
+            product,
+            saved: nextSavedState,
+          },
+        }),
+      );
+    }
+  };
+
   const discount = product.compareAtPrice
     ? Math.round((1 - product.price / product.compareAtPrice) * 100)
     : null;
@@ -41,14 +92,23 @@ export default function CategoryProductCard({
       }}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-black/5">
-        <Image
-          src={product.image}
-          alt={product.imageAlt}
-          fill
-          unoptimized
-          sizes="(max-width: 640px) 88vw, (max-width: 1024px) 42vw, 24vw"
-          className="object-cover transition-transform duration-700 group-hover:scale-105"
-        />
+        {imageSrc ? (
+          <Image
+            src={imageSrc}
+            alt={product.imageAlt || product.name}
+            fill
+            unoptimized
+            sizes="(max-width: 640px) 88vw, (max-width: 1024px) 42vw, 24vw"
+            onError={handleImageError}
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-black p-4 text-center">
+            <span className="line-clamp-2 text-xs font-extrabold uppercase tracking-wider text-white/80">
+              {product.name}
+            </span>
+          </div>
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/10" />
         {product.badge && (
           <span
@@ -67,7 +127,7 @@ export default function CategoryProductCard({
           type="button"
           aria-label={isSaved ? `Unsave ${product.name}` : `Save ${product.name}`}
           aria-pressed={isSaved}
-          onClick={() => onToggleSaved(product.id)}
+          onClick={handleWishlistClick}
           className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur transition hover:scale-105 hover:bg-black/70"
         >
           <Heart

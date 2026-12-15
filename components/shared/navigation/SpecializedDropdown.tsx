@@ -50,11 +50,11 @@ const normalizeImageSrc = (input: unknown, apiUrl: string): string | null => {
     const obj = input as Record<string, unknown>;
     return normalizeImageSrc(
       obj.dataUrl ??
-      obj.base64 ??
-      obj.url ??
-      obj.secure_url ??
-      obj.src ??
-      obj.path,
+        obj.base64 ??
+        obj.url ??
+        obj.secure_url ??
+        obj.src ??
+        obj.path,
       apiUrl
     );
   }
@@ -166,7 +166,6 @@ const buildCategoryTree = (categories: Category[]): CategoryWithSubs[] => {
     }
   }
 
-  // If no roots had parent === null, fallback to level === 0 or top-level nodes
   const finalRoots =
     roots.length > 0
       ? roots
@@ -208,12 +207,12 @@ const getCategoryIcon = (categoryName: string): string => {
 const getCategoryTitleClass = (categoryName: string): string => {
   const name = categoryName.toLowerCase();
   if (name.includes("mobile") || name.includes("phone"))
-    return "text-emerald-400 dark:text-emerald-600";
+    return "text-emerald-600 dark:text-emerald-400";
   if (name.includes("hardware") || name.includes("accessor"))
-    return "text-purple-400 dark:text-purple-600";
+    return "text-purple-600 dark:text-purple-400";
   if (name.includes("sale") || name.includes("deal"))
-    return "text-rose-400 dark:text-rose-600";
-  return "text-orange-400 dark:text-orange-600";
+    return "text-rose-600 dark:text-rose-400";
+  return "text-orange-600 dark:text-orange-400";
 };
 
 export default function SpecializedDropdown({
@@ -230,6 +229,7 @@ export default function SpecializedDropdown({
   );
   const [loading, setLoading] = useState(!cachedTree);
   const [error, setError] = useState<string | null>(null);
+  const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
 
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
@@ -278,7 +278,6 @@ export default function SpecializedDropdown({
       }
 
       const runner = (async (): Promise<CategoryWithSubs[]> => {
-        // Fetch flat categories first so parent-child mapping is always complete
         const flatRes = await fetch(`${apiUrl}/api/categories`, {
           headers: { Accept: "application/json" },
           cache: "no-store",
@@ -298,7 +297,6 @@ export default function SpecializedDropdown({
           }
         }
 
-        // Fallback to tree endpoint
         const treeRes = await fetch(`${apiUrl}/api/categories/tree`, {
           headers: { Accept: "application/json" },
           cache: "no-store",
@@ -367,6 +365,10 @@ export default function SpecializedDropdown({
     onCloseDropdown?.();
   }, [onCloseDropdown]);
 
+  const markImageBroken = useCallback((key: string) => {
+    setBrokenImages((prev) => ({ ...prev, [key]: true }));
+  }, []);
+
   const displayCategories = useMemo(() => {
     const withSubs = categoryTree.filter(
       (cat) => Array.isArray(cat.subcategories) && cat.subcategories.length > 0
@@ -383,7 +385,7 @@ export default function SpecializedDropdown({
       ref={dropdownRef}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
-      className={`bg-[#1a1a1a] dark:bg-white max-w-7xl mx-auto shadow-2xl border-t border-white/10 dark:border-gray-200 ${positionClass}`}
+      className={`mx-auto max-w-7xl rounded-b-2xl border border-t-0 border-slate-200/90 bg-white/95 text-slate-900 shadow-2xl backdrop-blur-xl transition-all duration-300 dark:border-white/10 dark:bg-[#16161b]/95 dark:text-slate-100 ${positionClass}`}
       style={{
         top: isSticky ? "73px" : "100%",
         zIndex: 100,
@@ -391,139 +393,152 @@ export default function SpecializedDropdown({
         overflowY: "auto",
       }}
     >
-      <div className="px-4 sm:px-6 py-8">
+      <div className="px-4 py-7 sm:px-6">
         {loading && displayCategories.length === 0 ? (
-          <div className="flex justify-center items-center py-14">
+          <div className="flex items-center justify-center py-14">
             <div className="text-center">
-              <Loader2 className="w-9 h-9 text-orange-500 animate-spin mx-auto mb-2.5" />
-              <p className="text-xs sm:text-sm text-gray-400 dark:text-gray-600">
+              <Loader2 className="mx-auto mb-2.5 h-9 w-9 animate-spin text-orange-500" />
+              <p className="text-xs text-slate-600 dark:text-slate-400 sm:text-sm">
                 Loading specialized categories...
               </p>
             </div>
           </div>
         ) : error && displayCategories.length === 0 ? (
-          <div className="text-center py-10 rounded-2xl bg-[#242429] dark:bg-gray-50 border border-white/10 dark:border-gray-200">
-            <p className="text-sm font-semibold text-red-400 mb-3">{error}</p>
+          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/90 py-10 text-center dark:border-white/10 dark:bg-[#202028]">
+            <p className="mb-3 text-sm font-semibold text-rose-600 dark:text-red-400">
+              {error}
+            </p>
             <button
               type="button"
               onClick={() => loadCategoryTree(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-orange-500 active:scale-[0.98]"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" />
               <span>Retry</span>
             </button>
           </div>
         ) : displayCategories.length === 0 ? (
-          <div className="text-center py-10 rounded-2xl bg-[#242429] dark:bg-gray-50 border border-white/10 dark:border-gray-200">
-            <p className="text-sm text-gray-400 dark:text-gray-600 mb-3">
+          <div className="rounded-2xl border border-slate-200/90 bg-slate-50/90 py-10 text-center dark:border-white/10 dark:bg-[#202028]">
+            <p className="mb-3 text-sm text-slate-600 dark:text-slate-400">
               No specialized categories available right now.
             </p>
             <button
               type="button"
               onClick={() => loadCategoryTree(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-orange-500 active:scale-[0.98]"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="h-3.5 w-3.5" />
               <span>Refresh</span>
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-7">
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
             {displayCategories.map((category) => {
               const icon = getCategoryIcon(category.name);
               const titleClass = getCategoryTitleClass(category.name);
               const subcategories = category.subcategories || [];
               const parentSlug = getCategorySlug(category);
-              const categoryImg = normalizeImageSrc(category.image, apiUrl);
+              const rawCategoryImg = normalizeImageSrc(category.image, apiUrl);
+              const categoryImg =
+                rawCategoryImg && !brokenImages[`cat-${category._id}`]
+                  ? rawCategoryImg
+                  : null;
 
               return (
                 <div
                   key={category._id}
-                  className="rounded-2xl bg-[#242429]/80 dark:bg-gray-50 border border-white/10 dark:border-gray-200 p-4 flex flex-col justify-between"
+                  className="group/card flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 shadow-2xs transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-300 hover:bg-white hover:shadow-xl dark:border-white/10 dark:bg-[#202028] dark:hover:border-white/20 dark:hover:bg-[#272731] dark:hover:shadow-black/40"
                 >
                   <div>
-                    {/* Optional Category Banner Image */}
                     {categoryImg && (
-                      <div className="relative h-24 w-full rounded-xl overflow-hidden bg-gray-900 mb-3">
+                      <div className="relative mb-3 h-24 w-full overflow-hidden rounded-xl bg-slate-100 dark:bg-[#17171c]">
                         <img
                           src={categoryImg}
                           alt={category.name}
                           loading="lazy"
                           decoding="async"
-                          className="w-full h-full object-cover"
+                          onError={() => markImageBroken(`cat-${category._id}`)}
+                          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover/card:scale-105 will-change-transform"
                         />
                       </div>
                     )}
 
-                    {/* Card Header */}
-                    <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10 dark:border-gray-200">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-lg shrink-0">{icon}</span>
+                    <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-200/80 pb-3 dark:border-white/10">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="shrink-0 text-lg" aria-hidden="true">
+                          {icon}
+                        </span>
                         <h4
-                          className={`font-bold text-base truncate ${titleClass}`}
+                          className={`font-lato truncate text-base font-extrabold ${titleClass}`}
                         >
                           {category.name}
                         </h4>
                       </div>
                       {subcategories.length > 0 && (
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 dark:bg-gray-200 text-gray-300 dark:text-gray-700 shrink-0">
+                        <span className="shrink-0 rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-300">
                           {subcategories.length}
                         </span>
                       )}
                     </div>
 
-                    {/* Subcategories List */}
                     {subcategories.length > 0 ? (
                       <div className="space-y-1">
                         {subcategories.slice(0, 6).map((sub) => {
-                          const subImg = normalizeImageSrc(sub.image, apiUrl);
+                          const rawSubImg = normalizeImageSrc(sub.image, apiUrl);
+                          const subImg =
+                            rawSubImg && !brokenImages[`sub-${sub._id}`]
+                              ? rawSubImg
+                              : null;
 
                           return (
                             <Link
                               key={sub._id}
                               href={`/category/${getCategorySlug(sub)}`}
                               onClick={handleLinkClick}
-                              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl hover:bg-white/5 dark:hover:bg-gray-200/70 transition-colors group"
+                              className="group/item flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 transition-all duration-200 hover:bg-slate-100/90 dark:hover:bg-white/[0.07]"
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="flex min-w-0 items-center gap-2.5">
                                 {subImg && (
                                   <img
                                     src={subImg}
                                     alt={sub.name}
                                     loading="lazy"
                                     decoding="async"
-                                    className="w-6 h-6 rounded-md object-cover shrink-0 bg-gray-800"
+                                    onError={() =>
+                                      markImageBroken(`sub-${sub._id}`)
+                                    }
+                                    className="h-6 w-6 shrink-0 rounded-md bg-slate-200 object-cover dark:bg-white/10"
                                   />
                                 )}
-                                <span className="text-sm text-gray-300 dark:text-gray-700 group-hover:text-orange-400 dark:group-hover:text-orange-600 transition-colors truncate">
+                                <span className="truncate text-sm font-medium text-slate-700 transition-colors group-hover/item:text-orange-600 dark:text-slate-300 dark:group-hover/item:text-orange-400">
                                   {sub.name}
                                 </span>
                               </div>
-                              <ChevronRight className="w-4 h-4 text-gray-500 group-hover:text-orange-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 group-hover/item:translate-x-0.5 group-hover/item:text-orange-600 dark:text-slate-500 dark:group-hover/item:text-orange-400" />
                             </Link>
                           );
                         })}
                       </div>
                     ) : (
-                      <p className="text-xs text-gray-400 dark:text-gray-600 py-2">
+                      <p className="py-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                         {category.description ||
                           "Explore items in this specialized category."}
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-3 mt-3 border-t border-white/5 dark:border-gray-200/80">
+                  <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
                     <Link
                       href={`/category/${parentSlug}`}
                       onClick={handleLinkClick}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-orange-400 hover:text-orange-300 dark:text-orange-600 dark:hover:text-orange-700 transition-colors group"
+                      className="group/cta inline-flex items-center gap-1 text-xs font-bold text-orange-600 transition-colors hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300"
                     >
                       <span>
                         {subcategories.length > 6
                           ? `View All (${subcategories.length})`
                           : `Explore ${category.name}`}
                       </span>
-                      <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/cta:translate-x-1" />
                     </Link>
                   </div>
                 </div>
@@ -532,35 +547,35 @@ export default function SpecializedDropdown({
 
             {/* Promo & All Categories Column */}
             <div className="flex flex-col justify-between gap-4">
-              <div className="rounded-2xl bg-gradient-to-br from-orange-600 to-amber-600 p-5 text-white shadow-lg">
-                <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/15 mb-3">
-                  <Zap className="w-5 h-5 text-white" />
+              <div className="rounded-2xl bg-gradient-to-br from-orange-600 via-orange-500 to-amber-500 p-5 text-white shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl">
+                <div className="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur-xs">
+                  <Zap className="h-5 w-5 text-white" />
                 </div>
-                <h5 className="font-bold text-white text-lg mb-1">
+                <h5 className="font-lato mb-1 text-lg font-extrabold text-white">
                   Flash Sale
                 </h5>
-                <p className="text-xs sm:text-sm text-orange-50/90 mb-4 leading-relaxed">
+                <p className="mb-4 text-xs leading-relaxed text-orange-50/95 sm:text-sm">
                   Up to 50% off on selected gaming gear, codes, and bundles.
                 </p>
                 <Link
                   href="/offers/flash-sales"
                   onClick={handleLinkClick}
-                  className="inline-flex items-center gap-1.5 text-sm font-bold text-white hover:text-orange-100 transition-colors group"
+                  className="group/promo inline-flex items-center gap-1.5 text-sm font-bold text-white transition-colors hover:text-orange-100"
                 >
                   <span>Shop Flash Sale</span>
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover/promo:translate-x-1" />
                 </Link>
               </div>
 
               <Link
                 href="/categories"
                 onClick={handleLinkClick}
-                className="flex items-center justify-between p-4 rounded-2xl bg-[#242429] dark:bg-gray-50 hover:bg-[#2c2c33] dark:hover:bg-gray-100 border border-white/10 dark:border-gray-200 transition-colors group"
+                className="group/all flex items-center justify-between rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-md dark:border-white/10 dark:bg-[#202028] dark:hover:border-white/20 dark:hover:bg-[#272731]"
               >
-                <span className="text-sm font-bold text-white dark:text-gray-900 group-hover:text-orange-400 dark:group-hover:text-orange-600 transition-colors">
+                <span className="text-sm font-bold text-slate-900 transition-colors group-hover/all:text-orange-600 dark:text-white dark:group-hover/all:text-orange-400">
                   Browse All Categories
                 </span>
-                <ArrowRight className="w-4 h-4 text-gray-400 group-hover:text-orange-400 group-hover:translate-x-1 transition-all" />
+                <ArrowRight className="h-4 w-4 text-slate-400 transition-transform duration-200 group-hover/all:translate-x-1 group-hover/all:text-orange-600 dark:text-slate-500 dark:group-hover/all:text-orange-400" />
               </Link>
             </div>
           </div>

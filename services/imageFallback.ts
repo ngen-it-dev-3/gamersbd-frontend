@@ -1,6 +1,6 @@
 import { API_ORIGIN } from "./apiBase";
 
-export const NO_IMAGE_FALLBACK = "/images/product/no-image.svg";
+export const NO_IMAGE_FALLBACK = "/images/fallback/fallback-product.jpeg";
 
 const isImageUrl = (value: string): boolean =>
   value.startsWith("data:image/") ||

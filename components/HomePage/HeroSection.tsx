@@ -41,6 +41,82 @@ const DEFAULT_SETTINGS: HeroSettings = {
   height: "568px",
 };
 
+const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
+
+const FALLBACK_SLIDES: SliderSlide[] = [
+  {
+    id: "fallback-slide-1",
+    url: "/images/fallback/gaming-banner-fallback.jpeg",
+    alt: "Custom Gaming Rigs",
+    link: "/specialized/gaming-pcs",
+    order: 1,
+  },
+  {
+    id: "fallback-slide-2",
+    url: "/images/fallback/sports-banner-fallback.jpeg",
+    alt: "Gaming & Creator Laptops",
+    link: "/specialized/laptops",
+    order: 2,
+  },
+  {
+    id: "fallback-slide-3",
+    url: "/images/fallback/fitness-banner-fallback.jpeg",
+    alt: "Pro Gaming Peripherals",
+    link: "/specialized/accessories",
+    order: 3,
+  },
+  {
+    id: "fallback-slide-4",
+    url: "/images/fallback/kids-banner-fallback.jpeg",
+    alt: "Latest Tech & Deals",
+    link: "/offers/todays-deals",
+    order: 4,
+  },
+];
+
+const FALLBACK_OFFERS: HeroOffer[] = [
+  {
+    id: "fallback-offer-1",
+    image: "/images/fallback/gaming-fallback.jpeg",
+    imageBg: "bg-gray-900",
+    title: "Today's Deals",
+    description: "Daily hardware & gear discounts",
+    linkText: "Shop deals",
+    linkUrl: "/offers/todays-deals",
+    order: 1,
+  },
+  {
+    id: "fallback-offer-2",
+    image: "/images/fallback/sports-fallback.jpeg",
+    imageBg: "bg-gray-900",
+    title: "Custom PC Builds",
+    description: "Tailored rigs for gaming & work",
+    linkText: "Explore PCs",
+    linkUrl: "/specialized/gaming-pcs",
+    order: 2,
+  },
+  {
+    id: "fallback-offer-3",
+    image: "/images/fallback/fitness-fallback.jpeg",
+    imageBg: "bg-gray-900",
+    title: "Bundle Offers",
+    description: "Save extra on combo setups",
+    linkText: "View bundles",
+    linkUrl: "/offers/bundles",
+    order: 3,
+  },
+  {
+    id: "fallback-offer-4",
+    image: "/images/fallback/kids-zone-fallback.jpeg",
+    imageBg: "bg-gray-900",
+    title: "Flash Sales",
+    description: "Limited-time tech drops",
+    linkText: "See flash sale",
+    linkUrl: "/offers/flash-sales",
+    order: 4,
+  },
+];
+
 const LEGACY_CACHE_KEYS = ["heroData", "heroDataTimestamp"] as const;
 
 const canRenderImage = (url?: string) => {
@@ -60,12 +136,12 @@ const canRenderImage = (url?: string) => {
 };
 
 const SkeletonLoader = ({ height = "568px" }: { height?: string }) => (
-  <div className="bg-[#191919] dark:bg-white min-h-[600px]">
+  <div className="bg-white dark:bg-[#1a1a1a] min-h-[600px] transition-colors duration-300">
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         <div className="lg:col-span-4">
           <div
-            className="bg-gray-800 dark:bg-gray-200 rounded-2xl animate-pulse"
+            className="bg-gray-200 dark:bg-[#242429] rounded-2xl animate-pulse"
             style={{ height }}
           />
         </div>
@@ -73,7 +149,7 @@ const SkeletonLoader = ({ height = "568px" }: { height?: string }) => (
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="bg-gray-800 dark:bg-gray-200 rounded-xl h-[130px] animate-pulse"
+              className="bg-gray-200 dark:bg-[#242429] rounded-xl h-[130px] animate-pulse"
             />
           ))}
         </div>
@@ -90,6 +166,7 @@ export default function HeroSection() {
   const [activeOfferIndex, setActiveOfferIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
+  const [isDark, setIsDark] = useState(false);
   const [settings, setSettings] = useState<HeroSettings>(DEFAULT_SETTINGS);
   const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set());
 
@@ -99,7 +176,34 @@ export default function HeroSection() {
   const slideStartRef = useRef<number>(0);
   const offerStartRef = useRef<number>(0);
 
-  const slideCount = sliderImages.length;
+  const activeSlides = sliderImages.length > 0 ? sliderImages : FALLBACK_SLIDES;
+  const activeOffers = offers.length > 0 ? offers : FALLBACK_OFFERS;
+  const slideCount = activeSlides.length;
+
+  useEffect(() => {
+    const syncTheme = () => {
+      const dark =
+        document.documentElement.getAttribute("data-theme") === "dark" ||
+        document.documentElement.classList.contains("dark");
+      setIsDark(dark);
+    };
+
+    syncTheme();
+
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        if (
+          mutation.attributeName === "data-theme" ||
+          mutation.attributeName === "class"
+        ) {
+          syncTheme();
+        }
+      }
+    });
+
+    observer.observe(document.documentElement, { attributes: true });
+    return () => observer.disconnect();
+  }, []);
 
   const markImageUnavailable = (url: string) => {
     setFailedImages((previous) => {
@@ -108,6 +212,24 @@ export default function HeroSection() {
       next.add(url);
       return next;
     });
+  };
+
+  const resolveImageSrc = (primaryUrl?: string, fallbackUrl?: string) => {
+    const trimmedPrimary = primaryUrl?.trim();
+    if (canRenderImage(trimmedPrimary) && !failedImages.has(trimmedPrimary!)) {
+      return trimmedPrimary!;
+    }
+    const trimmedFallback = fallbackUrl?.trim();
+    if (
+      canRenderImage(trimmedFallback) &&
+      !failedImages.has(trimmedFallback!)
+    ) {
+      return trimmedFallback!;
+    }
+    if (!failedImages.has(FALLBACK_PRODUCT_IMAGE)) {
+      return FALLBACK_PRODUCT_IMAGE;
+    }
+    return null;
   };
 
   const stopSliderLoop = useCallback(() => {
@@ -147,11 +269,11 @@ export default function HeroSection() {
 
   const goToOffer = useCallback(
     (index: number) => {
-      if (index < 0 || index >= offers.length) return;
+      if (index < 0 || index >= activeOffers.length) return;
       setActiveOfferIndex(index);
       if (index < slideCount) goToSlide(index);
     },
-    [goToSlide, offers.length, slideCount]
+    [goToSlide, activeOffers.length, slideCount]
   );
 
   // Fetch current hero data on each mount; remove values from the previous cache-first behavior.
@@ -275,7 +397,7 @@ export default function HeroSection() {
   useEffect(() => {
     stopOfferProgressLoop();
 
-    if (loading || !settings.autoplay || offers.length === 0 || isPaused) {
+    if (loading || !settings.autoplay || activeOffers.length === 0 || isPaused) {
       return;
     }
 
@@ -295,8 +417,8 @@ export default function HeroSection() {
       }
 
       if (ratio >= 1) {
-        if (offers.length > 1) {
-          setActiveOfferIndex((previous) => (previous + 1) % offers.length);
+        if (activeOffers.length > 1) {
+          setActiveOfferIndex((previous) => (previous + 1) % activeOffers.length);
           return;
         }
         offerStartRef.current = now;
@@ -314,7 +436,7 @@ export default function HeroSection() {
     activeOfferIndex,
     isPaused,
     loading,
-    offers.length,
+    activeOffers.length,
     settings.autoplay,
     settings.autoplaySpeed,
     stopOfferProgressLoop,
@@ -325,13 +447,13 @@ export default function HeroSection() {
       e.preventDefault();
       e.stopPropagation();
       goToPrevSlide();
-      if (offers.length > 0) {
+      if (activeOffers.length > 0) {
         setActiveOfferIndex((previous) =>
-          (previous - 1 + offers.length) % offers.length
+          (previous - 1 + activeOffers.length) % activeOffers.length
         );
       }
     },
-    [goToPrevSlide, offers.length]
+    [goToPrevSlide, activeOffers.length]
   );
 
   const handleNextClick = useCallback(
@@ -339,11 +461,11 @@ export default function HeroSection() {
       e.preventDefault();
       e.stopPropagation();
       goToNextSlide();
-      if (offers.length > 0) {
-        setActiveOfferIndex((previous) => (previous + 1) % offers.length);
+      if (activeOffers.length > 0) {
+        setActiveOfferIndex((previous) => (previous + 1) % activeOffers.length);
       }
     },
-    [goToNextSlide, offers.length]
+    [goToNextSlide, activeOffers.length]
   );
 
   const handleSliderClick = useCallback(
@@ -351,27 +473,27 @@ export default function HeroSection() {
       const target = e.target as HTMLElement;
       if (target.closest("button, a")) return;
 
-      const activeSlide = sliderImages[currentSlide];
+      const activeSlide = activeSlides[currentSlide];
       if (activeSlide?.link) {
         router.push(activeSlide.link);
       }
     },
-    [currentSlide, sliderImages, router]
+    [currentSlide, activeSlides, router]
   );
 
-  if (loading && slideCount === 0) {
+  if (loading && sliderImages.length === 0) {
     return <SkeletonLoader height={settings.height} />;
-  }
-
-  if (slideCount === 0) {
-    return null;
   }
 
   return (
     <section
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="bg-[#191919] dark:bg-white transition-colors duration-200"
+      className="transition-colors duration-300"
+      style={{
+        backgroundColor: isDark ? "#1a1a1a" : "#ffffff",
+        color: isDark ? "#f9fafb" : "#111827",
+      }}
     >
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -379,30 +501,37 @@ export default function HeroSection() {
           <div className="lg:col-span-4 relative group">
             <div
               onClick={handleSliderClick}
-              className="relative rounded-2xl overflow-hidden border border-white/10 dark:border-gray-200 cursor-pointer select-none bg-gray-900"
-              style={{ height: settings.height }}
+              className="relative rounded-2xl overflow-hidden border cursor-pointer select-none shadow-sm transition-colors duration-300"
+              style={{
+                height: settings.height,
+                backgroundColor: isDark ? "#242429" : "#f3f4f6",
+                borderColor: isDark ? "rgba(255,255,255,0.1)" : "#e5e7eb",
+              }}
             >
-              {sliderImages.map((slide, index) => {
+              {activeSlides.map((slide, index) => {
                 const offset = (index - currentSlide) * 100;
                 const isCurrent = index === currentSlide;
                 const isNear = Math.abs(index - currentSlide) <= 1;
-                const hasImage =
-                  canRenderImage(slide.url) && !failedImages.has(slide.url);
+                const fallbackSlideUrl =
+                  FALLBACK_SLIDES[index % FALLBACK_SLIDES.length]?.url;
+                const slideSrc = resolveImageSrc(slide.url, fallbackSlideUrl);
 
                 return (
                   <div
                     key={slide._id ?? slide.id ?? index}
-                    className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
+                    className={`absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isCurrent ? "opacity-100" : "opacity-85"
+                      }`}
                     style={{ transform: `translate3d(${offset}%, 0, 0)` }}
                   >
-                    {isNear && hasImage ? (
+                    {isNear && slideSrc ? (
                       <img
-                        src={slide.url}
+                        src={slideSrc}
                         alt={slide.alt || "Hero banner"}
-                        className="w-full h-full object-cover"
+                        className={`w-full h-full object-cover transition-transform duration-700 ease-out ${isCurrent ? "scale-100" : "scale-105"
+                          }`}
                         loading={isCurrent ? "eager" : "lazy"}
                         decoding="async"
-                        onError={() => markImageUnavailable(slide.url)}
+                        onError={() => markImageUnavailable(slideSrc)}
                       />
                     ) : isNear ? (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black px-6 text-center">
@@ -411,9 +540,14 @@ export default function HeroSection() {
                         </span>
                       </div>
                     ) : (
-                      <div className="w-full h-full bg-gray-900" />
+                      <div
+                        className="w-full h-full"
+                        style={{
+                          backgroundColor: isDark ? "#242429" : "#e5e7eb",
+                        }}
+                      />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/15 to-transparent pointer-events-none" />
                   </div>
                 );
               })}
@@ -423,7 +557,7 @@ export default function HeroSection() {
                   <button
                     type="button"
                     onClick={handlePrevClick}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/65 hover:bg-orange-600 text-white rounded-full flex items-center justify-center border border-white/15 transition-colors opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/65 hover:bg-orange-600 text-white rounded-full flex items-center justify-center border border-white/15 shadow-md transition-all duration-200 hover:scale-105 active:scale-95 opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
                     aria-label="Previous slide"
                   >
                     <ChevronLeftIcon className="w-5 h-5" />
@@ -431,34 +565,81 @@ export default function HeroSection() {
                   <button
                     type="button"
                     onClick={handleNextClick}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/65 hover:bg-orange-600 text-white rounded-full flex items-center justify-center border border-white/15 transition-colors opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 bg-black/65 hover:bg-orange-600 text-white rounded-full flex items-center justify-center border border-white/15 shadow-md transition-all duration-200 hover:scale-105 active:scale-95 opacity-0 group-hover:opacity-100 z-10 cursor-pointer"
                     aria-label="Next slide"
                   >
                     <ChevronRightIcon className="w-5 h-5" />
                   </button>
                 </>
               )}
+
+              {slideCount > 1 && (
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10 bg-black/45 backdrop-blur-sm px-3 py-1.5 rounded-full border border-white/15">
+                  {activeSlides.map((slide, idx) => {
+                    const isDotActive = idx === currentSlide;
+                    return (
+                      <button
+                        key={slide._id ?? slide.id ?? `dot-${idx}`}
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          goToSlide(idx);
+                        }}
+                        aria-label={`Go to slide ${idx + 1}`}
+                        className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${isDotActive
+                            ? "w-6 bg-orange-500"
+                            : "w-2 bg-white/55 hover:bg-white/85"
+                          }`}
+                      />
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
           {/* Right Offer Cards */}
           <div className="lg:col-span-1 flex flex-col justify-between gap-4">
-            {offers.map((offer, index) => {
+            {activeOffers.map((offer, index) => {
               const isActive = index === activeOfferIndex;
-              const hasImage =
-                canRenderImage(offer.image) && !failedImages.has(offer.image);
+              const fallbackOfferUrl =
+                FALLBACK_OFFERS[index % FALLBACK_OFFERS.length]?.image;
+              const offerSrc = resolveImageSrc(offer.image, fallbackOfferUrl);
+
+              const cardBg = isDark
+                ? isActive
+                  ? "#2b2b33"
+                  : "#232328"
+                : isActive
+                  ? "#fff7ed"
+                  : "#ffffff";
+
+              const cardBorder = isActive
+                ? "#f97316"
+                : isDark
+                  ? "rgba(255,255,255,0.1)"
+                  : "#e5e7eb";
 
               return (
                 <div
                   key={offer._id ?? offer.id ?? index}
                   onClick={() => goToOffer(index)}
-                  className={`relative bg-[#242429] dark:bg-gray-50 rounded-xl overflow-hidden border transition-colors duration-200 cursor-pointer ${isActive
-                      ? "border-orange-500 bg-[#2a2a31] dark:bg-orange-50/40"
-                      : "border-white/10 dark:border-gray-200 hover:border-white/25 dark:hover:border-gray-300"
+                  className={`group/offer relative rounded-xl overflow-hidden border transition-all duration-300 cursor-pointer ${isActive ? "shadow-sm translate-x-0.5" : "hover:shadow-sm"
                     }`}
+                  style={{
+                    backgroundColor: cardBg,
+                    borderColor: cardBorder,
+                  }}
                 >
-                  {isActive && settings.autoplay && offers.length > 0 && (
-                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/10 dark:bg-gray-200 z-10 overflow-hidden">
+                  {isActive && settings.autoplay && activeOffers.length > 0 && (
+                    <div
+                      className="absolute bottom-0 left-0 right-0 h-1 z-10 overflow-hidden"
+                      style={{
+                        backgroundColor: isDark
+                          ? "rgba(255,255,255,0.1)"
+                          : "#ffedd5",
+                      }}
+                    >
                       <div
                         ref={offerProgressBarRef}
                         className="h-full w-full bg-orange-500 origin-left will-change-transform"
@@ -469,17 +650,19 @@ export default function HeroSection() {
 
                   <div className="flex items-center">
                     <div
-                      className={`shrink-0 w-24 h-[130px] ${offer.imageBg || "bg-gray-900"
-                        } overflow-hidden mr-3.5`}
+                      className="shrink-0 w-24 h-[130px] overflow-hidden mr-3.5"
+                      style={{
+                        backgroundColor: isDark ? "#18181b" : "#f3f4f6",
+                      }}
                     >
-                      {hasImage ? (
+                      {offerSrc ? (
                         <img
-                          src={offer.image}
+                          src={offerSrc}
                           alt={offer.title}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/offer:scale-105"
                           loading="lazy"
                           decoding="async"
-                          onError={() => markImageUnavailable(offer.image)}
+                          onError={() => markImageUnavailable(offerSrc)}
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-orange-950 via-gray-900 to-black p-2 text-center">
@@ -491,18 +674,30 @@ export default function HeroSection() {
                     </div>
 
                     <div className="flex-1 min-w-0 pr-3 py-2">
-                      <h3 className="text-xs font-bold text-white dark:text-gray-900 uppercase tracking-wider font-lato truncate">
+                      <h3
+                        className="text-xs sm:text-[13px] font-extrabold uppercase tracking-wider font-lato leading-snug line-clamp-1"
+                        style={{
+                          color: isDark ? "#ffffff" : "#0f172a",
+                        }}
+                      >
                         {offer.title}
                       </h3>
-                      <p className="text-xs sm:text-sm font-normal text-gray-300 dark:text-gray-600 mt-1 line-clamp-2">
+                      <p
+                        className="text-xs font-normal mt-1 line-clamp-2 leading-relaxed"
+                        style={{ color: isDark ? "#d1d5db" : "#475569" }}
+                      >
                         {offer.description}
                       </p>
                       <Link
                         href={offer.linkUrl}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-block mt-2 text-xs text-orange-400 hover:text-orange-300 dark:text-orange-600 dark:hover:text-orange-700 font-semibold"
+                        className="inline-flex items-center gap-1 mt-2 text-xs font-bold transition-colors"
+                        style={{ color: isDark ? "#fb923c" : "#ea580c" }}
                       >
-                        {offer.linkText} →
+                        <span>{offer.linkText}</span>
+                        <span className="transition-transform duration-200 group-hover/offer:translate-x-1">
+                          →
+                        </span>
                       </Link>
                     </div>
                   </div>

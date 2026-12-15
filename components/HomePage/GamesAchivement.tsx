@@ -17,7 +17,8 @@ import { toast } from "react-hot-toast";
 import { useCart } from "../../app/contexts/CartContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
-import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
+
+const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
 
 interface CategoryRef {
   _id?: string;
@@ -69,11 +70,11 @@ const normalizeImageSrc = (input: unknown, apiUrl: string): string | null => {
     const obj = input as Record<string, unknown>;
     return normalizeImageSrc(
       obj.dataUrl ??
-      obj.base64 ??
-      obj.url ??
-      obj.secure_url ??
-      obj.src ??
-      obj.path,
+        obj.base64 ??
+        obj.url ??
+        obj.secure_url ??
+        obj.src ??
+        obj.path,
       apiUrl
     );
   }
@@ -159,6 +160,7 @@ export default function GamesAchivement() {
   const [itemsToShow, setItemsToShow] = useState(4);
   const [isHovered, setIsHovered] = useState(false);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [fallbackFailed, setFallbackFailed] = useState<Record<string, boolean>>({});
   const [addingToCartId, setAddingToCartId] = useState<string | null>(null);
   const [wishlistBusyId, setWishlistBusyId] = useState<string | null>(null);
 
@@ -267,13 +269,32 @@ export default function GamesAchivement() {
   }, [currentIndex, maxIndex]);
 
   const resolveProductImage = useCallback(
-    (product: Product, key: string): string => {
-      if (failedImages[key]) return NO_IMAGE_FALLBACK;
-      return (
+    (product: Product, key: string): string | null => {
+      if (!failedImages[key]) {
+        const primary =
+          normalizeImageSrc(product.mainImage, apiUrl) ||
+          normalizeImageSrc(product.images, apiUrl);
+        if (primary) return primary;
+      }
+      if (!fallbackFailed[key]) {
+        return FALLBACK_PRODUCT_IMAGE;
+      }
+      return null;
+    },
+    [apiUrl, failedImages, fallbackFailed]
+  );
+
+  const handleProductImageError = useCallback(
+    (product: Product, productKey: string) => {
+      const primary =
         normalizeImageSrc(product.mainImage, apiUrl) ||
-        normalizeImageSrc(product.images, apiUrl) ||
-        NO_IMAGE_FALLBACK
-      );
+        normalizeImageSrc(product.images, apiUrl);
+
+      if (primary && !failedImages[productKey]) {
+        setFailedImages((prev) => ({ ...prev, [productKey]: true }));
+      } else {
+        setFallbackFailed((prev) => ({ ...prev, [productKey]: true }));
+      }
     },
     [apiUrl, failedImages]
   );
@@ -297,7 +318,8 @@ export default function GamesAchivement() {
       setAddingToCartId(productKey);
       try {
         const finalPrice = getEffectivePrice(product);
-        const imageSrc = resolveProductImage(product, productKey);
+        const imageSrc =
+          resolveProductImage(product, productKey) || FALLBACK_PRODUCT_IMAGE;
 
         await addToCart(
           {
@@ -359,20 +381,20 @@ export default function GamesAchivement() {
 
   if (loading) {
     return (
-      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
+      <section className="py-16 pt-0 bg-white text-[#0f172a] dark:bg-[#1a1a1a] dark:text-[#f8fafc] transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
           <div className="mb-10">
-            <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato">
+            <h2 className="text-3xl md:text-4xl text-[#0f172a] dark:text-white font-bold font-lato">
               Games with Achievements
             </h2>
-            <p className="text-gray-400 dark:text-gray-600 mt-1.5 text-sm sm:text-base">
+            <p className="text-[#475569] dark:text-gray-400 mt-1.5 text-sm sm:text-base">
               Curated titles with standout ratings and unlocks
             </p>
           </div>
           <div className="flex justify-center items-center py-24">
             <div className="text-center">
               <Loader2 className="w-10 h-10 text-orange-500 animate-spin mx-auto mb-3" />
-              <p className="text-gray-400 dark:text-gray-600 text-sm">
+              <p className="text-[#475569] dark:text-gray-400 text-sm">
                 Loading games...
               </p>
             </div>
@@ -384,19 +406,19 @@ export default function GamesAchivement() {
 
   if (error) {
     return (
-      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
+      <section className="py-16 pt-0 bg-white text-[#0f172a] dark:bg-[#1a1a1a] dark:text-[#f8fafc] transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4">
-          <div className="text-center py-12 rounded-2xl bg-[#242429] dark:bg-gray-50 border border-white/10 dark:border-gray-200">
-            <p className="text-red-400 font-medium text-sm mb-2">
+          <div className="text-center py-12 rounded-2xl bg-gray-50 dark:bg-[#242429] border border-gray-200 dark:border-white/10">
+            <p className="text-red-500 dark:text-red-400 font-medium text-sm mb-2">
               Failed to load products
             </p>
-            <p className="text-gray-400 dark:text-gray-600 text-xs max-w-md mx-auto mb-5">
+            <p className="text-[#475569] dark:text-gray-400 text-xs max-w-md mx-auto mb-5">
               {error}
             </p>
             <button
               type="button"
               onClick={() => fetchAchievementGames()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Try Again</span>
@@ -409,13 +431,13 @@ export default function GamesAchivement() {
 
   if (products.length === 0) {
     return (
-      <section className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200">
+      <section className="py-16 pt-0 bg-white text-[#0f172a] dark:bg-[#1a1a1a] dark:text-[#f8fafc] transition-colors duration-300">
         <div className="max-w-7xl mx-auto px-4 text-center py-14">
-          <TrophyIcon className="w-12 h-12 text-gray-500 mx-auto mb-3" />
-          <h2 className="text-2xl font-bold text-white dark:text-gray-900 font-lato">
+          <TrophyIcon className="w-12 h-12 text-amber-500 dark:text-amber-400 mx-auto mb-3" />
+          <h2 className="text-2xl font-bold text-[#0f172a] dark:text-white font-lato">
             Games with Achievements
           </h2>
-          <p className="text-gray-400 dark:text-gray-600 text-sm mt-1">
+          <p className="text-[#475569] dark:text-gray-400 text-sm mt-1">
             No games available at the moment. Check back soon for new releases.
           </p>
         </div>
@@ -427,16 +449,16 @@ export default function GamesAchivement() {
     <section
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="py-16 pt-0 bg-[#1a1a1a] dark:bg-white transition-colors duration-200"
+      className="py-16 pt-0 bg-white text-[#0f172a] dark:bg-[#1a1a1a] dark:text-[#f8fafc] transition-colors duration-300"
     >
       <div className="max-w-7xl mx-auto px-4">
         {/* Header & Navigation */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-10 gap-4">
           <div>
-            <h2 className="text-3xl md:text-4xl text-white dark:text-gray-900 font-bold font-lato">
+            <h2 className="text-3xl md:text-4xl text-[#0f172a] dark:text-white font-bold font-lato transition-colors duration-200">
               Games with Achievements
             </h2>
-            <p className="text-gray-400 dark:text-gray-600 mt-1.5 text-sm sm:text-base">
+            <p className="text-[#475569] dark:text-gray-400 mt-1.5 text-sm sm:text-base transition-colors duration-200">
               Curated titles with standout ratings and unlocks
             </p>
           </div>
@@ -447,10 +469,11 @@ export default function GamesAchivement() {
               onClick={handlePrev}
               disabled={maxIndex <= 0}
               aria-label="Previous slide"
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${maxIndex <= 0
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 hover:bg-orange-600 hover:text-white cursor-pointer"
-                }`}
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+                maxIndex <= 0
+                  ? "bg-gray-100 dark:bg-[#242429] text-gray-400 dark:text-gray-600 cursor-not-allowed"
+                  : "bg-gray-100 dark:bg-[#242429] text-gray-800 dark:text-white hover:bg-orange-600 hover:text-white hover:scale-105 active:scale-95 cursor-pointer"
+              }`}
             >
               <ChevronLeftIcon className="w-5 h-5" />
             </button>
@@ -459,10 +482,11 @@ export default function GamesAchivement() {
               onClick={handleNext}
               disabled={maxIndex <= 0}
               aria-label="Next slide"
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-colors ${maxIndex <= 0
-                  ? "bg-gray-800 dark:bg-gray-200 text-gray-600 dark:text-gray-400 cursor-not-allowed"
-                  : "bg-gray-800 dark:bg-gray-200 text-white dark:text-gray-800 hover:bg-orange-600 hover:text-white cursor-pointer"
-                }`}
+              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 ${
+                maxIndex <= 0
+                  ? "bg-gray-100 dark:bg-[#242429] text-gray-400 dark:text-gray-600 cursor-not-allowed"
+                  : "bg-gray-100 dark:bg-[#242429] text-gray-800 dark:text-white hover:bg-orange-600 hover:text-white hover:scale-105 active:scale-95 cursor-pointer"
+              }`}
             >
               <ChevronRightIcon className="w-5 h-5" />
             </button>
@@ -472,7 +496,7 @@ export default function GamesAchivement() {
         {/* Slider Track */}
         <div className="overflow-hidden">
           <div
-            className="flex transition-transform duration-300 ease-out gap-6 py-2 will-change-transform"
+            className="flex transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] gap-6 py-2 will-change-transform"
             style={{
               transform: `translateX(-${currentIndex * (100 / itemsToShow)}%)`,
             }}
@@ -494,48 +518,55 @@ export default function GamesAchivement() {
                 typeof product.category === "object" && product.category !== null
                   ? product.category.name || "Game"
                   : product.category || "Game";
+              const imageSrc = resolveProductImage(product, productKey);
 
               return (
                 <article
                   key={productKey}
-                  className="shrink-0 w-full flex flex-col justify-between rounded-2xl bg-[#242429] dark:bg-gray-50 border border-white/10 dark:border-gray-200 hover:border-orange-500/40 overflow-hidden transition-colors duration-200 group"
+                  className="group/card shrink-0 w-full flex flex-col justify-between rounded-2xl bg-white dark:bg-[#242429] border border-gray-200 dark:border-white/10 shadow-xs hover:shadow-lg dark:hover:shadow-black/30 hover:-translate-y-1 hover:border-orange-500/50 overflow-hidden transition-all duration-300 ease-out"
                   style={{
-                    flexBasis: `calc(${100 / itemsToShow}% - ${itemsToShow > 1
+                    flexBasis: `calc(${100 / itemsToShow}% - ${
+                      itemsToShow > 1
                         ? (24 * (itemsToShow - 1)) / itemsToShow
                         : 0
-                      }px)`,
+                    }px)`,
                   }}
                 >
                   <div>
                     {/* Media Box */}
-                    <div className="relative w-full aspect-square overflow-hidden bg-gray-900">
+                    <div className="relative w-full aspect-square overflow-hidden bg-gray-100 dark:bg-[#1a1a1a]">
                       <Link
                         href={`/product/${product._id}`}
                         className="block w-full h-full"
                       >
-                        <img
-                          src={resolveProductImage(product, productKey)}
-                          alt={product.name}
-                          loading="lazy"
-                          decoding="async"
-                          onError={() =>
-                            setFailedImages((prev) => ({
-                              ...prev,
-                              [productKey]: true,
-                            }))
-                          }
-                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 will-change-transform"
-                        />
+                        {imageSrc ? (
+                          <img
+                            src={imageSrc}
+                            alt={product.name}
+                            loading="lazy"
+                            decoding="async"
+                            onError={() =>
+                              handleProductImageError(product, productKey)
+                            }
+                            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/card:scale-105 will-change-transform"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-amber-950 via-gray-900 to-black p-4 text-center">
+                            <span className="text-xs font-bold uppercase tracking-wider text-amber-200">
+                              {product.name}
+                            </span>
+                          </div>
+                        )}
                       </Link>
 
                       {/* Achievement Badge */}
-                      <span className="absolute top-3 left-3 z-10 bg-amber-500 text-gray-950 text-[11px] font-bold px-2.5 py-1 rounded-full shadow inline-flex items-center gap-1 pointer-events-none">
+                      <span className="absolute top-3 left-3 z-10 bg-amber-500 text-gray-950 text-[11px] font-bold px-2.5 py-1 rounded-full shadow inline-flex items-center gap-1 pointer-events-none transition-transform duration-200 group-hover/card:scale-105">
                         <TrophyIcon className="w-3 h-3" />
                         <span>Platinum</span>
                       </span>
 
                       {/* Rating Badge */}
-                      <span className="absolute top-3 right-3 z-10 bg-black/75 text-white px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 pointer-events-none">
+                      <span className="absolute top-3 right-3 z-10 bg-black/80 text-white px-2.5 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1 pointer-events-none transition-transform duration-200 group-hover/card:scale-105">
                         <StarIcon className="w-3 h-3 fill-amber-400 text-amber-400" />
                         <span>{ratingValue.toFixed(1)}</span>
                       </span>
@@ -558,7 +589,7 @@ export default function GamesAchivement() {
                     {/* Product Details */}
                     <div className="p-4 pb-2">
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="text-xs font-medium text-orange-400 dark:text-orange-600 truncate">
+                        <span className="text-xs font-medium text-orange-600 dark:text-orange-400 truncate">
                           {categoryLabel}
                         </span>
 
@@ -567,31 +598,32 @@ export default function GamesAchivement() {
                           onClick={() => handleToggleWishlist(product, productKey)}
                           disabled={isWishlistBusy}
                           aria-label={`Toggle ${product.name} in wishlist`}
-                          className="p-1.5 rounded-full bg-white/5 dark:bg-gray-200 hover:bg-white/15 dark:hover:bg-gray-300 transition-colors shrink-0 cursor-pointer"
+                          className="p-1.5 rounded-full bg-gray-100 dark:bg-white/10 hover:bg-gray-200 dark:hover:bg-white/20 transition-all duration-200 hover:scale-110 active:scale-95 shrink-0 cursor-pointer"
                         >
                           <HeartIcon
-                            className={`w-4 h-4 ${isInWishlist
-                                ? "fill-rose-500 text-rose-500"
-                                : "text-white dark:text-gray-800"
-                              }`}
+                            className={`w-4 h-4 transition-transform duration-200 ${
+                              isInWishlist
+                                ? "fill-rose-500 text-rose-500 scale-110"
+                                : "text-gray-800 dark:text-white"
+                            }`}
                           />
                         </button>
                       </div>
 
                       <Link
                         href={`/product/${product._id}`}
-                        className="block text-base font-bold text-white dark:text-gray-900 hover:text-orange-400 transition-colors line-clamp-1 mb-2"
+                        className="block text-base font-bold text-[#0f172a] dark:text-white hover:text-orange-600 dark:hover:text-orange-400 transition-colors line-clamp-1 mb-2"
                       >
                         {product.name}
                       </Link>
 
                       <div className="flex items-baseline gap-2 flex-wrap">
-                        <span className="text-white dark:text-gray-900 font-extrabold text-lg">
+                        <span className="text-[#0f172a] dark:text-white font-extrabold text-lg">
                           {currencySymbol}
                           {finalPrice.toFixed(2)}
                         </span>
                         {discount > 0 && originalPrice > finalPrice && (
-                          <span className="text-xs text-gray-400 line-through">
+                          <span className="text-xs text-gray-400 dark:text-gray-500 line-through">
                             {currencySymbol}
                             {originalPrice.toFixed(2)}
                           </span>
@@ -606,7 +638,7 @@ export default function GamesAchivement() {
                       type="button"
                       onClick={() => handleAddToCart(product, productKey)}
                       disabled={isOutOfStock || isAdding}
-                      className="w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      className="w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-500 text-white text-sm font-semibold rounded-xl flex items-center justify-center gap-2 transition-all duration-200 hover:scale-[1.01] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                     >
                       {isAdding ? (
                         <>
@@ -632,9 +664,9 @@ export default function GamesAchivement() {
         {/* Progress Indicator */}
         {products.length > itemsToShow && (
           <div className="mt-8 flex justify-center">
-            <div className="w-48 h-1.5 bg-gray-800 dark:bg-gray-200 rounded-full overflow-hidden">
+            <div className="w-48 h-1.5 bg-gray-200 dark:bg-[#242429] rounded-full overflow-hidden">
               <div
-                className="h-full bg-orange-600 rounded-full transition-all duration-200"
+                className="h-full bg-orange-600 rounded-full transition-all duration-300 ease-out"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>

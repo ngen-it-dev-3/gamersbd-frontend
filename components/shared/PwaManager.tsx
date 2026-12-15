@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { Download } from "lucide-react";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -46,20 +47,19 @@ export default function PwaManager() {
         <button
           type="button"
           onClick={() => void install()}
-          className="whitespace-nowrap rounded-full bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 sm:px-3.5"
+          className="whitespace-nowrap flex  px-2.5 py-1.5 text-xs font-medium hover:border-[var(--storefront-accent)] hover:text-[var(--storefront-accent)] sm:px-3"
         >
-          <span className="sm:hidden">Install</span>
-          <span className="hidden sm:inline">Install app</span>
+          App <Download className="w-4 h-4 ms-2" />
         </button>
       )}
-      <Link
+      {/* <Link
         href="/install"
         aria-label="Installation help"
         title="Installation help"
-        className="whitespace-nowrap rounded-full border border-gray-500/60 px-2.5 py-1.5 text-xs font-medium hover:border-[var(--storefront-accent)] hover:text-[var(--storefront-accent)] sm:px-3"
+        className="whitespace-nowrap flex  px-2.5 py-1.5 text-xs font-medium hover:border-[var(--storefront-accent)] hover:text-[var(--storefront-accent)] sm:px-3"
       >
-        Help
-      </Link>
+        App <Download className="w-4 h-4 ms-2" />
+      </Link> */}
     </div>
   );
 }

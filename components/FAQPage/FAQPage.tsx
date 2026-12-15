@@ -1,5 +1,8 @@
 "use client";
+
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import {
   HelpCircle,
   Search,
@@ -29,8 +32,45 @@ import {
   FaYoutube as Youtube,
 } from "react-icons/fa";
 import { faqService, FAQ, Category } from "../../services/faq.service";
+import { getStorefrontTheme } from "@/config/storefrontThemes";
+import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
 import { toast } from "react-hot-toast";
 import Link from "next/link";
+
+function useResolvedDarkMode(): boolean {
+  const { resolvedTheme, theme } = useTheme();
+  const [domDark, setDomDark] = useState(false);
+
+  useEffect(() => {
+    const readDomTheme = () => {
+      if (typeof document === "undefined") return false;
+      const root = document.documentElement;
+      return (
+        root.getAttribute("data-theme") === "dark" ||
+        root.classList.contains("dark")
+      );
+    };
+
+    setDomDark(readDomTheme());
+
+    if (typeof document === "undefined") return;
+    const observer = new MutationObserver(() => {
+      setDomDark(readDomTheme());
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-theme"],
+    });
+
+    return () => observer.disconnect();
+  }, [resolvedTheme, theme]);
+
+  return (
+    resolvedTheme === "dark" ||
+    theme === "dark" ||
+    (resolvedTheme !== "light" && domDark)
+  );
+}
 
 // FAQ Item Component
 const FAQItem = ({
@@ -38,11 +78,13 @@ const FAQItem = ({
   isOpen,
   onToggle,
   onHelpful,
+  isDark,
 }: {
   faq: FAQ;
   isOpen: boolean;
   onToggle: () => void;
   onHelpful: (id: string, helpful: boolean) => Promise<void>;
+  isDark: boolean;
 }) => {
   const [helpful, setHelpful] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -56,41 +98,59 @@ const FAQItem = ({
   };
 
   return (
-    <div className="bg-[#2A2A2A] rounded-xl border border-gray-800 hover:border-purple-500/50 transition-all duration-300 overflow-hidden">
+    <div
+      style={{
+        backgroundColor: isDark ? "#24262f" : "#ffffff",
+        borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)",
+      }}
+      className="overflow-hidden rounded-xl border shadow-sm transition-all duration-300 hover:border-purple-500/60"
+    >
       <button
+        type="button"
         onClick={onToggle}
-        className="w-full px-6 py-4 flex items-center justify-between text-left group"
+        className="group flex w-full items-center justify-between px-6 py-4 text-left"
       >
         <div className="flex-1">
-          <h3 className="text-lg font-semibold text-white group-hover:text-purple-400 transition-colors pr-8">
+          <h3
+            style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+            className="pr-8 text-lg font-semibold transition-colors group-hover:text-purple-600 dark:group-hover:text-purple-400"
+          >
             {faq.question}
           </h3>
         </div>
         <ChevronDown
-          className={`w-5 h-5 text-gray-400 transition-transform duration-300 ${isOpen ? "rotate-180" : ""
-            }`}
+          className={`h-5 w-5 shrink-0 text-slate-500 transition-transform duration-300 dark:text-gray-400 ${
+            isOpen ? "rotate-180" : ""
+          }`}
         />
       </button>
 
       <div
-        className={`overflow-hidden transition-all duration-300 ${isOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
-          }`}
+        className={`overflow-hidden transition-all duration-300 ${
+          isOpen ? "max-h-[500px] opacity-100" : "max-h-0 opacity-0"
+        }`}
       >
-        <div className="px-6 pb-4">
-          <div className="border-t border-gray-800 pt-4">
-            <p className="text-gray-300 leading-relaxed mb-4 whitespace-pre-wrap">
+        <div className="px-6 pb-5">
+          <div className="border-t border-slate-200 pt-4 dark:border-gray-800">
+            <p
+              style={{ color: isDark ? "#cbd5e1" : "#334155" }}
+              className="mb-4 whitespace-pre-wrap leading-relaxed"
+            >
               {faq.answer}
             </p>
 
             {/* Related Links */}
             {faq.related && faq.related.length > 0 && (
               <div className="mb-4">
-                <p className="text-sm text-gray-400 mb-2">Related Questions:</p>
+                <p className="mb-2 text-sm text-slate-500 dark:text-gray-400">
+                  Related Questions:
+                </p>
                 <div className="flex flex-wrap gap-2">
                   {faq.related.map((related) => (
                     <button
+                      type="button"
                       key={related._id}
-                      className="text-sm text-purple-400 hover:text-purple-300 underline decoration-purple-500/30 hover:decoration-purple-500 transition-all"
+                      className="text-sm text-purple-600 underline decoration-purple-500/30 transition-all hover:text-purple-700 hover:decoration-purple-500 dark:text-purple-400 dark:hover:text-purple-300"
                     >
                       {related.question}
                     </button>
@@ -100,28 +160,36 @@ const FAQItem = ({
             )}
 
             {/* Helpful Section */}
-            <div className="flex items-center justify-between pt-2 border-t border-gray-800">
-              <p className="text-sm text-gray-400">Was this helpful?</p>
+            <div className="flex items-center justify-between border-t border-slate-200 pt-3 dark:border-gray-800">
+              <p className="text-sm text-slate-500 dark:text-gray-400">
+                Was this helpful?
+              </p>
               <div className="flex gap-2">
                 <button
-                  onClick={() => handleHelpful(true)}
+                  type="button"
+                  onClick={() => void handleHelpful(true)}
                   disabled={submitting}
-                  className={`p-2 rounded-lg transition-all ${helpful === true
-                      ? "bg-green-500/20 text-green-400"
-                      : "hover:bg-white/5 text-gray-400"
-                    }`}
+                  aria-label="Mark answer as helpful"
+                  className={`rounded-lg p-2 transition-all ${
+                    helpful === true
+                      ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                      : "text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/5"
+                  }`}
                 >
-                  <ThumbsUp className="w-4 h-4" />
+                  <ThumbsUp className="h-4 w-4" />
                 </button>
                 <button
-                  onClick={() => handleHelpful(false)}
+                  type="button"
+                  onClick={() => void handleHelpful(false)}
                   disabled={submitting}
-                  className={`p-2 rounded-lg transition-all ${helpful === false
-                      ? "bg-red-500/20 text-red-400"
-                      : "hover:bg-white/5 text-gray-400"
-                    }`}
+                  aria-label="Mark answer as not helpful"
+                  className={`rounded-lg p-2 transition-all ${
+                    helpful === false
+                      ? "bg-rose-500/20 text-rose-600 dark:text-red-400"
+                      : "text-slate-500 hover:bg-slate-100 dark:text-gray-400 dark:hover:bg-white/5"
+                  }`}
                 >
-                  <ThumbsDown className="w-4 h-4" />
+                  <ThumbsDown className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -138,27 +206,44 @@ const CategoryCard = ({
   selected,
   onClick,
   count,
+  isDark,
 }: {
-  category: { id: string; name: string; icon: any };
+  category: { id: string; name: string; icon: React.ComponentType<{ className?: string }> };
   selected: boolean;
   onClick: () => void;
   count: number;
+  isDark: boolean;
 }) => {
   const Icon = category.icon;
 
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`flex items-center gap-3 p-4 rounded-xl border transition-all duration-300 w-full ${selected
-          ? "bg-purple-600 border-purple-500 text-white"
-          : "bg-[#2A2A2A] border-gray-800 text-gray-400 hover:border-purple-500/50 hover:text-purple-400"
-        }`}
+      style={
+        selected
+          ? undefined
+          : {
+              backgroundColor: isDark ? "#1c1e26" : "#f8fafc",
+              borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)",
+            }
+      }
+      className={`flex w-full items-center gap-3 rounded-xl border p-3.5 transition-all duration-200 ${
+        selected
+          ? "border-purple-500 bg-purple-600 text-white shadow-sm"
+          : "text-slate-700 hover:border-purple-500/50 hover:text-purple-600 dark:text-gray-300 dark:hover:text-purple-400"
+      }`}
     >
-      <Icon className="w-5 h-5" />
-      <span className="font-medium flex-1 text-left">{category.name}</span>
+      <Icon className="h-5 w-5 shrink-0" />
+      <span className="flex-1 text-left text-sm font-medium">
+        {category.name}
+      </span>
       <span
-        className={`text-sm px-2 py-1 rounded-full ${selected ? "bg-white/20 text-white" : "bg-[#1a1a1a] text-gray-500"
-          }`}
+        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+          selected
+            ? "bg-white/20 text-white"
+            : "bg-slate-200/80 text-slate-600 dark:bg-[#14151a] dark:text-gray-400"
+        }`}
       >
         {count}
       </span>
@@ -167,12 +252,18 @@ const CategoryCard = ({
 };
 
 // Search Component
-const SearchBar = ({ onSearch }: { onSearch: (query: string) => void }) => {
+const SearchBar = ({
+  onSearch,
+  isDark,
+}: {
+  onSearch: (query: string) => void;
+  isDark: boolean;
+}) => {
   const [query, setQuery] = useState("");
 
   return (
     <div className="relative">
-      <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+      <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 dark:text-gray-400" />
       <input
         type="text"
         placeholder="Search for answers..."
@@ -181,15 +272,22 @@ const SearchBar = ({ onSearch }: { onSearch: (query: string) => void }) => {
           setQuery(e.target.value);
           onSearch(e.target.value);
         }}
-        className="w-full pl-12 pr-4 py-4 bg-[#2A2A2A] text-white rounded-xl border border-gray-700 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 outline-none placeholder-gray-500"
+        style={{
+          backgroundColor: isDark ? "#24262f" : "#ffffff",
+          borderColor: isDark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.14)",
+          color: isDark ? "#ffffff" : "#0f172a",
+        }}
+        className="w-full rounded-xl border py-4 pl-12 pr-10 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-purple-500 focus:ring-2 focus:ring-purple-500/25 dark:placeholder:text-gray-500"
       />
       {query && (
         <button
+          type="button"
           onClick={() => {
             setQuery("");
             onSearch("");
           }}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+          aria-label="Clear search"
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-lg text-slate-400 hover:text-slate-700 dark:text-gray-400 dark:hover:text-white"
         >
           ×
         </button>
@@ -206,6 +304,7 @@ const ContactCard = ({
   action,
   link,
   onClick,
+  isDark,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   title: string;
@@ -213,43 +312,84 @@ const ContactCard = ({
   action: string;
   link?: string;
   onClick?: () => void;
+  isDark: boolean;
 }) => {
   const content = (
     <div className="flex items-start gap-4">
-      <div className="p-3 bg-gradient-to-br from-purple-600/20 to-indigo-600/20 rounded-xl group-hover:scale-110 transition-transform duration-300">
-        <Icon className="w-6 h-6 text-purple-400" />
+      <div className="rounded-xl bg-gradient-to-br from-purple-600/15 to-indigo-600/15 p-3 transition-transform duration-300 group-hover:scale-110">
+        <Icon className="h-6 w-6 text-purple-600 dark:text-purple-400" />
       </div>
       <div className="flex-1">
-        <h3 className="text-lg font-semibold text-white mb-1">{title}</h3>
-        <p className="text-sm text-gray-400 mb-3">{description}</p>
-        <span className="inline-flex items-center gap-1 text-purple-400 text-sm font-medium group-hover:gap-2 transition-all">
+        <h3
+          style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+          className="mb-1 text-lg font-semibold"
+        >
+          {title}
+        </h3>
+        <p className="mb-3 text-sm text-slate-600 dark:text-gray-400">
+          {description}
+        </p>
+        <span className="inline-flex items-center gap-1 text-sm font-medium text-purple-600 transition-all group-hover:gap-2 dark:text-purple-400">
           {action}
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="h-4 w-4" />
         </span>
       </div>
     </div>
   );
-  const className = "group bg-[#2A2A2A] rounded-xl p-6 border border-gray-800 hover:border-purple-500/50 transition-all duration-300 hover:shadow-xl hover:shadow-purple-500/5 text-left";
+
+  const className =
+    "group rounded-xl border p-6 text-left shadow-sm transition-all duration-300 hover:border-purple-500/50 hover:shadow-xl hover:shadow-purple-500/5";
+
+  const style: React.CSSProperties = {
+    backgroundColor: isDark ? "#24262f" : "#ffffff",
+    borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)",
+  };
+
   return onClick ? (
-    <button type="button" onClick={onClick} className={className}>{content}</button>
+    <button type="button" onClick={onClick} style={style} className={className}>
+      {content}
+    </button>
   ) : (
-    <a href={link} className={className}>{content}</a>
+    <a href={link} style={style} className={className}>
+      {content}
+    </a>
   );
 };
 
 // Quick Help Component
-const QuickHelp = () => (
-  <div className="bg-gradient-to-br from-purple-600/20 via-indigo-600/20 to-purple-600/20 rounded-2xl p-8 border border-purple-500/30 relative overflow-hidden">
+const QuickHelp = ({ isDark }: { isDark: boolean }) => (
+  <div
+    style={{
+      background: isDark
+        ? "linear-gradient(135deg, rgba(147, 51, 234, 0.20) 0%, rgba(79, 70, 229, 0.20) 100%)"
+        : "linear-gradient(135deg, rgba(147, 51, 234, 0.10) 0%, rgba(79, 70, 229, 0.10) 100%)",
+      borderColor: isDark
+        ? "rgba(168, 85, 247, 0.35)"
+        : "rgba(147, 51, 234, 0.25)",
+    }}
+    className="relative overflow-hidden rounded-2xl border p-8 shadow-sm"
+  >
     <div className="relative z-10">
-      <div className="flex items-center gap-2 mb-4">
-        <MessageCircle className="w-6 h-6 text-purple-400" />
-        <h3 className="text-xl font-bold text-white">Still have questions?</h3>
+      <div className="mb-3 flex items-center gap-2">
+        <MessageCircle className="h-6 w-6 text-purple-600 dark:text-purple-400" />
+        <h3
+          style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+          className="text-xl font-bold"
+        >
+          Still have questions?
+        </h3>
       </div>
-      <p className="text-gray-300 mb-6">
-        Can't find what you're looking for? Our support team is here to help
-        24/7.
+      <p
+        style={{ color: isDark ? "#cbd5e1" : "#334155" }}
+        className="mb-6 max-w-2xl"
+      >
+        Can&apos;t find what you&apos;re looking for? Our support team is here to
+        help 24/7.
       </p>
-      <Link href="/contact" className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-medium rounded-xl transition-all duration-300 transform hover:scale-105">
+      <Link
+        href="/contact"
+        className="inline-flex transform items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-3 font-medium text-white shadow-sm transition-all duration-300 hover:scale-105 hover:from-purple-700 hover:to-indigo-700"
+      >
         Contact Support
       </Link>
     </div>
@@ -257,29 +397,57 @@ const QuickHelp = () => (
 );
 
 // Popular Topics Component
-const PopularTopics = () => {
+const PopularTopics = ({
+  isDark,
+  onSelectTopic,
+}: {
+  isDark: boolean;
+  onSelectTopic: (query: string) => void;
+}) => {
   const topics = [
-    { icon: Truck, label: "Shipping Info" },
-    { icon: RefreshCw, label: "Returns" },
-    { icon: CreditCard, label: "Payments" },
-    { icon: Gamepad, label: "Digital Games" },
-    { icon: Users, label: "Account" },
-    { icon: Shield, label: "Security" },
+    { icon: Truck, label: "Shipping Info", search: "shipping" },
+    { icon: RefreshCw, label: "Returns", search: "return" },
+    { icon: CreditCard, label: "Payments", search: "payment" },
+    { icon: Gamepad, label: "Digital Games", search: "game" },
+    { icon: Users, label: "Account", search: "account" },
+    { icon: Shield, label: "Security", search: "security" },
   ];
 
   return (
-    <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-      <h3 className="text-lg font-semibold text-white mb-4">Popular Topics</h3>
+    <div
+      style={{
+        backgroundColor: isDark ? "#24262f" : "#ffffff",
+        borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)",
+      }}
+      className="rounded-2xl border p-6 shadow-sm"
+    >
+      <h3
+        style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+        className="mb-4 text-lg font-semibold"
+      >
+        Popular Topics
+      </h3>
       <div className="grid grid-cols-2 gap-3">
         {topics.map((topic) => {
           const Icon = topic.icon;
           return (
             <button
+              type="button"
               key={topic.label}
-              className="flex items-center gap-2 p-3 bg-[#1a1a1a] rounded-xl hover:border-purple-500/50 border border-gray-800 transition-all group"
+              onClick={() => onSelectTopic(topic.search)}
+              style={{
+                backgroundColor: isDark ? "#1a1c23" : "#f8fafc",
+                borderColor: isDark
+                  ? "rgba(255,255,255,0.08)"
+                  : "rgba(15,23,42,0.08)",
+              }}
+              className="group flex items-center gap-2 rounded-xl border p-3 transition-all hover:border-purple-500/50"
             >
-              <Icon className="w-4 h-4 text-purple-400 group-hover:scale-110 transition-transform" />
-              <span className="text-sm text-gray-300 group-hover:text-white transition-colors">
+              <Icon className="h-4 w-4 shrink-0 text-purple-600 transition-transform group-hover:scale-110 dark:text-purple-400" />
+              <span
+                style={{ color: isDark ? "#e2e8f0" : "#334155" }}
+                className="text-sm transition-colors group-hover:text-purple-600 dark:group-hover:text-white"
+              >
                 {topic.label}
               </span>
             </button>
@@ -292,6 +460,11 @@ const PopularTopics = () => {
 
 // Main Component
 const FAQPage = () => {
+  const isDark = useResolvedDarkMode();
+  const pathname = usePathname();
+  const storefrontTheme = getStorefrontTheme(pathname);
+  const { settings } = usePublicSiteSettings();
+
   const [faqs, setFaqs] = useState<FAQ[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -301,6 +474,11 @@ const FAQPage = () => {
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const supportEmail =
+    settings?.contactEmail?.trim() || "support@gamersbd.com";
+  const supportPhone =
+    settings?.contactPhone?.trim() || "+88 02 91100348";
 
   const categoryConfig = [
     { id: "all", name: "All Questions", icon: HelpCircle },
@@ -313,27 +491,27 @@ const FAQPage = () => {
   ];
 
   const fetchFAQs = useCallback(async () => {
-    // Cancel previous request
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
 
-    // Create new abort controller
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
 
     try {
       setLoading(true);
-      const params: any = {};
+      const params: Record<string, string> = {};
       if (selectedCategory !== "all") params.category = selectedCategory;
       if (searchQuery) params.search = searchQuery;
 
-      const { data, categories: catData } = await faqService.getAllFAQs(params, abortController.signal);
+      const { data, categories: catData } = await faqService.getAllFAQs(
+        params,
+        abortController.signal,
+      );
       setFaqs(data);
       setCategories(catData);
-    } catch (error: any) {
-      if (error.name === 'AbortError') {
-        // Silently ignore abort errors
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === "AbortError") {
         return;
       }
       console.error("Error fetching FAQs:", error);
@@ -342,14 +520,13 @@ const FAQPage = () => {
     }
   }, [selectedCategory, searchQuery]);
 
-  // Debounced fetch
   useEffect(() => {
     if (debounceTimerRef.current) {
       clearTimeout(debounceTimerRef.current);
     }
 
     debounceTimerRef.current = setTimeout(() => {
-      fetchFAQs();
+      void fetchFAQs();
     }, 500);
 
     return () => {
@@ -364,7 +541,7 @@ const FAQPage = () => {
 
   const toggleFaq = (id: string) => {
     setOpenFaqs((prev) =>
-      prev.includes(id) ? prev.filter((faqId) => faqId !== id) : [...prev, id]
+      prev.includes(id) ? prev.filter((faqId) => faqId !== id) : [...prev, id],
     );
   };
 
@@ -379,7 +556,7 @@ const FAQPage = () => {
 
   const copySupportPhone = async () => {
     try {
-      await navigator.clipboard.writeText("+880291100348");
+      await navigator.clipboard.writeText(supportPhone.replace(/\s+/g, ""));
       toast.success("Support phone number copied");
     } catch (error) {
       console.error("Could not copy support phone number:", error);
@@ -395,61 +572,112 @@ const FAQPage = () => {
 
   const popularFaqs = faqs.filter((faq) => faq.popular);
 
+  const pageStyle: React.CSSProperties = {
+    backgroundColor: isDark ? "#121318" : "#f8fafc",
+    color: isDark ? "#f8fafc" : "#0f172a",
+    ["--storefront-accent" as string]: storefrontTheme.accent,
+  };
+
+  const surfaceCardStyle: React.CSSProperties = {
+    backgroundColor: isDark ? "#24262f" : "#ffffff",
+    borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)",
+  };
+
   if (loading && faqs.length === 0) {
     return (
-      <div className="min-h-screen bg-[#1a1a1a] flex items-center justify-center">
+      <div
+        style={pageStyle}
+        className="flex min-h-screen items-center justify-center transition-colors duration-300"
+      >
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-400">Loading FAQs...</p>
+          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-purple-600 border-t-transparent" />
+          <p className="text-slate-500 dark:text-gray-400">Loading FAQs...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#1a1a1a]">
+    <div
+      style={pageStyle}
+      className="min-h-screen transition-colors duration-300"
+    >
       {/* Hero Section */}
-      <div className="relative overflow-hidden bg-gradient-to-b from-[#1f1f1f] to-[#1a1a1a] py-20">
-        <div className="absolute inset-0 overflow-hidden">
-          <div className="absolute -top-40 -right-40 w-80 h-80 bg-purple-600/20 rounded-full blur-3xl animate-pulse"></div>
-          <div className="absolute -bottom-40 -left-40 w-80 h-80 bg-indigo-600/20 rounded-full blur-3xl animate-pulse delay-1000"></div>
+      <div
+        style={{
+          background: isDark
+            ? "linear-gradient(180deg, rgba(124, 58, 237, 0.14) 0%, #121318 100%)"
+            : "linear-gradient(180deg, rgba(124, 58, 237, 0.10) 0%, #f8fafc 100%)",
+          borderColor: isDark
+            ? "rgba(255,255,255,0.08)"
+            : "rgba(15,23,42,0.08)",
+        }}
+        className="relative overflow-hidden border-b py-16 sm:py-20"
+      >
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -right-40 -top-40 h-80 w-80 animate-pulse rounded-full bg-purple-600/15 blur-3xl dark:bg-purple-600/20" />
+          <div className="absolute -bottom-40 -left-40 h-80 w-80 animate-pulse rounded-full bg-indigo-600/15 blur-3xl dark:bg-indigo-600/20" />
         </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="text-center">
-            <div className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-white/5 backdrop-blur-sm rounded-full border border-white/10 mb-6">
-              <HelpCircle className="w-4 h-4 text-purple-400" />
-              <span className="text-sm font-medium text-purple-300">
+            <div
+              style={{
+                backgroundColor: isDark
+                  ? "rgba(255,255,255,0.06)"
+                  : "rgba(255,255,255,0.85)",
+                borderColor: isDark
+                  ? "rgba(255,255,255,0.12)"
+                  : "rgba(15,23,42,0.10)",
+              }}
+              className="mb-6 inline-flex items-center justify-center gap-2 rounded-full border px-4 py-2 backdrop-blur-sm"
+            >
+              <HelpCircle className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+              <span className="text-sm font-medium text-purple-700 dark:text-purple-300">
                 Help Center
               </span>
             </div>
-            <h1 className="text-5xl md:text-6xl font-extrabold text-white mb-6">
+
+            <h1
+              style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+              className="mb-6 text-4xl font-extrabold tracking-tight sm:text-5xl md:text-6xl"
+            >
               Frequently Asked{" "}
-              <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent dark:from-purple-400 dark:to-indigo-400">
                 Questions
               </span>
             </h1>
-            <p className="text-xl text-gray-300 max-w-2xl mx-auto mb-8">
+
+            <p
+              style={{ color: isDark ? "#cbd5e1" : "#475569" }}
+              className="mx-auto mb-8 max-w-2xl text-lg sm:text-xl"
+            >
               Find answers to common questions about orders, payments, returns,
               and more.
             </p>
 
-            <div className="max-w-2xl mx-auto">
-              <SearchBar onSearch={setSearchQuery} />
+            <div className="mx-auto max-w-2xl">
+              <SearchBar onSearch={setSearchQuery} isDark={isDark} />
             </div>
           </div>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid lg:grid-cols-4 gap-8">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid gap-8 lg:grid-cols-4">
           {/* Sidebar */}
           <div className="lg:col-span-1">
-            <div className="sticky top-24 space-y-6">
+            <div className="space-y-6 lg:sticky lg:top-24">
               {/* Categories */}
-              <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-                <h3 className="text-lg font-semibold text-white mb-4">
+              <div
+                style={surfaceCardStyle}
+                className="rounded-2xl border p-6 shadow-sm"
+              >
+                <h3
+                  style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+                  className="mb-4 text-lg font-semibold"
+                >
                   Categories
                 </h3>
                 <div className="space-y-2">
@@ -460,34 +688,65 @@ const FAQPage = () => {
                       selected={selectedCategory === category.id}
                       onClick={() => setSelectedCategory(category.id)}
                       count={getCategoryCount(category.id)}
+                      isDark={isDark}
                     />
                   ))}
                 </div>
               </div>
 
               {/* Popular Topics */}
-              <PopularTopics />
+              <PopularTopics
+                isDark={isDark}
+                onSelectTopic={(q) => setSearchQuery(q)}
+              />
 
               {/* Quick Stats */}
-              <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-white">
+              <div
+                style={surfaceCardStyle}
+                className="rounded-2xl border p-6 shadow-sm"
+              >
+                <div className="mb-4 flex items-center justify-between">
+                  <h3
+                    style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+                    className="text-lg font-semibold"
+                  >
                     Response Time
                   </h3>
-                  <Clock className="w-5 h-5 text-purple-400" />
+                  <Clock className="h-5 w-5 text-purple-600 dark:text-purple-400" />
                 </div>
                 <div className="space-y-3">
                   <div>
-                    <p className="text-sm text-gray-400">Live Chat</p>
-                    <p className="text-white font-medium">&lt; 2 minutes</p>
+                    <p className="text-sm text-slate-500 dark:text-gray-400">
+                      Live Chat
+                    </p>
+                    <p
+                      style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+                      className="font-medium"
+                    >
+                      &lt; 2 minutes
+                    </p>
                   </div>
                   <div>
-                    <p className="text-sm text-gray-400">Email Support</p>
-                    <p className="text-white font-medium">&lt; 4 hours</p>
+                    <p className="text-sm text-slate-500 dark:text-gray-400">
+                      Email Support
+                    </p>
+                    <p
+                      style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+                      className="font-medium"
+                    >
+                      &lt; 4 hours
+                    </p>
                   </div>
                   <div>
-                    <p className="text-sm text-gray-400">Phone Support</p>
-                    <p className="text-white font-medium">&lt; 5 minutes</p>
+                    <p className="text-sm text-slate-500 dark:text-gray-400">
+                      Phone Support
+                    </p>
+                    <p
+                      style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+                      className="font-medium"
+                    >
+                      &lt; 5 minutes
+                    </p>
                   </div>
                 </div>
               </div>
@@ -495,39 +754,59 @@ const FAQPage = () => {
           </div>
 
           {/* FAQ Content */}
-          <div className="lg:col-span-3 space-y-8">
+          <div className="space-y-8 lg:col-span-3">
             {/* Popular FAQs Section */}
-            {!searchQuery && selectedCategory === "all" && popularFaqs.length > 0 && (
-              <div className="bg-[#2A2A2A] rounded-2xl p-6 border border-gray-800">
-                <div className="flex items-center gap-2 mb-6">
-                  <Sparkles className="w-5 h-5 text-purple-400" />
-                  <h2 className="text-xl font-bold text-white">
-                    Popular Questions
-                  </h2>
-                </div>
-                <div className="grid md:grid-cols-2 gap-4">
-                  {popularFaqs.slice(0, 6).map((faq) => (
-                    <button
-                      key={faq._id}
-                      onClick={() => {
-                        toggleFaq(faq._id);
-                        document
-                          .getElementById(`faq-${faq._id}`)
-                          ?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "center",
-                          });
-                      }}
-                      className="text-left p-4 bg-[#1a1a1a] rounded-xl hover:border-purple-500/50 border border-gray-800 transition-all group"
+            {!searchQuery &&
+              selectedCategory === "all" &&
+              popularFaqs.length > 0 && (
+                <div
+                  style={surfaceCardStyle}
+                  className="rounded-2xl border p-6 shadow-sm"
+                >
+                  <div className="mb-6 flex items-center gap-2">
+                    <Sparkles className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+                    <h2
+                      style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+                      className="text-xl font-bold"
                     >
-                      <p className="text-white group-hover:text-purple-400 transition-colors line-clamp-2">
-                        {faq.question}
-                      </p>
-                    </button>
-                  ))}
+                      Popular Questions
+                    </h2>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {popularFaqs.slice(0, 6).map((faq) => (
+                      <button
+                        type="button"
+                        key={faq._id}
+                        onClick={() => {
+                          if (!openFaqs.includes(faq._id)) {
+                            toggleFaq(faq._id);
+                          }
+                          document
+                            .getElementById(`faq-${faq._id}`)
+                            ?.scrollIntoView({
+                              behavior: "smooth",
+                              block: "center",
+                            });
+                        }}
+                        style={{
+                          backgroundColor: isDark ? "#1a1c23" : "#f8fafc",
+                          borderColor: isDark
+                            ? "rgba(255,255,255,0.08)"
+                            : "rgba(15,23,42,0.08)",
+                        }}
+                        className="group rounded-xl border p-4 text-left transition-all hover:border-purple-500/50"
+                      >
+                        <p
+                          style={{ color: isDark ? "#f1f5f9" : "#1e293b" }}
+                          className="line-clamp-2 transition-colors group-hover:text-purple-600 dark:group-hover:text-purple-400"
+                        >
+                          {faq.question}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* FAQ List */}
             <div className="space-y-4">
@@ -539,24 +818,32 @@ const FAQPage = () => {
                       isOpen={openFaqs.includes(faq._id)}
                       onToggle={() => toggleFaq(faq._id)}
                       onHelpful={handleHelpful}
+                      isDark={isDark}
                     />
                   </div>
                 ))
               ) : (
-                <div className="bg-[#2A2A2A] rounded-2xl p-12 text-center border border-gray-800">
-                  <Search className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-                  <h3 className="text-xl font-semibold text-white mb-2">
+                <div
+                  style={surfaceCardStyle}
+                  className="rounded-2xl border p-12 text-center shadow-sm"
+                >
+                  <Search className="mx-auto mb-4 h-16 w-16 text-slate-300 dark:text-gray-600" />
+                  <h3
+                    style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+                    className="mb-2 text-xl font-semibold"
+                  >
                     No results found
                   </h3>
-                  <p className="text-gray-400 mb-4">
+                  <p className="mb-4 text-slate-500 dark:text-gray-400">
                     Try different keywords or browse categories
                   </p>
                   <button
+                    type="button"
                     onClick={() => {
                       setSearchQuery("");
                       setSelectedCategory("all");
                     }}
-                    className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl transition-all"
+                    className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-3 text-white transition-all hover:from-purple-700 hover:to-indigo-700"
                   >
                     Clear Filters
                   </button>
@@ -565,71 +852,102 @@ const FAQPage = () => {
             </div>
 
             {/* Contact Options */}
-            <div className="grid md:grid-cols-3 gap-4">
+            <div className="grid gap-4 md:grid-cols-3">
               <ContactCard
                 icon={MessageCircle}
                 title="Live Chat"
                 description="Chat with our support team"
                 action="Start Chat"
-                link="#"
+                link="/contact"
+                isDark={isDark}
               />
               <ContactCard
                 icon={Mail}
                 title="Email Support"
                 description="Get a reply within 4 hours"
                 action="Send Email"
-                link="mailto:support@gamechangers.com"
+                link={`mailto:${supportEmail}`}
+                isDark={isDark}
               />
               <ContactCard
                 icon={Phone}
                 title="Phone Support"
-                description="Copy our support number: +88 02 91100348"
+                description={`Copy our support number: ${supportPhone}`}
                 action="Copy Number"
-                onClick={copySupportPhone}
+                onClick={() => void copySupportPhone()}
+                isDark={isDark}
               />
             </div>
 
             {/* Quick Help Section */}
-            <QuickHelp />
+            <QuickHelp isDark={isDark} />
           </div>
         </div>
       </div>
 
       {/* Still Need Help Section */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
-        <div className="bg-gradient-to-br from-[#2A2A2A] to-[#1f1f1f] rounded-3xl p-12 border border-gray-800 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-purple-600/10 rounded-full blur-3xl"></div>
-          <div className="absolute bottom-0 left-0 w-64 h-64 bg-indigo-600/10 rounded-full blur-3xl"></div>
+      <div className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
+        <div
+          style={{
+            background: isDark
+              ? "linear-gradient(135deg, #24262f 0%, #1b1d24 100%)"
+              : "linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%)",
+            borderColor: isDark
+              ? "rgba(255,255,255,0.10)"
+              : "rgba(15,23,42,0.10)",
+          }}
+          className="relative overflow-hidden rounded-3xl border p-8 shadow-sm sm:p-12"
+        >
+          <div className="pointer-events-none absolute right-0 top-0 h-64 w-64 rounded-full bg-purple-600/10 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-0 left-0 h-64 w-64 rounded-full bg-indigo-600/10 blur-3xl" />
 
           <div className="relative z-10 text-center">
-            <h2 className="text-3xl font-bold text-white mb-4">
+            <h2
+              style={{ color: isDark ? "#ffffff" : "#0f172a" }}
+              className="mb-4 text-3xl font-bold"
+            >
               Still Need Help?
             </h2>
-            <p className="text-gray-300 text-lg mb-8 max-w-2xl mx-auto">
+            <p
+              style={{ color: isDark ? "#cbd5e1" : "#475569" }}
+              className="mx-auto mb-8 max-w-2xl text-lg"
+            >
               Our support team is available 24/7 to assist you with any
               questions or concerns.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <button className="px-8 py-4 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-medium rounded-xl transition-all duration-300 transform hover:scale-105 flex items-center justify-center gap-2">
-                <Headphones className="w-5 h-5" />
+            <div className="flex flex-col justify-center gap-4 sm:flex-row">
+              <Link
+                href="/contact"
+                className="flex transform items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-8 py-4 font-medium text-white transition-all duration-300 hover:scale-105 hover:from-purple-700 hover:to-indigo-700"
+              >
+                <Headphones className="h-5 w-5" />
                 Contact Support
-              </button>
-              <button className="px-8 py-4 border border-gray-700 hover:border-purple-500 text-gray-300 hover:text-white font-medium rounded-xl transition-all duration-300 flex items-center justify-center gap-2">
-                <BookOpen className="w-5 h-5" />
+              </Link>
+              <Link
+                href="/news"
+                className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-8 py-4 font-medium text-slate-700 transition-all duration-300 hover:border-purple-500 hover:text-purple-600 dark:border-gray-700 dark:text-gray-300 dark:hover:text-white"
+              >
+                <BookOpen className="h-5 w-5" />
                 Browse Guides
-              </button>
+              </Link>
             </div>
 
             {/* Social Links */}
-            <div className="flex justify-center gap-4 mt-8">
+            <div className="mt-8 flex justify-center gap-4">
               {[Facebook, Twitter, Instagram, Youtube].map((Icon, index) => (
                 <a
                   key={index}
                   href="#"
-                  className="w-12 h-12 bg-[#1a1a1a] rounded-xl flex items-center justify-center hover:bg-purple-600 transition-all duration-300 hover:scale-110 border border-gray-800"
+                  style={{
+                    backgroundColor: isDark ? "#15171d" : "#f8fafc",
+                    borderColor: isDark
+                      ? "rgba(255,255,255,0.10)"
+                      : "rgba(15,23,42,0.10)",
+                  }}
+                  className="flex h-12 w-12 items-center justify-center rounded-xl border text-slate-600 transition-all duration-300 hover:scale-110 hover:bg-purple-600 hover:text-white dark:text-gray-400"
                 >
-                  <Icon className="w-5 h-5 text-gray-400 hover:text-white" />
+                  <Icon className="h-5 w-5" />
                 </a>
               ))}
             </div>

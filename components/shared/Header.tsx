@@ -1,7 +1,6 @@
-// components/Header.tsx
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -19,6 +18,8 @@ import MobileMenu from "./navigation/MobileMenu";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
 import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
 
+const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
+
 export default function Header() {
   const pathname = usePathname();
   const theme = getStorefrontTheme(pathname);
@@ -29,49 +30,108 @@ export default function Header() {
   const [categories, setCategories] = useState<CategoryWithSubs[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSticky, setIsSticky] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(false); // Add state for dark mode
-  const dropdownTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(73);
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [failedPrimaryLogo, setFailedPrimaryLogo] = useState(false);
+  const [failedSecondaryLogo, setFailedSecondaryLogo] = useState(false);
+  const [fallbackImageFailed, setFallbackImageFailed] = useState(false);
+  const dropdownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const mainHeaderRef = useRef<HTMLDivElement>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
+
   const usesRouteTheme = theme.route !== "/";
   const useWhiteLogo = usesRouteTheme
     ? theme.headerLogo === "light"
-    : !isDarkMode;
-  const configuredLogo = useWhiteLogo
-    ? settings?.siteLogoWhite || settings?.siteLogo
-    : settings?.siteLogoDark || settings?.siteLogo;
+    : isDarkMode;
+  const configuredLogo = (
+    useWhiteLogo
+      ? settings?.siteLogoWhite || settings?.siteLogo
+      : settings?.siteLogoDark || settings?.siteLogo
+  )?.trim();
+  const defaultLogoSrc = useWhiteLogo
+    ? "/images/logo-white.png"
+    : "/images/logo-black.png";
+
   const headerText = usesRouteTheme
     ? theme.headerText
     : isDarkMode
-      ? "#111827"
-      : "#f8fafc";
+      ? "#f9fafb"
+      : "#111827";
   const headerSurface = usesRouteTheme
     ? theme.headerSurface
     : isDarkMode
-      ? "#ffffff"
-      : "#191919";
+      ? "#1a1a1a"
+      : "#ffffff";
   const headerBorder = usesRouteTheme
     ? theme.headerBorder
     : isDarkMode
-      ? "#e5e7eb"
-      : "#343434";
+      ? "#2e2e34"
+      : "#e5e7eb";
   const navTheme = { ...theme, headerText };
 
-  // Check and watch for theme changes
+  useEffect(() => {
+    setFailedPrimaryLogo(false);
+    setFailedSecondaryLogo(false);
+    setFallbackImageFailed(false);
+  }, [configuredLogo, defaultLogoSrc, isDarkMode, usesRouteTheme]);
+
+  useEffect(() => {
+    return () => {
+      if (dropdownTimerRef.current) {
+        clearTimeout(dropdownTimerRef.current);
+      }
+    };
+  }, []);
+
+  const primaryCandidate = configuredLogo || defaultLogoSrc;
+  const secondaryCandidate =
+    configuredLogo && configuredLogo !== defaultLogoSrc
+      ? defaultLogoSrc
+      : FALLBACK_PRODUCT_IMAGE;
+  const tertiaryCandidate =
+    secondaryCandidate !== FALLBACK_PRODUCT_IMAGE
+      ? FALLBACK_PRODUCT_IMAGE
+      : null;
+
+  let displayLogoSrc: string | null = primaryCandidate;
+  if (failedPrimaryLogo && !failedSecondaryLogo) {
+    displayLogoSrc = secondaryCandidate;
+  } else if (
+    failedPrimaryLogo &&
+    failedSecondaryLogo &&
+    tertiaryCandidate &&
+    !fallbackImageFailed
+  ) {
+    displayLogoSrc = tertiaryCandidate;
+  } else if (
+    failedPrimaryLogo &&
+    failedSecondaryLogo &&
+    (!tertiaryCandidate || fallbackImageFailed)
+  ) {
+    displayLogoSrc = null;
+  }
+
+  const handleLogoError = () => {
+    if (!failedPrimaryLogo) {
+      setFailedPrimaryLogo(true);
+    } else if (!failedSecondaryLogo) {
+      setFailedSecondaryLogo(true);
+    } else if (tertiaryCandidate && !fallbackImageFailed) {
+      setFallbackImageFailed(true);
+    }
+  };
+
   useEffect(() => {
     const checkTheme = () => {
-      // Check for data-theme attribute (daisyui) or dark class (Tailwind)
       const isDark =
         document.documentElement.getAttribute("data-theme") === "dark" ||
         document.documentElement.classList.contains("dark");
       setIsDarkMode(isDark);
     };
 
-    // Initial check
     checkTheme();
 
-    // Listen for theme changes
     const observer = new MutationObserver((mutations) => {
       mutations.forEach((mutation) => {
         if (
@@ -90,29 +150,22 @@ export default function Header() {
     return () => observer.disconnect();
   }, []);
 
-  // Fetch categories on component mount
   useEffect(() => {
-    // In Header.tsx - Update the fetchCategories function
+    let active = true;
+
     const fetchCategories = async () => {
       setLoading(true);
 
       try {
-        // Use getCategoryTree instead of getAllCategories + buildCategoryTree
         const treeData = await categoryService.getCategoryTree();
-
-        console.log("Tree data loaded:", treeData);
-        console.log("Root categories count:", treeData.length);
+        if (!active) return;
 
         if (treeData && treeData.length > 0) {
-          setCategories(treeData); // Tree already has subcategories
-
-          if (treeData.length > 0) {
-            setActiveCategoryTab(treeData[0].name);
-          }
+          setCategories(treeData);
+          setActiveCategoryTab(treeData[0].name);
         } else {
-          // Fallback to flat list if tree fails
-          console.log("Tree returned empty, trying flat list...");
           const flatData = await categoryService.getAllCategories();
+          if (!active) return;
           const tree = categoryService.buildCategoryTree(flatData);
           setCategories(tree);
 
@@ -121,37 +174,47 @@ export default function Header() {
           }
         }
       } catch (err) {
+        if (!active) return;
         console.error("Error in fetchCategories:", err);
         setCategories([]);
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
     fetchCategories();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Handle scroll for sticky header
   useEffect(() => {
-    const handleScroll = () => {
-      if (mainHeaderRef.current && topBarRef.current) {
-        const topBarHeight = topBarRef.current.clientHeight;
-        const scrollPosition = window.scrollY;
+    const syncLayoutMetrics = () => {
+      if (mainHeaderRef.current) {
+        const measured = mainHeaderRef.current.offsetHeight;
+        if (measured > 0) {
+          setHeaderHeight(measured);
+        }
+      }
 
-        // Make header sticky when scrolled past the top bar
-        setIsSticky(scrollPosition > topBarHeight);
+      if (mainHeaderRef.current && topBarRef.current) {
+        const topBarHeight = topBarRef.current.offsetHeight;
+        setIsSticky(window.scrollY > topBarHeight);
       }
     };
 
-    window.addEventListener("scroll", handleScroll);
-
-    // Initial check
-    handleScroll();
+    window.addEventListener("scroll", syncLayoutMetrics, { passive: true });
+    window.addEventListener("resize", syncLayoutMetrics);
+    syncLayoutMetrics();
 
     return () => {
-      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("scroll", syncLayoutMetrics);
+      window.removeEventListener("resize", syncLayoutMetrics);
     };
-  }, []);
+  }, [categories.length, isMobileMenuOpen, useWhiteLogo]);
 
   const specialized = [
     {
@@ -263,7 +326,6 @@ export default function Header() {
     },
   ];
 
-  // Close dropdowns when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -279,32 +341,46 @@ export default function Header() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Function to close all dropdowns
-  const closeAllDropdowns = () => {
+  const closeAllDropdowns = useCallback(() => {
     setActiveDropdown(null);
-  };
+  }, []);
 
-  const handleMouseEnter = (dropdown: string) => {
-    console.log("Mouse entered:", dropdown);
+  const handleMouseEnter = useCallback(
+    (dropdown: string) => {
+      if (dropdownTimerRef.current) {
+        clearTimeout(dropdownTimerRef.current);
+      }
+      setIsMobileMenuOpen(false);
+      setActiveDropdown(dropdown);
+      if (
+        dropdown === "categories" &&
+        categories.length > 0 &&
+        !activeCategoryTab
+      ) {
+        setActiveCategoryTab(categories[0].name);
+      }
+    },
+    [activeCategoryTab, categories],
+  );
+
+  const handleMouseLeave = useCallback(() => {
     if (dropdownTimerRef.current) {
       clearTimeout(dropdownTimerRef.current);
     }
-    setActiveDropdown(dropdown);
-    if (
-      dropdown === "categories" &&
-      categories.length > 0 &&
-      !activeCategoryTab
-    ) {
-      setActiveCategoryTab(categories[0].name);
-    }
-  };
-
-  const handleMouseLeave = () => {
-    console.log("Mouse left");
     dropdownTimerRef.current = setTimeout(() => {
       setActiveDropdown(null);
     }, 150);
+  }, []);
+
+  const handleToggleMobileMenu = () => {
+    setActiveDropdown(null);
+    setIsMobileMenuOpen((prev) => !prev);
   };
+
+  const isLocalAsset =
+    displayLogoSrc?.startsWith("/") &&
+    !displayLogoSrc.startsWith("/api/") &&
+    !displayLogoSrc.startsWith("/uploads/");
 
   return (
     <header
@@ -312,17 +388,15 @@ export default function Header() {
       className="relative"
       style={{ ["--storefront-accent" as string]: theme.accent }}
     >
-      {/* TopBar with ref */}
       <div ref={topBarRef}>
         <TopBar />
       </div>
 
-      {/* Main Header - Sticky */}
       <div
         ref={mainHeaderRef}
-        className={`shadow-sm transition-all duration-300 border-b ${
+        className={`border-b shadow-sm transition-all duration-300 ${
           isSticky
-            ? "fixed top-0 left-0 right-0 z-[60] animate-slideDown"
+            ? "fixed left-0 right-0 top-0 z-[60] animate-slideDown"
             : "relative"
         }`}
         style={{
@@ -332,14 +406,15 @@ export default function Header() {
           borderColor: headerBorder,
         }}
       >
-        <div className="max-w-7xl mx-auto">
-          <div className="flex min-h-[73px] w-full items-center justify-between gap-4 py-3 px-0">
-            {/* Left side - Logo and Categories dropdown */}
+        <div className="mx-auto max-w-7xl px-4">
+          <div className="flex min-h-[73px] w-full items-center justify-between gap-4 py-3">
             <div className="flex shrink-0 items-center gap-2">
               <button
-                className="btn btn-ghost lg:hidden"
+                type="button"
+                className="btn btn-ghost cursor-pointer lg:hidden"
                 style={{ color: headerText }}
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                onClick={handleToggleMobileMenu}
+                aria-expanded={isMobileMenuOpen}
                 aria-label="Toggle menu"
               >
                 <svg
@@ -358,44 +433,57 @@ export default function Header() {
                 </svg>
               </button>
 
-              {/* Dynamic Logo based on theme */}
-              <Link href="/" className="p-0 pt-2 flex items-center">
-                {configuredLogo ? (
-                  <img
-                    src={configuredLogo}
-                    alt={settings?.siteName || "GamersBD"}
-                    width={isSticky ? 160 : 180}
-                    height={isSticky ? 45 : 50}
-                    className="h-auto max-h-12 w-auto max-w-[180px] object-contain transition-all duration-300"
-                  />
+              <Link
+                href="/"
+                onClick={closeAllDropdowns}
+                className="flex items-center p-0"
+              >
+                {displayLogoSrc ? (
+                  isLocalAsset ? (
+                    <Image
+                      src={displayLogoSrc}
+                      alt={settings?.siteName || "GamersBD"}
+                      width={isSticky ? 160 : 180}
+                      height={isSticky ? 45 : 50}
+                      onError={handleLogoError}
+                      className="h-auto max-h-12 w-auto max-w-[180px] object-contain transition-all duration-300"
+                      priority
+                    />
+                  ) : (
+                    <img
+                      src={displayLogoSrc}
+                      alt={settings?.siteName || "GamersBD"}
+                      width={isSticky ? 160 : 180}
+                      height={isSticky ? 45 : 50}
+                      onError={handleLogoError}
+                      className="h-auto max-h-12 w-auto max-w-[180px] object-contain transition-all duration-300"
+                    />
+                  )
                 ) : (
-                  <Image
-                    src={
-                      (usesRouteTheme
-                        ? theme.headerLogo === "light"
-                        : !isDarkMode)
-                        ? "/images/logo-white.png"
-                        : "/images/logo-black.png"
-                    }
-                    alt="GamersBD"
-                    width={isSticky ? 160 : 180}
-                    height={isSticky ? 45 : 50}
-                    className="transition-all duration-300 -mt-2"
-                    priority
-                  />
+                  <span
+                    className="text-lg font-extrabold tracking-tight"
+                    style={{ color: headerText }}
+                  >
+                    {settings?.siteName || "GamersBD"}
+                  </span>
                 )}
               </Link>
 
-              {/* Categories Dropdown Trigger - Only visible on desktop */}
               <div
                 className="hidden lg:block"
                 onMouseEnter={() => handleMouseEnter("categories")}
                 onMouseLeave={handleMouseLeave}
               >
                 <button
-                  className={`btn btn-ghost flex items-center gap-2 text-white dark:text-gray-900 ${
+                  type="button"
+                  onClick={() =>
+                    setActiveDropdown((prev) =>
+                      prev === "categories" ? null : "categories",
+                    )
+                  }
+                  className={`btn btn-ghost flex cursor-pointer items-center gap-2 ${
                     activeDropdown === "categories"
-                        ? "bg-[var(--storefront-accent)]/20"
+                      ? "bg-[var(--storefront-accent)]/20"
                       : ""
                   }`}
                   aria-expanded={activeDropdown === "categories"}
@@ -409,7 +497,7 @@ export default function Header() {
                   }}
                 >
                   <svg
-                    className="w-5 h-5"
+                    className="h-5 w-5"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -421,7 +509,7 @@ export default function Header() {
                       d="M4 6h16M4 12h16M4 18h16"
                     />
                   </svg>
-                  <span className="font-medium font-lato">CATEGORIES</span>
+                  <span className="font-lato font-medium">CATEGORIES</span>
                   {usesRouteTheme && (
                     <span
                       aria-hidden="true"
@@ -430,7 +518,7 @@ export default function Header() {
                     />
                   )}
                   <svg
-                    className={`w-4 h-4 transition-transform duration-200 ${
+                    className={`h-4 w-4 transition-transform duration-200 ${
                       activeDropdown === "categories" ? "rotate-180" : ""
                     }`}
                     fill="none"
@@ -448,12 +536,9 @@ export default function Header() {
               </div>
             </div>
 
-            {/* Center - Empty (or can be used for something else) */}
             <div className="hidden flex-1 lg:block" aria-hidden="true" />
 
-            {/* Right side - Navigation and Search */}
             <div className="flex shrink-0 items-center justify-end gap-2">
-              {/* Desktop Navigation (Specialized, Offers, Contact) */}
               <div className="hidden lg:block">
                 <DesktopNav
                   activeDropdown={activeDropdown}
@@ -469,16 +554,16 @@ export default function Header() {
         </div>
       </div>
 
-      {/* Spacer to prevent content jump when header becomes sticky - Only visible when sticky */}
       {isSticky && (
         <div
-          className="h-[73px] w-full"
-          style={{ backgroundColor: headerSurface }}
+          className="w-full"
+          style={{
+            height: `${headerHeight}px`,
+            backgroundColor: headerSurface,
+          }}
         />
       )}
 
-      {/* Dropdown Container - Fixed positioning when sticky */}
-      {/* Dropdown Container */}
       {(activeDropdown === "categories" ||
         activeDropdown === "specialized" ||
         activeDropdown === "offers") && (
@@ -487,7 +572,7 @@ export default function Header() {
             isSticky ? "fixed z-[61]" : "absolute z-[100]"
           }`}
           style={{
-            top: isSticky ? "73px" : "100%",
+            top: isSticky ? `${headerHeight}px` : "100%",
           }}
         >
           {activeDropdown === "categories" && (
@@ -532,7 +617,6 @@ export default function Header() {
         theme={navTheme}
       />
 
-      {/* Add custom animation styles */}
       <style jsx>{`
         @keyframes slideDown {
           from {

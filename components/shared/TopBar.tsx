@@ -1,9 +1,10 @@
-// components/TopBar.tsx
 "use client";
-import { User, Heart, ShoppingCart } from "lucide-react";
+
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { User, Heart, ShoppingCart, ChevronDown } from "lucide-react";
+import { useTheme as useNextTheme } from "next-themes";
 import ThemeToggle from "./ThemeToggle";
 import Link from "next/link";
-import { useState, useEffect } from "react";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useCart } from "../../app/contexts/CartContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
@@ -13,17 +14,26 @@ import { usePathname } from "next/navigation";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
 import { useLanguage } from "../../app/contexts/languageContext";
 
+const FALLBACK_AVATAR_IMAGE = "/images/fallback/fallback-product.jpeg";
+const SAVED_PICKS_KEY = "gamersbd-category-landing-saved";
+
+function readLocalSavedCount(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const raw = window.localStorage.getItem(SAVED_PICKS_KEY);
+    if (!raw) return 0;
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 const TopBar = () => {
   const { language, setLanguage, t } = useLanguage();
+  const { resolvedTheme } = useNextTheme();
+  const isDark = resolvedTheme === "dark";
   const theme = getStorefrontTheme(usePathname());
-  const routeThemeStyle =
-    theme.route === "/"
-      ? undefined
-      : {
-          backgroundColor: theme.topBarSurface,
-          color: theme.topBarText,
-          ["--storefront-accent" as string]: theme.accent,
-        };
   const { user } = useUserAuth();
   const { totalItems, isLoading } = useCart();
   const {
@@ -31,9 +41,47 @@ const TopBar = () => {
     refreshWishlist,
     isLoading: wishlistLoading,
   } = useWishlist();
+
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
+  const [infoMenuOpen, setInfoMenuOpen] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+  const [avatarFallbackFailed, setAvatarFallbackFailed] = useState(false);
+
+  const infoMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!infoMenuOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        infoMenuRef.current &&
+        !infoMenuRef.current.contains(event.target as Node)
+      ) {
+        setInfoMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setInfoMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [infoMenuOpen]);
+
+  useEffect(() => {
+    setAvatarError(false);
+    setAvatarFallbackFailed(false);
+  }, [user?.avatar]);
 
   const getUserInitials = () => {
     if (!user?.name) return "U";
@@ -45,89 +93,224 @@ const TopBar = () => {
       .slice(0, 2);
   };
 
-  // Update cart count
   useEffect(() => {
     setCartCount(totalItems);
   }, [totalItems]);
 
-  // Update wishlist count - FIXED: Properly track wishlist items
-  useEffect(() => {
-    if (wishlist && wishlist.items) {
-      setWishlistCount(wishlist.totalItems || wishlist.items.length || 0);
-    } else {
-      setWishlistCount(0);
-    }
-  }, [wishlist]);
+  const syncWishlistCount = useCallback(() => {
+    const contextCount =
+      wishlist && Array.isArray(wishlist.items)
+        ? wishlist.totalItems || wishlist.items.length || 0
+        : 0;
 
-  // Refresh wishlist when user logs in or when component mounts
+    if (user) {
+      setWishlistCount(contextCount);
+    } else {
+      setWishlistCount(contextCount > 0 ? contextCount : readLocalSavedCount());
+    }
+  }, [wishlist, user]);
+
+  useEffect(() => {
+    syncWishlistCount();
+  }, [syncWishlistCount]);
+
   useEffect(() => {
     if (user) {
-      refreshWishlist();
+      void refreshWishlist();
     }
   }, [user, refreshWishlist]);
 
-  // Listen for wishlist update events (for real-time updates)
   useEffect(() => {
     const handleWishlistUpdate = () => {
+      syncWishlistCount();
       if (user) {
-        refreshWishlist();
+        void refreshWishlist();
       }
     };
 
-    // Listen for custom event when wishlist is updated from other components
     window.addEventListener("wishlist-updated", handleWishlistUpdate);
+    window.addEventListener("gamersbd:wishlist-updated", handleWishlistUpdate);
+    window.addEventListener("storage", handleWishlistUpdate);
 
     return () => {
       window.removeEventListener("wishlist-updated", handleWishlistUpdate);
+      window.removeEventListener(
+        "gamersbd:wishlist-updated",
+        handleWishlistUpdate,
+      );
+      window.removeEventListener("storage", handleWishlistUpdate);
     };
-  }, [user, refreshWishlist]);
+  }, [user, refreshWishlist, syncWishlistCount]);
 
   const handleCartClick = () => {
     setIsCartDrawerOpen(!isCartDrawerOpen);
   };
 
+  const trimmedAvatar = user?.avatar?.trim();
+  const activeAvatarSrc =
+    trimmedAvatar && !avatarError ? trimmedAvatar : FALLBACK_AVATAR_IMAGE;
+  const showAvatarImage =
+    Boolean(trimmedAvatar || !avatarFallbackFailed) && !avatarFallbackFailed;
+
+  const handleAvatarError = () => {
+    if (
+      trimmedAvatar &&
+      !avatarError &&
+      trimmedAvatar !== FALLBACK_AVATAR_IMAGE
+    ) {
+      setAvatarError(true);
+    } else {
+      setAvatarFallbackFailed(true);
+    }
+  };
+
+  const showCartIcon = isLoading || cartCount > 0;
+
   return (
     <>
       <div
-        className={`relative z-10 ${
-          theme.route === "/"
-            ? "bg-[#2a2a2a] dark:bg-gray-100 text-gray-100 dark:text-gray-900"
-            : ""
-        }`}
-        style={routeThemeStyle}
+        className="relative z-[70] border-b border-gray-200 dark:border-white/10 bg-white text-gray-900 dark:bg-[#1a1a1a] dark:text-gray-100 transition-colors duration-200"
+        style={{
+          backgroundColor:
+            theme.route === "/"
+              ? isDark
+                ? "#1a1a1a"
+                : "#ffffff"
+              : theme.topBarSurface,
+          color:
+            theme.route === "/"
+              ? isDark
+                ? "#f3f4f6"
+                : "#111827"
+              : theme.topBarText,
+          ...(theme.route === "/"
+            ? {}
+            : { ["--storefront-accent" as string]: theme.accent }),
+        }}
       >
-        <div className="max-w-7xl mx-auto py-2 flex flex-wrap items-center justify-between font-sans text-[13px] tracking-wide">
+        <div className="max-w-7xl mx-auto py-2 px-4 flex flex-wrap items-center justify-between font-sans text-[13px] tracking-wide">
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap font-lato">
-            <Link
-              href="/shop"
-              className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
-            >
-              {t("Store")}
-            </Link>
             <Link
               href="/track-order"
               className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
               {t("Track Order")}
             </Link>
-            <Link
-              href="/about"
-              className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
-            >
-              {t("About GB")}
-            </Link>
-            <Link
-              href="/contact"
-              className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
-            >
-              {t("Contact")}
-            </Link>
+
+            <span aria-hidden="true" className="opacity-40">
+              |
+            </span>
+
+            <div ref={infoMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setInfoMenuOpen((prev) => !prev)}
+                aria-expanded={infoMenuOpen}
+                aria-haspopup="menu"
+                className="inline-flex items-center gap-1 hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium cursor-pointer"
+              >
+                <span>{t("Help")}</span>
+                <ChevronDown
+                  size={14}
+                  className={`transition-transform duration-200 ${
+                    infoMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {infoMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute left-0 top-full mt-2 w-44 rounded-xl border border-gray-200 bg-white py-1.5 shadow-xl dark:border-white/10 dark:bg-[#222222] z-[80]"
+                >
+                  <Link
+                    href="/about"
+                    role="menuitem"
+                    onClick={() => setInfoMenuOpen(false)}
+                    className="block px-4 py-2 text-xs uppercase font-medium text-gray-800 hover:bg-gray-100 hover:text-[var(--storefront-accent)] dark:text-gray-200 dark:hover:bg-white/10 transition-colors"
+                  >
+                    {t("About GB")}
+                  </Link>
+                  <Link
+                    href="/contact"
+                    role="menuitem"
+                    onClick={() => setInfoMenuOpen(false)}
+                    className="block px-4 py-2 text-xs uppercase font-medium text-gray-800 hover:bg-gray-100 hover:text-[var(--storefront-accent)] dark:text-gray-200 dark:hover:bg-white/10 transition-colors"
+                  >
+                    {t("Contact")}
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            <span aria-hidden="true" className="opacity-40">
+              |
+            </span>
+            <PwaManager />
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 mt-2 sm:mt-0">
+            <div className="ml-1">
+              <button
+                type="button"
+                onClick={() => setLanguage(language === "en" ? "bn" : "en")}
+                aria-label={
+                  language === "en"
+                    ? "Switch language to Bangla"
+                    : "Switch language to English"
+                }
+                className="rounded border border-gray-300 dark:border-gray-600 px-2 py-1 text-xs font-semibold hover:border-[var(--storefront-accent)] cursor-pointer"
+              >
+                {language === "en" ? "বাংলা" : "English"}
+              </button>
+            </div>
+
+            <span aria-hidden="true" className="opacity-40">
+              |
+            </span>
+
+            <div className="ml-1">
+              <ThemeToggle />
+            </div>
+
+            {wishlistCount > 0 && (
+              <>
+                <span aria-hidden="true" className="opacity-40">
+                  |
+                </span>
+                <Link
+                  href="/wishlist"
+                  aria-label={`Wishlist, ${wishlistCount} items`}
+                  className="flex items-center gap-1 pr-2 sm:pr-3 relative group"
+                  onClick={() => {
+                    if (user) {
+                      void refreshWishlist();
+                    }
+                  }}
+                >
+                  <Heart
+                    size={18}
+                    strokeWidth={1.5}
+                    className="text-gray-700 dark:text-gray-300 group-hover:text-[var(--storefront-accent)] transition-colors"
+                  />
+                  <span className="bg-red-600 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center absolute -top-1 -right-1">
+                    {wishlistLoading
+                      ? "..."
+                      : wishlistCount > 99
+                        ? "99+"
+                        : wishlistCount}
+                  </span>
+                </Link>
+              </>
+            )}
+
+            <span aria-hidden="true" className="opacity-40">
+              |
+            </span>
+
             {!user ? (
-              <div className="flex items-center gap-1 sm:gap-2 pr-2 sm:pr-3 border-r border-gray-700">
-                <User size={16} className="text-gray-400" />
+              <div className="flex items-center gap-1 sm:gap-2 pr-2 sm:pr-3">
+                <User size={16} className="text-gray-600 dark:text-gray-400" />
                 <Link
                   href="/auth"
                   className="hover:text-[var(--storefront-accent)] whitespace-nowrap"
@@ -136,16 +319,17 @@ const TopBar = () => {
                 </Link>
               </div>
             ) : (
-              <div className="flex items-center gap-2 pr-2 sm:pr-3 border-r border-gray-700">
+              <div className="flex items-center gap-2 pr-2 sm:pr-3">
                 <Link
                   href="/dashboard"
                   className="flex items-center gap-2 group"
                 >
                   <div className="w-7 h-7 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center overflow-hidden">
-                    {user.avatar ? (
+                    {showAvatarImage ? (
                       <img
-                        src={user.avatar}
+                        src={activeAvatarSrc}
                         alt={user.name}
+                        onError={handleAvatarError}
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -161,71 +345,33 @@ const TopBar = () => {
               </div>
             )}
 
-            <PwaManager />
-
-            {/* Wishlist Link with proper count */}
-            <Link
-              href="/wishlist"
-              className="flex items-center gap-1 pr-2 sm:pr-3 border-r border-gray-700 relative group"
-              onClick={() => {
-                // Refresh wishlist when clicking on the link to ensure latest data
-                if (user) {
-                  refreshWishlist();
-                }
-              }}
-            >
-              <Heart
-                size={18}
-                strokeWidth={1.5}
-                className="text-gray-400 group-hover:text-[var(--storefront-accent)] transition-colors"
-              />
-              {wishlistCount > 0 && (
-                <span className="bg-red-600 text-white text-[10px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center absolute -top-1 -right-1">
-                  {wishlistLoading
-                    ? "..."
-                    : wishlistCount > 99
-                      ? "99+"
-                      : wishlistCount}
+            {showCartIcon && (
+              <>
+                <span aria-hidden="true" className="opacity-40">
+                  |
                 </span>
-              )}
-            </Link>
-
-            {/* Cart Button */}
-            <button
-              type="button"
-              onClick={handleCartClick}
-              aria-label={`Open cart, ${cartCount} items`}
-              aria-expanded={isCartDrawerOpen}
-              className="flex items-center gap-1 pr-2 sm:pr-3 border-r border-gray-700 relative group"
-            >
-              <ShoppingCart
-                size={18}
-                strokeWidth={1.5}
-                className="text-gray-400 group-hover:text-[var(--storefront-accent)] transition-colors"
-              />
-              <span className="bg-red-600 text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center absolute -top-1 -right-1">
-                {isLoading ? "..." : cartCount > 99 ? "99+" : cartCount}
-              </span>
-            </button>
-
-            <div className="ml-1">
-              <button
-                type="button"
-                onClick={() => setLanguage(language === "en" ? "bn" : "en")}
-                aria-label={language === "en" ? "Switch language to Bangla" : "Switch language to English"}
-                className="rounded border border-gray-600 px-2 py-1 text-xs font-semibold hover:border-[var(--storefront-accent)]"
-              >
-                {language === "en" ? "বাংলা" : "English"}
-              </button>
-            </div>
-            <div className="ml-1">
-              <ThemeToggle />
-            </div>
+                <button
+                  type="button"
+                  onClick={handleCartClick}
+                  aria-label={`Open cart, ${cartCount} items`}
+                  aria-expanded={isCartDrawerOpen}
+                  className="flex items-center gap-1 pr-2 sm:pr-3 relative group cursor-pointer"
+                >
+                  <ShoppingCart
+                    size={18}
+                    strokeWidth={1.5}
+                    className="text-gray-700 dark:text-gray-300 group-hover:text-[var(--storefront-accent)] transition-colors"
+                  />
+                  <span className="bg-red-600 text-white text-[10px] font-bold rounded-full h-4 min-w-[16px] px-1 flex items-center justify-center absolute -top-1 -right-1">
+                    {isLoading ? "..." : cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Cart Drawer */}
       <CartDrawer
         isOpen={isCartDrawerOpen}
         onClose={() => setIsCartDrawerOpen(false)}
