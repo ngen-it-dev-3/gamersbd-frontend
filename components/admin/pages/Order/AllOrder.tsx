@@ -272,8 +272,6 @@ const PaymentBadge: React.FC<{ status: string }> = ({ status }) => {
   );
 };
 
-import React from "react";
-
 type StatAccent =
   | "emerald"
   | "violet"
