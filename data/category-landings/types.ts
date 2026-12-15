@@ -7,6 +7,7 @@ export interface LandingAgeRange {
 
 export interface LandingProduct {
   id: string;
+  slug?: string;
   name: string;
   subcategoryId: string;
   subcategoryName?: string;
