@@ -1,7 +1,7 @@
 import { Geist, Inter, Lato } from "next/font/google";
 import Header from "../../components/shared/Header";
 import { BackToTopButton } from "../../components/Extension/BackToTopButton";
-import { ProductNotificationToast } from "../../components/Extension/ProductNotificationToast";
+// import { ProductNotificationToast } from "../../components/Extension/ProductNotificationToast";
 import Footer from "../../components/shared/footer/Footer";
 import { UserAuthProvider } from "../contexts/UserAuthContext";
 import { CartProvider } from "../contexts/CartContext";
@@ -55,7 +55,7 @@ export default function MainLayout({
                       {children}
                       <BackToTopButton />
                       <Footer />
-                      <ProductNotificationToast />
+                      {/* <ProductNotificationToast /> */}
                       <TrackingConsentManager />
                       <Toaster
                         position="bottom-right"

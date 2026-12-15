@@ -127,7 +127,7 @@ test("category landing data comes from active category and product API data", as
     assert.equal(landing.products[0].price, 2400);
     assert.equal(landing.products[0].stock, 7);
     assert.deepEqual(landing.products[0].categoryPath, ["root-1", "sub-1"]);
-    assert.equal(landing.products[1].image, "/images/product/no-image.svg");
+    assert.equal(landing.products[1].image, "/images/fallback/fallback-product.jpeg");
     assert.equal(landing.sections[0].id, "editorial-spotlight");
     assert.equal(landing.sections[0].title, "Editor’s choice");
     assert.deepEqual(landing.pagination, { page: 1, limit: 24, total: 40, pages: 2 });
