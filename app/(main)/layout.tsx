@@ -13,6 +13,7 @@ import { Toaster } from "react-hot-toast";
 import TrackingConsentManager from "../../components/shared/TrackingConsentManager";
 import MaintenanceModeGate from "../../components/shared/MaintenanceModeGate";
 import { PublicSiteSettingsProvider } from "../contexts/PublicSiteSettingsProvider";
+import GoogleTranslator from "@/components/ui/GoogleTranslator";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -54,6 +55,7 @@ export default function MainLayout({
                       <Header />
                       {children}
                       <BackToTopButton />
+                      <GoogleTranslator />
                       <Footer />
                       {/* <ProductNotificationToast /> */}
                       <TrackingConsentManager />

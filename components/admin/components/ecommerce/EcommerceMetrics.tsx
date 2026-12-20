@@ -105,10 +105,11 @@ const MetricCard: React.FC<{
       {showDelta && !loading && (
         <div className="mt-3 flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${positive
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${
+              positive
                 ? "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-400/30"
                 : "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30"
-              }`}
+            }`}
           >
             <DeltaIcon className="h-3 w-3" />
             {Math.abs(delta!).toFixed(1)}%
@@ -348,27 +349,27 @@ export default function EcommerceMetrics() {
         label="Total Customers"
         value={fmtNumber(stats?.totalCustomers || 0)}
         delta={customersChange}
-        icon={<Users className="h-5 w-5 text-blue-600" />}
+        icon={<Users className="h-5 w-5 text-white" />}
         accent="bg-blue-500 text-blue-600"
       />
       <MetricCard
         label="Total Orders"
         value={fmtNumber(stats?.totalOrders || 0)}
         delta={ordersChange}
-        icon={<ShoppingBag className="h-5 w-5 text-orange-600" />}
+        icon={<ShoppingBag className="h-5 w-5 text-white" />}
         accent="bg-orange-500 text-orange-600"
       />
       <MetricCard
         label="Total Revenue"
         value={fmtCurrency(stats?.totalRevenue || 0)}
         delta={revenueChange}
-        icon={<DollarSign className="h-5 w-5 text-emerald-600" />}
+        icon={<DollarSign className="h-5 w-5 text-white" />}
         accent="bg-emerald-500 text-emerald-600"
       />
       <MetricCard
         label="Avg. Order Value"
         value={fmtCurrency(stats?.averageOrderValue || 0)}
-        icon={<TrendingUp className="h-5 w-5 text-violet-600" />}
+        icon={<TrendingUp className="h-5 w-5 text-white" />}
         accent="bg-violet-500 text-violet-600"
         hint={
           stats?.conversionRate

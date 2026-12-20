@@ -12,10 +12,21 @@ import { CartDrawer } from "../Cart/CartDrawer";
 import PwaManager from "./PwaManager";
 import { usePathname } from "next/navigation";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
-import { useLanguage } from "../../app/contexts/languageContext";
 
 const FALLBACK_AVATAR_IMAGE = "/images/fallback/fallback-product.jpeg";
 const SAVED_PICKS_KEY = "gamersbd-category-landing-saved";
+const SOURCE_LANG = "en";
+
+const LANGUAGES = [
+  { code: "en", label: "English" },
+  { code: "bn", label: "বাংলা" },
+  { code: "es", label: "Español" },
+  { code: "fr", label: "Français" },
+  { code: "de", label: "Deutsch" },
+  { code: "ar", label: "العربية" },
+  { code: "hi", label: "हिन्दी" },
+  { code: "ja", label: "日本語" },
+];
 
 function readLocalSavedCount(): number {
   if (typeof window === "undefined") return 0;
@@ -29,8 +40,27 @@ function readLocalSavedCount(): number {
   }
 }
 
+function getGoogTransLang(): string {
+  if (typeof document === "undefined") return SOURCE_LANG;
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=([^;]+)/);
+  if (!match) return SOURCE_LANG;
+  const parts = decodeURIComponent(match[1]).split("/");
+  return parts[2] || SOURCE_LANG;
+}
+
+function setGoogTransCookie(targetLang: string) {
+  const value = `/${SOURCE_LANG}/${targetLang}`;
+  document.cookie = `googtrans=${value}; path=/; max-age=31536000; SameSite=Lax`;
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname &&
+    window.location.hostname !== "localhost"
+  ) {
+    document.cookie = `googtrans=${value}; path=/; domain=.${window.location.hostname}; max-age=31536000; SameSite=Lax`;
+  }
+}
+
 const TopBar = () => {
-  const { language, setLanguage, t } = useLanguage();
   const { resolvedTheme } = useNextTheme();
   const isDark = resolvedTheme === "dark";
   const theme = getStorefrontTheme(usePathname());
@@ -42,6 +72,7 @@ const TopBar = () => {
     isLoading: wishlistLoading,
   } = useWishlist();
 
+  const [currentLang, setCurrentLang] = useState<string>(SOURCE_LANG);
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
@@ -50,6 +81,25 @@ const TopBar = () => {
   const [avatarFallbackFailed, setAvatarFallbackFailed] = useState(false);
 
   const infoMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setCurrentLang(getGoogTransLang());
+  }, []);
+
+  const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const nextLang = e.target.value;
+    setCurrentLang(nextLang);
+    setGoogTransCookie(nextLang);
+
+    const googleSelect =
+      document.querySelector<HTMLSelectElement>(".goog-te-combo");
+    if (googleSelect) {
+      googleSelect.value = nextLang;
+      googleSelect.dispatchEvent(new Event("change"));
+    } else {
+      window.location.reload();
+    }
+  };
 
   useEffect(() => {
     if (!infoMenuOpen) return;
@@ -194,7 +244,7 @@ const TopBar = () => {
               href="/track-order"
               className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
             >
-              {t("Track Order")}
+              Track Order
             </Link>
 
             <span aria-hidden="true" className="opacity-40">
@@ -209,7 +259,7 @@ const TopBar = () => {
                 aria-haspopup="menu"
                 className="inline-flex items-center gap-1 hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium cursor-pointer"
               >
-                <span>{t("Help")}</span>
+                <span>Help</span>
                 <ChevronDown
                   size={14}
                   className={`transition-transform duration-200 ${
@@ -229,7 +279,7 @@ const TopBar = () => {
                     onClick={() => setInfoMenuOpen(false)}
                     className="block px-4 py-2 text-xs uppercase font-medium text-gray-800 hover:bg-gray-100 hover:text-[var(--storefront-accent)] dark:text-gray-200 dark:hover:bg-white/10 transition-colors"
                   >
-                    {t("About GB")}
+                    About GB
                   </Link>
                   <Link
                     href="/contact"
@@ -237,7 +287,7 @@ const TopBar = () => {
                     onClick={() => setInfoMenuOpen(false)}
                     className="block px-4 py-2 text-xs uppercase font-medium text-gray-800 hover:bg-gray-100 hover:text-[var(--storefront-accent)] dark:text-gray-200 dark:hover:bg-white/10 transition-colors"
                   >
-                    {t("Contact")}
+                    Contact
                   </Link>
                 </div>
               )}
@@ -250,19 +300,27 @@ const TopBar = () => {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 mt-2 sm:mt-0">
-            <div className="ml-1">
-              <button
-                type="button"
-                onClick={() => setLanguage(language === "en" ? "bn" : "en")}
-                aria-label={
-                  language === "en"
-                    ? "Switch language to Bangla"
-                    : "Switch language to English"
-                }
-                className="rounded border border-gray-300 dark:border-gray-600 px-2 py-1 text-xs font-semibold hover:border-[var(--storefront-accent)] cursor-pointer"
+            <div className="ml-1 notranslate">
+              <label htmlFor="topbar-language-select" className="sr-only">
+                Select language
+              </label>
+              <select
+                id="topbar-language-select"
+                value={currentLang}
+                onChange={handleLanguageChange}
+                aria-label="Select site language"
+                className="rounded border border-gray-300 dark:border-gray-600 bg-transparent px-2 py-1 text-xs font-semibold hover:border-[var(--storefront-accent)] focus:outline-none cursor-pointer"
               >
-                {language === "en" ? "বাংলা" : "English"}
-              </button>
+                {LANGUAGES.map((lang) => (
+                  <option
+                    key={lang.code}
+                    value={lang.code}
+                    className="bg-white text-gray-900 dark:bg-[#1a1a1a] dark:text-gray-100"
+                  >
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <span aria-hidden="true" className="opacity-40">
@@ -315,7 +373,7 @@ const TopBar = () => {
                   href="/auth"
                   className="hover:text-[var(--storefront-accent)] whitespace-nowrap"
                 >
-                  {t("Sign in")}
+                  Sign in
                 </Link>
               </div>
             ) : (

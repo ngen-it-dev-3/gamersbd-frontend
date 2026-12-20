@@ -534,48 +534,146 @@ function ModalShell({ isOpen, onClose, title, subtitle, children }: any) {
 }
 
 function CreateFAQModal({ isOpen, onClose, onSave }: any) {
-  const [formData, setFormData] = useState({ question: "", answer: "", category: "orders", popular: false, order: 0 });
+  const [formData, setFormData] = useState({
+    question: "",
+    answer: "",
+    category: "orders",
+    popular: false,
+    order: 0,
+  });
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    try { await onSave(formData); setFormData({ question: "", answer: "", category: "orders", popular: false, order: 0 }); }
-    finally { setSaving(false); }
+    try {
+      await onSave(formData);
+      setFormData({
+        question: "",
+        answer: "",
+        category: "orders",
+        popular: false,
+        order: 0,
+      });
+    } finally {
+      setSaving(false);
+    }
   };
 
+  // Shared input styles — perfect in both light and dark mode, including focus.
+  const inputClass =
+    "w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 caret-slate-900 placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 " +
+    "dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:caret-white dark:placeholder:text-slate-500 " +
+    "dark:focus:border-orange-500 dark:focus:bg-slate-900 dark:focus:ring-orange-500/20";
+
   return (
-    <ModalShell isOpen={isOpen} onClose={onClose} title="Create New FAQ" subtitle="Add a new question and answer.">
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Create New FAQ"
+      subtitle="Add a new question and answer."
+    >
       <form onSubmit={handleSubmit} className="flex flex-col">
-        <div className="max-h-[60vh] overflow-y-auto p-6 space-y-4">
+        <div className="max-h-[60vh] space-y-4 overflow-y-auto p-6">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Question *</label>
-            <textarea rows={2} value={formData.question} onChange={e => setFormData({ ...formData, question: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" required />
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              Question *
+            </label>
+            <textarea
+              rows={2}
+              value={formData.question}
+              onChange={(e) =>
+                setFormData({ ...formData, question: e.target.value })
+              }
+              className={inputClass}
+              placeholder="Enter the question…"
+              required
+            />
           </div>
+
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Answer *</label>
-            <textarea rows={5} value={formData.answer} onChange={e => setFormData({ ...formData, answer: e.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white" required />
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              Answer *
+            </label>
+            <textarea
+              rows={5}
+              value={formData.answer}
+              onChange={(e) =>
+                setFormData({ ...formData, answer: e.target.value })
+              }
+              className={inputClass}
+              placeholder="Enter the answer…"
+              required
+            />
           </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Category</label>
-              <select value={formData.category} onChange={e => setFormData({ ...formData, category: e.target.value })} className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
-                {CATEGORIES.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Category
+              </label>
+              <select
+                value={formData.category}
+                onChange={(e) =>
+                  setFormData({ ...formData, category: e.target.value })
+                }
+                className={`${inputClass} appearance-none`}
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name}
+                  </option>
+                ))}
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Order</label>
-              <input type="number" value={formData.order} onChange={e => setFormData({ ...formData, order: parseInt(e.target.value) || 0 })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-orange-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white" />
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Order
+              </label>
+              <input
+                type="number"
+                value={formData.order}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    order: parseInt(e.target.value) || 0,
+                  })
+                }
+                className={inputClass}
+              />
             </div>
           </div>
+
           <label className="flex items-center gap-2 pt-2">
-            <input type="checkbox" checked={formData.popular} onChange={e => setFormData({ ...formData, popular: e.target.checked })} className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500" />
-            <span className="text-sm text-slate-700 dark:text-slate-300">Mark as Popular</span>
+            <input
+              type="checkbox"
+              checked={formData.popular}
+              onChange={(e) =>
+                setFormData({ ...formData, popular: e.target.checked })
+              }
+              className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500 dark:border-slate-600 dark:bg-slate-800"
+            />
+            <span className="text-sm text-slate-700 dark:text-slate-300">
+              Mark as Popular
+            </span>
           </label>
         </div>
+
         <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-6 py-4 dark:border-slate-800">
-          <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Cancel</button>
-          <button type="submit" disabled={saving || !formData.question || !formData.answer} className="rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:from-orange-700 hover:to-red-700 disabled:opacity-60">{saving ? "Creating..." : "Create FAQ"}</button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={saving || !formData.question || !formData.answer}
+            className="rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-5 py-2 text-sm font-semibold text-white shadow-md transition hover:from-orange-700 hover:to-red-700 disabled:opacity-60"
+          >
+            {saving ? "Creating..." : "Create FAQ"}
+          </button>
         </div>
       </form>
     </ModalShell>

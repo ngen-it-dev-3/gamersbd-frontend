@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useRef,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Search,
   X,
@@ -36,6 +36,12 @@ import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
 import { useTheme } from "../admin/context/ThemeContext";
+import { hasActivePriceDiscount } from "@/services/productOffers";
+import { categoryOffers } from "@/config/categoryOffers";
+import {
+  getCategoryLandingTheme,
+  getStorefrontTheme,
+} from "@/config/storefrontThemes";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -56,7 +62,7 @@ interface Product {
   id: string;
   createdAt?: string;
   name: string;
-  category: string | { _id: string; name: string } | null;
+  category: string | { _id: string; name: string; slug?: string } | null;
   price: number;
   discountPrice?: number;
   originalPrice?: number;
@@ -146,18 +152,38 @@ const resolveProductImage = (product: Product, apiUrl: string): string => {
   return NO_IMAGE_FALLBACK;
 };
 
+const normalizeCategoryKey = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+const getProductCategoryKeys = (category: Product["category"]): string[] => {
+  if (typeof category === "string") return [category];
+  if (!category) return [];
+  return [category.name, category.slug].filter(
+    (key): key is string => typeof key === "string"
+  );
+};
+
 const collectCategoryNames = (
   categories: Category[],
   targetName: string
 ): Set<string> => {
   const matched = new Set<string>();
+  const targetKey = normalizeCategoryKey(targetName);
   const collectDescendants = (cat: Category) => {
-    matched.add(cat.name.toLowerCase());
+    matched.add(normalizeCategoryKey(cat.name));
+    if (cat.slug) matched.add(normalizeCategoryKey(cat.slug));
     cat.subcategories?.forEach(collectDescendants);
   };
   const search = (list: Category[]) => {
     for (const cat of list) {
-      if (cat.name.toLowerCase() === targetName.toLowerCase()) {
+      if (
+        normalizeCategoryKey(cat.name) === targetKey ||
+        normalizeCategoryKey(cat.slug) === targetKey
+      ) {
         collectDescendants(cat);
       } else if (Array.isArray(cat.subcategories)) {
         search(cat.subcategories);
@@ -165,11 +191,20 @@ const collectCategoryNames = (
     }
   };
   search(categories);
-  if (matched.size === 0) matched.add(targetName.toLowerCase());
+  if (matched.size === 0) matched.add(targetKey);
   return matched;
 };
 
 const formatPrice = (n: number) => `BDT ${n.toFixed(2)}`;
+
+const isDarkColor = (hexColor: string): boolean => {
+  const hex = hexColor.replace("#", "");
+  if (!/^[\da-f]{6}$/i.test(hex)) return false;
+  const red = Number.parseInt(hex.slice(0, 2), 16);
+  const green = Number.parseInt(hex.slice(2, 4), 16);
+  const blue = Number.parseInt(hex.slice(4, 6), 16);
+  return (red * 299 + green * 587 + blue * 114) / 1000 < 145;
+};
 
 /* ---------------------------------------------------------------- */
 /* Theme-aware class helper                                          */
@@ -937,15 +972,36 @@ const SkeletonCard = ({ isDark }: { isDark: boolean }) => (
 /* Main                                                              */
 /* ---------------------------------------------------------------- */
 
-const AllProducts: React.FC = () => {
-  const { theme, toggleTheme } = useTheme();
-  const isDark = theme === "dark";
+interface AllProductsProps {
+  initialCategorySlug?: string;
+  initialOffersOnly?: boolean;
+  initialThemeColor?: string;
+}
+
+const AllProducts: React.FC<AllProductsProps> = ({
+  initialCategorySlug = "",
+  initialOffersOnly = false,
+  initialThemeColor,
+}) => {
+  const router = useRouter();
+  const pathname = usePathname();
+  const routeTheme = getStorefrontTheme(pathname);
+  const storefrontTheme =
+    routeTheme.route === "/"
+      ? routeTheme
+      : getCategoryLandingTheme(routeTheme.route, initialThemeColor);
+  const hasCategoryTheme = routeTheme.route !== "/";
+  const { theme: userTheme, toggleTheme } = useTheme();
+  const isDark = userTheme === "dark";
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState<Category[]>([]);
 
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [selectedCategory, setSelectedCategory] = useState(
+    initialCategorySlug || "All"
+  );
+  const [offersOnly, setOffersOnly] = useState(initialOffersOnly);
   const [priceRange, setPriceRange] = useState({ min: 0, max: MAX_PRICE_LIMIT });
   const [ageRange, setAgeRange] = useState({ min: 0, max: 100 });
   const [showInStockOnly, setShowInStockOnly] = useState(false);
@@ -959,6 +1015,36 @@ const AllProducts: React.FC = () => {
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const selectedCategoryLabel =
+    categoryOffers.find(
+      (category) =>
+        category.slug === normalizeCategoryKey(selectedCategory)
+    )?.label || selectedCategory;
+  const categoryPageSurface = isDark
+    ? isDarkColor(storefrontTheme.pageSurface)
+      ? storefrontTheme.pageSurface
+      : "#111827"
+    : isDarkColor(storefrontTheme.pageSurface)
+      ? "#f8fafc"
+      : storefrontTheme.pageSurface;
+  const storefrontStyle = hasCategoryTheme
+    ? {
+        backgroundColor: categoryPageSurface,
+        color: isDark ? "#f8fafc" : "#111827",
+        ["--color-purple-50" as string]: storefrontTheme.accentSoft,
+        ["--color-purple-100" as string]: storefrontTheme.accentSoft,
+        ["--color-purple-200" as string]: storefrontTheme.accent,
+        ["--color-purple-300" as string]: storefrontTheme.accent,
+        ["--color-purple-400" as string]: storefrontTheme.accent,
+        ["--color-purple-500" as string]: storefrontTheme.accent,
+        ["--color-purple-600" as string]: storefrontTheme.accentStrong,
+        ["--color-purple-700" as string]: storefrontTheme.accentStrong,
+        ["--color-purple-800" as string]: storefrontTheme.accentStrong,
+        ["--color-purple-900" as string]: storefrontTheme.accentStrong,
+        ["--color-pink-500" as string]: storefrontTheme.accent,
+        ["--color-pink-600" as string]: storefrontTheme.accentStrong,
+      }
+    : undefined;
 
   const apiUrl =
     process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
@@ -989,6 +1075,9 @@ const AllProducts: React.FC = () => {
           const normalized: Product[] = list.map((p: any) => ({
             ...p,
             id: p._id || p.id,
+            price: Number(p.price ?? 0),
+            discountPrice:
+              p.discountPrice == null ? undefined : Number(p.discountPrice),
             inStock:
               typeof p.inStock === "boolean" ? p.inStock : (p.stock ?? 0) > 0,
             category: p.category ?? null,
@@ -1019,6 +1108,35 @@ const AllProducts: React.FC = () => {
     };
   }, [apiUrl]);
 
+  useEffect(() => {
+    setOffersOnly(initialOffersOnly);
+  }, [initialOffersOnly]);
+
+  useEffect(() => {
+    if (!initialCategorySlug) {
+      setSelectedCategory("All");
+      return;
+    }
+
+    const targetKey = normalizeCategoryKey(initialCategorySlug);
+    const findCategory = (items: Category[]): Category | undefined => {
+      for (const category of items) {
+        if (
+          normalizeCategoryKey(category.slug) === targetKey ||
+          normalizeCategoryKey(category.name) === targetKey
+        ) {
+          return category;
+        }
+        const childMatch = findCategory(category.subcategories || []);
+        if (childMatch) return childMatch;
+      }
+      return undefined;
+    };
+
+    const match = findCategory(categories);
+    setSelectedCategory(match?.name || initialCategorySlug);
+  }, [categories, initialCategorySlug]);
+
   /* ------------------ debounce search ------------------ */
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(searchQuery), 250);
@@ -1045,12 +1163,18 @@ const AllProducts: React.FC = () => {
         : null;
 
     const filtered = products.filter((product) => {
+      if (
+        offersOnly &&
+        !hasActivePriceDiscount(product.price, product.discountPrice)
+      ) {
+        return false;
+      }
+
       if (allowedCategories) {
-        const prodCat =
-          typeof product.category === "object" && product.category !== null
-            ? product.category.name
-            : product.category;
-        if (!prodCat || !allowedCategories.has(prodCat.toLowerCase()))
+        const isInCategory = getProductCategoryKeys(product.category).some(
+          (key) => allowedCategories.has(normalizeCategoryKey(key))
+        );
+        if (!isInCategory)
           return false;
       }
       const activePrice = getEffectivePrice(product);
@@ -1090,6 +1214,7 @@ const AllProducts: React.FC = () => {
     products,
     categories,
     selectedCategory,
+    offersOnly,
     priceRange,
     ageRange,
     showInStockOnly,
@@ -1104,6 +1229,7 @@ const AllProducts: React.FC = () => {
     setIsLoadingMore(false);
   }, [
     selectedCategory,
+    offersOnly,
     priceRange,
     ageRange,
     showInStockOnly,
@@ -1144,36 +1270,42 @@ const AllProducts: React.FC = () => {
 
   const getProductCountByCategory = useCallback(
     (name: string): number => {
-      if (name === "All") return products.length;
+      const countableProducts = offersOnly
+        ? products.filter((product) =>
+            hasActivePriceDiscount(product.price, product.discountPrice)
+          )
+        : products;
+      if (name === "All") return countableProducts.length;
       const allowed = collectCategoryNames(categories, name);
-      return products.filter((p) => {
-        const prodCat =
-          typeof p.category === "object" && p.category !== null
-            ? p.category.name
-            : p.category;
-        return prodCat ? allowed.has(prodCat.toLowerCase()) : false;
+      return countableProducts.filter((product) => {
+        return getProductCategoryKeys(product.category).some((key) =>
+          allowed.has(normalizeCategoryKey(key))
+        );
       }).length;
     },
-    [products, categories]
+    [products, categories, offersOnly]
   );
 
   const clearFilters = () => {
     setSelectedCategory("All");
+    setOffersOnly(false);
     setPriceRange({ min: 0, max: MAX_PRICE_LIMIT });
     setAgeRange({ min: 0, max: 100 });
     setShowInStockOnly(false);
     setSearchQuery("");
     setSortBy("featured");
     setVisibleCount(BATCH_SIZE);
+    router.replace("/shop", { scroll: false });
   };
 
   /* ------------------ render ------------------ */
   return (
     <div
-      className={`min-h-screen transition-colors duration-300 ${isDark
+      className={`min-h-screen transition-colors duration-300 ${hasCategoryTheme ? "" : isDark
           ? "bg-gradient-to-br from-slate-950 via-slate-900 to-black"
           : "bg-gradient-to-br from-slate-50 via-white to-slate-100"
         }`}
+      style={storefrontStyle}
     >
       <Toaster position="bottom-right" />
 
@@ -1192,13 +1324,23 @@ const AllProducts: React.FC = () => {
               className={`text-3xl font-bold tracking-tight sm:text-4xl ${isDark ? "text-white" : "text-slate-900"
                 }`}
             >
-              Discover products
+              {offersOnly
+                ? `${selectedCategory !== "All" ? `${selectedCategoryLabel} ` : ""}Offers`
+                : hasCategoryTheme && selectedCategory !== "All"
+                  ? `Browse ${selectedCategoryLabel} Products`
+                  : "Discover products"}
             </h1>
             <p
               className={`mt-1 text-sm ${isDark ? "text-slate-400" : "text-slate-600"
                 }`}
             >
-              Browse, filter, and shop our curated collection.
+              {offersOnly
+                ? selectedCategory === "All"
+                  ? "Browse all products with an active price discount."
+                  : `Browse discounted products in ${selectedCategoryLabel}.`
+                : hasCategoryTheme && selectedCategory !== "All"
+                  ? `Browse all products in the ${selectedCategoryLabel} collection.`
+                : "Browse, filter, and shop our curated collection."}
             </p>
           </div>
         </header>

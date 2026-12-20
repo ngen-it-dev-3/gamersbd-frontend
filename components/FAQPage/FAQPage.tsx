@@ -699,57 +699,6 @@ const FAQPage = () => {
                 isDark={isDark}
                 onSelectTopic={(q) => setSearchQuery(q)}
               />
-
-              {/* Quick Stats */}
-              <div
-                style={surfaceCardStyle}
-                className="rounded-2xl border p-6 shadow-sm"
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <h3
-                    style={{ color: isDark ? "#ffffff" : "#0f172a" }}
-                    className="text-lg font-semibold"
-                  >
-                    Response Time
-                  </h3>
-                  <Clock className="h-5 w-5 text-purple-600 dark:text-purple-400" />
-                </div>
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-sm text-slate-500 dark:text-gray-400">
-                      Live Chat
-                    </p>
-                    <p
-                      style={{ color: isDark ? "#ffffff" : "#0f172a" }}
-                      className="font-medium"
-                    >
-                      &lt; 2 minutes
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-slate-500 dark:text-gray-400">
-                      Email Support
-                    </p>
-                    <p
-                      style={{ color: isDark ? "#ffffff" : "#0f172a" }}
-                      className="font-medium"
-                    >
-                      &lt; 4 hours
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-slate-500 dark:text-gray-400">
-                      Phone Support
-                    </p>
-                    <p
-                      style={{ color: isDark ? "#ffffff" : "#0f172a" }}
-                      className="font-medium"
-                    >
-                      &lt; 5 minutes
-                    </p>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
@@ -923,13 +872,6 @@ const FAQPage = () => {
               >
                 <Headphones className="h-5 w-5" />
                 Contact Support
-              </Link>
-              <Link
-                href="/news"
-                className="flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-8 py-4 font-medium text-slate-700 transition-all duration-300 hover:border-purple-500 hover:text-purple-600 dark:border-gray-700 dark:text-gray-300 dark:hover:text-white"
-              >
-                <BookOpen className="h-5 w-5" />
-                Browse Guides
               </Link>
             </div>
 

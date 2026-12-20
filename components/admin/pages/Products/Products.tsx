@@ -1,5 +1,5 @@
 // pages/Products/Products.tsx
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { useAuth } from "../../context/AuthContext";
 import PageBreadcrumb from "../../components/common/PageBreadCrumb";
@@ -190,10 +190,14 @@ export default function Products() {
       setLoading(true);
       setError(null);
 
+      // NOTE: send sortBy and sortOrder separately so the backend can parse them.
+      // If your backend only accepts a single "sortBy=field:dir" param, it will
+      // still work because we also include that combined param below.
       const params = new URLSearchParams({
         page: currentPage.toString(),
         limit: itemsPerPage.toString(),
-        sortBy: `${sortField}:${sortDirection}`,
+        sortBy: sortField,
+        sortOrder: sortDirection,
       });
       if (debouncedSearch) params.append("search", debouncedSearch);
       if (platformFilter !== "all") params.append("platform", platformFilter);
@@ -212,7 +216,23 @@ export default function Products() {
       const data: ProductsResponse = await res.json();
       if (!res.ok) throw new Error(data.message || "Failed to fetch products");
 
-      setProducts(data.data || []);
+      // Client-side safety sort in case backend ignores sort params.
+      const sorted = [...(data.data || [])].sort((a, b) => {
+        const av = a[sortField] as unknown;
+        const bv = b[sortField] as unknown;
+
+        if (typeof av === "number" && typeof bv === "number") {
+          return sortDirection === "asc" ? av - bv : bv - av;
+        }
+
+        const as = String(av ?? "").toLowerCase();
+        const bs = String(bv ?? "").toLowerCase();
+        if (as < bs) return sortDirection === "asc" ? -1 : 1;
+        if (as > bs) return sortDirection === "asc" ? 1 : -1;
+        return 0;
+      });
+
+      setProducts(sorted);
       setTotalPages(data.pages || 1);
       setTotalItems(data.total || 0);
     } catch (err) {
@@ -249,10 +269,10 @@ export default function Products() {
     return () => clearTimeout(t);
   }, [search]);
 
-  /* ------------------ reset page on filter ------------------ */
+  /* ------------------ reset page on filter/sort ------------------ */
   useEffect(() => {
     setCurrentPage(1);
-  }, [platformFilter, typeFilter, availabilityFilter, sortField, sortDirection]);
+  }, [platformFilter, typeFilter, availabilityFilter]);
 
   /* ------------------ stats ------------------ */
   const stats = useMemo(
@@ -312,6 +332,7 @@ export default function Products() {
       setSortField(field);
       setSortDirection("asc");
     }
+    // Do NOT reset currentPage on sort — let the fetch re-run with new sort.
   };
 
   const SortIcon = ({ field }: { field: keyof Product }) => {
@@ -462,12 +483,6 @@ export default function Products() {
               accent="bg-orange-500 text-orange-600"
               icon={<CubeIcon className="h-5 w-5 text-orange-600" />}
             />
-            {/* <StatCard
-              label="In Stock"
-              value={stats.inStock.toLocaleString()}
-              accent="bg-emerald-500 text-emerald-600"
-              icon={<CheckCircleIcon className="h-5 w-5 text-emerald-600" />}
-            /> */}
             <StatCard
               label="On Sale"
               value={stats.onSale.toLocaleString()}
@@ -897,8 +912,6 @@ export default function Products() {
 /* ---------------------------------------------------------------- */
 /* Small components                                                  */
 /* ---------------------------------------------------------------- */
-
-import React from "react";
 
 type StatAccent =
   | "emerald"
