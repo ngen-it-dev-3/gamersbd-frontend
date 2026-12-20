@@ -41,6 +41,7 @@ export default function Header() {
   const topBarRef = useRef<HTMLDivElement>(null);
 
   const usesRouteTheme = theme.route !== "/";
+  const storeHref = usesRouteTheme ? `${theme.route}/shop` : "/shop";
   const useWhiteLogo = usesRouteTheme
     ? theme.headerLogo === "light"
     : isDarkMode;
@@ -541,6 +542,7 @@ export default function Header() {
             <div className="flex shrink-0 items-center justify-end gap-2">
               <div className="hidden lg:block">
                 <DesktopNav
+                  storeHref={storeHref}
                   activeDropdown={activeDropdown}
                   onMouseEnter={handleMouseEnter}
                   onMouseLeave={handleMouseLeave}

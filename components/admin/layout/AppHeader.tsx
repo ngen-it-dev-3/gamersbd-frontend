@@ -102,7 +102,7 @@ const AppHeader: React.FC = () => {
           </Link>
 
           {/* Desktop search */}
-          {!hideGlobalSearch && (
+          {/* {!hideGlobalSearch && (
             <div className="ml-2 hidden lg:block">
               <form
                 onSubmit={(e) => {
@@ -126,7 +126,7 @@ const AppHeader: React.FC = () => {
                 </div>
               </form>
             </div>
-          )}
+          )} */}
 
           {/* Mobile menu toggle */}
           <button

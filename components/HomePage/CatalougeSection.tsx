@@ -141,7 +141,7 @@ const CatalougeSection = () => {
                 </Link>
               )}
             </div>
-            <div className="flex items-center gap-6 pt-6">
+            {/* <div className="flex items-center gap-6 pt-6">
               <div className="flex items-center gap-2">
                 <div className="flex -space-x-2">
                   {[1, 2, 3].map((item) => (
@@ -162,7 +162,7 @@ const CatalougeSection = () => {
                   {settings.stats.rating}/5
                 </span>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

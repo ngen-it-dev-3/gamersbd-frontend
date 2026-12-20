@@ -451,9 +451,9 @@ export default function CategoryLandingPage({
               <a
                 href="#landing-products"
                 className="group inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition hover:-translate-y-0.5 hover:brightness-110"
-                style={{ backgroundColor: theme.accent, color: "#111" }}
+                style={{ backgroundColor: "#ffff", color: "#111" }}
               >
-                Explore the edit
+                Explore
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </a>
               {activeHeroProduct && (

@@ -54,6 +54,7 @@ const DROPDOWN_ITEMS: DropdownNavItem[] = [
 ];
 
 interface DesktopNavProps {
+  storeHref: string;
   activeDropdown: string | null;
   onMouseEnter: (dropdown: string) => void;
   onMouseLeave: () => void;
@@ -62,6 +63,7 @@ interface DesktopNavProps {
 }
 
 const DesktopNav = ({
+  storeHref,
   activeDropdown,
   onMouseEnter,
   onMouseLeave,
@@ -84,7 +86,7 @@ const DesktopNav = ({
     <nav aria-label="Main navigation">
       <ul className="flex items-center gap-1 px-1 2xl:gap-4">
         <li>
-          <NavLink href="/shop" theme={theme}>STORE</NavLink>
+          <NavLink href={storeHref} theme={theme}>STORE</NavLink>
         </li>
 
         {DROPDOWN_ITEMS.map((item) => {
