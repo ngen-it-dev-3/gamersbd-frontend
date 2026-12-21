@@ -166,6 +166,60 @@ function blendHexColors(first: string, second: string, amount: number): string {
   return `#${channels.join("")}`;
 }
 
+export function getStorefrontModePalette(
+  theme: StorefrontTheme,
+  isDark: boolean,
+) {
+  const accent = theme.accent;
+  const headerSurface = isDark
+    ? blendHexColors("#111318", accent, 0.32)
+    : blendHexColors("#ffffff", accent, 0.1);
+  const topBarSurface = isDark
+    ? blendHexColors("#09090b", accent, 0.4)
+    : blendHexColors("#ffffff", accent, 0.22);
+  const footerSurface = isDark
+    ? blendHexColors("#111318", accent, 0.3)
+    : blendHexColors("#ffffff", accent, 0.18);
+  const luminance = (color: string) => {
+    const channels = [1, 3, 5].map((offset) => {
+      const channel = Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return (
+      channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
+    );
+  };
+  const contrastRatio = (first: string, second: string) => {
+    const [lighter, darker] = [luminance(first), luminance(second)].sort(
+      (a, b) => b - a,
+    );
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+  const textColor = (background: string) =>
+    luminance(background) > 0.179 ? "#111827" : "#f9fafb";
+  const surfaces = [headerSurface, topBarSurface, footerSurface];
+  const accentText = Array.from({ length: 21 }, (_, step) =>
+    blendHexColors(accent, isDark ? "#ffffff" : "#111827", step / 20),
+  ).find((candidate) =>
+    surfaces.every((surface) => contrastRatio(candidate, surface) >= 4.5),
+  ) || (isDark ? "#ffffff" : "#111827");
+
+  return {
+    headerSurface,
+    headerText: textColor(headerSurface),
+    accentText,
+    headerBorder: blendHexColors(headerSurface, accent, 0.45),
+    topBarSurface,
+    topBarText: textColor(topBarSurface),
+    footerSurface,
+    footerText: textColor(footerSurface),
+    footerMuted: isDark ? "#d1d5db" : "#374151",
+    footerBorder: blendHexColors(footerSurface, accent, 0.45),
+  };
+}
+
 export function getCategoryLandingTheme(
   route: StorefrontRoute,
   baseColor?: string,

@@ -38,7 +38,7 @@ const DEFAULT_SETTINGS: HeroSettings = {
   autoplay: true,
   autoplaySpeed: 5000,
   showArrows: true,
-  height: "568px",
+  height: "590px",
 };
 
 const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
@@ -276,7 +276,6 @@ export default function HeroSection() {
     [goToSlide, activeOffers.length, slideCount]
   );
 
-  // Fetch current hero data on each mount; remove values from the previous cache-first behavior.
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
@@ -350,7 +349,6 @@ export default function HeroSection() {
     };
   }, [stopOfferProgressLoop, stopSliderLoop]);
 
-  // Autoplay the main banner.
   useEffect(() => {
     stopSliderLoop();
 
@@ -393,7 +391,6 @@ export default function HeroSection() {
     stopSliderLoop,
   ]);
 
-  // Advance the active offer with its own progress bar, even when there is only one banner slide.
   useEffect(() => {
     stopOfferProgressLoop();
 
@@ -498,10 +495,10 @@ export default function HeroSection() {
       <div className="max-w-7xl mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
           {/* Main Slider */}
-          <div className="lg:col-span-4 relative group">
+          <div className="lg:col-span-4 relative group min-w-0">
             <div
               onClick={handleSliderClick}
-              className="relative rounded-2xl overflow-hidden border cursor-pointer select-none shadow-sm transition-colors duration-300"
+              className="relative w-full min-w-0 rounded-2xl overflow-hidden border cursor-pointer select-none shadow-sm transition-colors duration-300"
               style={{
                 height: settings.height,
                 backgroundColor: isDark ? "#242429" : "#f3f4f6",
@@ -519,7 +516,9 @@ export default function HeroSection() {
                 return (
                   <div
                     key={slide._id ?? slide.id ?? index}
-                    className={`absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isCurrent ? "opacity-100" : "opacity-85"
+                    className={`absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isCurrent
+                        ? "opacity-100 pointer-events-auto"
+                        : "opacity-0 pointer-events-none"
                       }`}
                     style={{ transform: `translate3d(${offset}%, 0, 0)` }}
                   >
@@ -599,7 +598,7 @@ export default function HeroSection() {
           </div>
 
           {/* Right Offer Cards */}
-          <div className="lg:col-span-1 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-1 flex min-w-0 flex-col justify-between gap-4">
             {activeOffers.map((offer, index) => {
               const isActive = index === activeOfferIndex;
               const fallbackOfferUrl =

@@ -164,7 +164,7 @@ export default function FeaturedGamesSection({
                 className="group relative flex flex-col rounded-2xl bg-white dark:bg-[#242429] border border-gray-200 dark:border-white/10 overflow-hidden shadow-xs hover:shadow-lg dark:hover:shadow-black/30 hover:-translate-y-1 hover:border-orange-500/60 transition-all duration-300 ease-out"
               >
                 {/* Thumbnail */}
-                <div className="relative h-44 w-full overflow-hidden bg-gray-100 dark:bg-[#1a1a1a]">
+                <div className="relative h-80 w-full overflow-hidden bg-gray-100 dark:bg-[#1a1a1a]">
                   {imageSrc ? (
                     <img
                       src={imageSrc}

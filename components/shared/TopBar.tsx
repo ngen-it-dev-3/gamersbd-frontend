@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { User, Heart, ShoppingCart, ChevronDown } from "lucide-react";
-import { useTheme as useNextTheme } from "next-themes";
 import ThemeToggle from "./ThemeToggle";
 import Link from "next/link";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
@@ -10,8 +9,9 @@ import { useCart } from "../../app/contexts/CartContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
 import { CartDrawer } from "../Cart/CartDrawer";
 import PwaManager from "./PwaManager";
-import { usePathname } from "next/navigation";
-import { getStorefrontTheme } from "@/config/storefrontThemes";
+import { useTheme as useNextTheme } from "next-themes";
+import { getStorefrontModePalette } from "@/config/storefrontThemes";
+import { useStorefrontTheme } from "./storefrontThemeContext";
 
 const FALLBACK_AVATAR_IMAGE = "/images/fallback/fallback-product.jpeg";
 const SAVED_PICKS_KEY = "gamersbd-category-landing-saved";
@@ -61,9 +61,13 @@ function setGoogTransCookie(targetLang: string) {
 }
 
 const TopBar = () => {
+  const theme = useStorefrontTheme();
   const { resolvedTheme } = useNextTheme();
-  const isDark = resolvedTheme === "dark";
-  const theme = getStorefrontTheme(usePathname());
+  const [themeMounted, setThemeMounted] = useState(false);
+  const modePalette = getStorefrontModePalette(
+    theme,
+    themeMounted && resolvedTheme === "dark",
+  );
   const { user } = useUserAuth();
   const { totalItems, isLoading } = useCart();
   const {
@@ -84,6 +88,10 @@ const TopBar = () => {
 
   useEffect(() => {
     setCurrentLang(getGoogTransLang());
+  }, []);
+
+  useEffect(() => {
+    setThemeMounted(true);
   }, []);
 
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -215,28 +223,26 @@ const TopBar = () => {
   };
 
   const showCartIcon = isLoading || cartCount > 0;
+  const isHomeRoute = theme.route === "/";
 
   return (
     <>
       <div
-        className="relative z-[70] border-b border-gray-200 dark:border-white/10 bg-white text-gray-900 dark:bg-[#1a1a1a] dark:text-gray-100 transition-colors duration-200"
-        style={{
-          backgroundColor:
-            theme.route === "/"
-              ? isDark
-                ? "#1a1a1a"
-                : "#ffffff"
-              : theme.topBarSurface,
-          color:
-            theme.route === "/"
-              ? isDark
-                ? "#f3f4f6"
-                : "#111827"
-              : theme.topBarText,
-          ...(theme.route === "/"
-            ? {}
-            : { ["--storefront-accent" as string]: theme.accent }),
-        }}
+        className={`relative z-[70] border-b transition-colors duration-200 ${
+          isHomeRoute
+            ? "border-gray-200 bg-white text-gray-900 dark:border-white/10 dark:bg-[#1a1a1a] dark:text-[#f3f4f6]"
+            : ""
+        }`}
+        style={
+          isHomeRoute
+            ? undefined
+            : ({
+              backgroundColor: modePalette.topBarSurface,
+              color: modePalette.topBarText,
+              borderColor: modePalette.headerBorder,
+              "--storefront-accent": modePalette.accentText,
+            } as React.CSSProperties)
+        }
       >
         <div className="max-w-7xl mx-auto py-2 px-4 flex flex-wrap items-center justify-between font-sans text-[13px] tracking-wide">
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap font-lato">
@@ -262,9 +268,8 @@ const TopBar = () => {
                 <span>Help</span>
                 <ChevronDown
                   size={14}
-                  className={`transition-transform duration-200 ${
-                    infoMenuOpen ? "rotate-180" : ""
-                  }`}
+                  className={`transition-transform duration-200 ${infoMenuOpen ? "rotate-180" : ""
+                    }`}
                 />
               </button>
 

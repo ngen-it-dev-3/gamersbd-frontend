@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import AllProducts from "./AllProducts";
 import { categoryOffers } from "@/config/categoryOffers";
-import { getCategoryLandingTheme } from "@/config/storefrontThemes";
-import { getCategoryLandingPage } from "@/services/categoryLandingService";
+import { useStorefrontTheme } from "@/components/shared/storefrontThemeContext";
 
 export default function CategoryProductsPage({
   categorySlug,
@@ -13,27 +11,11 @@ export default function CategoryProductsPage({
   categorySlug: string;
 }) {
   const category = categoryOffers.find((item) => item.slug === categorySlug);
-  const [themeColor, setThemeColor] = useState<string>();
-
-  useEffect(() => {
-    if (!category) return;
-
-    const controller = new AbortController();
-    void getCategoryLandingPage(category.variant, controller.signal, 1, 1)
-      .then((landingData) => setThemeColor(landingData.themeColor))
-      .catch((error: unknown) => {
-        if (error instanceof Error && error.name === "AbortError") return;
-        console.error("Failed to load category storefront theme:", error);
-      });
-
-    return () => controller.abort();
-  }, [category]);
+  const theme = useStorefrontTheme();
 
   if (!category) {
     throw new Error(`Unknown category product page: ${categorySlug}`);
   }
-
-  const theme = getCategoryLandingTheme(category.route, themeColor);
 
   return (
     <>
@@ -52,8 +34,7 @@ export default function CategoryProductsPage({
         />
         <div className="relative mx-auto max-w-7xl">
           <p
-            className="mb-2 text-xs font-extrabold uppercase tracking-[0.2em]"
-            style={{ color: theme.accent }}
+            className="mb-2 text-xs font-extrabold uppercase tracking-[0.2em] text-white dark:text-white/80 sm:text-sm"
           >
             {category.label} collection
           </p>
@@ -68,12 +49,7 @@ export default function CategoryProductsPage({
           </p>
           <Link
             href={category.route}
-            className="mt-5 inline-flex rounded-full border px-4 py-2 text-sm font-bold transition-opacity hover:opacity-80"
-            style={{
-              backgroundColor: theme.accentSoft,
-              borderColor: `${theme.accent}55`,
-              color: theme.accentStrong,
-            }}
+            className="mt-5 inline-flex rounded-full border px-4 py-2 text-sm font-bold transition-opacity hover:opacity-80 text-white dark:text-white"
           >
             Back to {category.label}
           </Link>
@@ -81,7 +57,7 @@ export default function CategoryProductsPage({
       </section>
       <AllProducts
         initialCategorySlug={category.slug}
-        initialThemeColor={themeColor}
+        initialThemeColor={theme.accent}
       />
     </>
   );
