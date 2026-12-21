@@ -1386,11 +1386,11 @@ const AllProducts: React.FC<AllProductsProps> = ({
               >
                 <div className="flex items-center gap-2">
                   <Sparkles
-                    className={`h-4 w-4 ${isDark ? "text-white" : "text-white"
+                    className={`h-4 w-4 ${isDark ? "text-purple-400" : "text-purple-600"
                       }`}
                   />
                   <h3
-                    className={`text-sm font-semibold uppercase tracking-wider ${isDark ? "text-white" : "text-white"
+                    className={`text-sm font-semibold uppercase tracking-wider ${isDark ? "text-white" : "text-slate-900"
                       }`}
                   >
                     Filters
@@ -1442,7 +1442,7 @@ const AllProducts: React.FC<AllProductsProps> = ({
 
                 <Accordion
                   title="Categories"
-                  icon={<Tag className="h-3.5 w-3.5 text-white" />}
+                  icon={<Tag className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "categories"}
                   isDark={isDark}
                   onToggle={() =>
@@ -1463,7 +1463,7 @@ const AllProducts: React.FC<AllProductsProps> = ({
 
                 <Accordion
                   title="Price Range"
-                  icon={<DollarSign className="h-3.5 w-3.5 text-white" />}
+                  icon={<DollarSign className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "price"}
                   isDark={isDark}
                   onToggle={() =>
@@ -1491,7 +1491,7 @@ const AllProducts: React.FC<AllProductsProps> = ({
 
                 <Accordion
                   title="Age Range"
-                  icon={<Baby className="h-3.5 w-3.5 text-white" />}
+                  icon={<Baby className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "age"}
                   isDark={isDark}
                   onToggle={() =>
@@ -1520,7 +1520,7 @@ const AllProducts: React.FC<AllProductsProps> = ({
 
                 <Accordion
                   title="Availability"
-                  icon={<Package className="h-3.5 w-3.5 text-white" />}
+                  icon={<Package className="h-3.5 w-3.5" />}
                   isOpen={openAccordion === "availability"}
                   isDark={isDark}
                   onToggle={() =>
