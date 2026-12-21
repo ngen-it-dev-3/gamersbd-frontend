@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { categoryOffers } from "@/config/categoryOffers";
+import { resolveImageSource } from "@/services/imageFallback";
 
 interface OffersDropdownProps {
   onMouseEnter: () => void;
@@ -12,15 +14,51 @@ interface OffersDropdownProps {
   isSticky?: boolean;
 }
 
+// Set to `true` to always render the 4 category fallback images below
+const ALWAYS_USE_CATEGORY_FALLBACKS = true;
+
+const DEFAULT_FALLBACK_IMAGE = "/images/fallback/fallback-product.jpeg";
+
+const CATEGORY_FALLBACK_IMAGES: Record<string, string> = {
+  gaming: "/menu-images/offer-gaming.jpeg",
+  sports: "/menu-images/offer-sports.jpeg",
+  fitness: "/menu-images/offer-fitness.jpeg",
+  "kids-zone": "/menu-images/offer-kids.jpeg",
+};
+
+const getCategoryFallback = (slug: string, label?: string) => {
+  const normalizedSlug = slug.toLowerCase().trim();
+  if (CATEGORY_FALLBACK_IMAGES[normalizedSlug]) {
+    return CATEGORY_FALLBACK_IMAGES[normalizedSlug];
+  }
+  const normalizedLabel = (label || "").toLowerCase();
+  if (normalizedLabel.includes("gaming")) return CATEGORY_FALLBACK_IMAGES.gaming;
+  if (normalizedLabel.includes("sport")) return CATEGORY_FALLBACK_IMAGES.sports;
+  if (normalizedLabel.includes("fitness")) return CATEGORY_FALLBACK_IMAGES.fitness;
+  if (normalizedLabel.includes("kid")) return CATEGORY_FALLBACK_IMAGES["kids-zone"];
+  return DEFAULT_FALLBACK_IMAGE;
+};
+
 export default function OffersDropdown({
   onMouseEnter,
   onMouseLeave,
   onCloseDropdown,
   isSticky = false,
 }: OffersDropdownProps) {
+  // 0 = primary image, 1 = category-specific fallback, 2 = default fallback
+  const [fallbackLevel, setFallbackLevel] = useState<Record<string, number>>({});
+
   const containerPositionClass = isSticky
     ? "fixed left-0 right-0 mx-auto"
     : "absolute left-0 right-0";
+
+  const handleImageError = (slug: string) => {
+    setFallbackLevel((prev) => {
+      const current = prev[slug] ?? 0;
+      if (current >= 2) return prev;
+      return { ...prev, [slug]: current + 1 };
+    });
+  };
 
   return (
     <div
@@ -60,41 +98,60 @@ export default function OffersDropdown({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {categoryOffers.map((category) => (
-            <Link
-              key={category.slug}
-              href={`/shop?offers=1&category=${category.slug}`}
-              onClick={onCloseDropdown}
-              className="group/category overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/80 text-slate-900 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-orange-400/60 hover:bg-white hover:shadow-xl dark:border-white/10 dark:bg-[#202028] dark:text-slate-100 dark:hover:border-orange-400/50 dark:hover:bg-[#272731] dark:hover:shadow-black/40"
-            >
-              <div className="relative aspect-[16/10] overflow-hidden bg-[#17171c]">
-                <Image
-                  src={category.image}
-                  alt={`${category.label} offers`}
-                  fill
-                  sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
-                  className="object-cover transition-transform duration-500 group-hover/category:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-lg shadow-orange-950/30">
-                  <Sparkles className="h-3 w-3" />
-                  On Sale
-                </span>
-                <span className="absolute bottom-3 right-3 rounded-lg border border-orange-300/50 bg-black/65 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-orange-200 backdrop-blur-sm">
-                  Deals
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-                <span className="font-lato text-base font-extrabold text-slate-900 transition-colors group-hover/category:text-orange-600 dark:text-white dark:group-hover/category:text-orange-400">
-                  {category.label}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 dark:text-orange-400">
-                  Shop offers
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/category:translate-x-1" />
-                </span>
-              </div>
-            </Link>
-          ))}
+          {categoryOffers.map((category) => {
+            const level = fallbackLevel[category.slug] ?? 0;
+            const categoryFallback = getCategoryFallback(
+              category.slug,
+              category.label
+            );
+
+            const resolvedSrc = ALWAYS_USE_CATEGORY_FALLBACKS
+              ? level >= 2
+                ? DEFAULT_FALLBACK_IMAGE
+                : categoryFallback
+              : level === 0
+                ? resolveImageSource(category.image) || categoryFallback
+                : level === 1
+                  ? categoryFallback
+                  : DEFAULT_FALLBACK_IMAGE;
+
+            return (
+              <Link
+                key={category.slug}
+                href={`/shop?offers=1&category=${category.slug}`}
+                onClick={onCloseDropdown}
+                className="group/category overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/80 text-slate-900 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-orange-400/60 hover:bg-white hover:shadow-xl dark:border-white/10 dark:bg-[#202028] dark:text-slate-100 dark:hover:border-orange-400/50 dark:hover:bg-[#272731] dark:hover:shadow-black/40"
+              >
+                <div className="relative aspect-[16/10] overflow-hidden bg-[#17171c]">
+                  <Image
+                    src={resolvedSrc}
+                    alt={`${category.label} offers`}
+                    fill
+                    sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
+                    onError={() => handleImageError(category.slug)}
+                    className="object-cover transition-transform duration-500 group-hover/category:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                  <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-lg shadow-orange-950/30">
+                    <Sparkles className="h-3 w-3" />
+                    On Sale
+                  </span>
+                  <span className="absolute bottom-3 right-3 rounded-lg border border-orange-300/50 bg-black/65 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-orange-200 backdrop-blur-sm">
+                    Deals
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+                  <span className="font-lato text-base font-extrabold text-slate-900 transition-colors group-hover/category:text-orange-600 dark:text-white dark:group-hover/category:text-orange-400">
+                    {category.label}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-600 dark:text-orange-400">
+                    Shop offers
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/category:translate-x-1" />
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       </div>
     </div>

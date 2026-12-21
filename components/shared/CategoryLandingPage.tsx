@@ -29,7 +29,7 @@ import CategoryProductCard from "./category-landing/CategoryProductCard";
 import ProductQuickView from "./category-landing/ProductQuickView";
 
 const SAVED_PICKS_KEY = "gamersbd-category-landing-saved";
-const FALLBACK_LANDING_IMAGE = "/images/sale.jfif";
+const FALLBACK_LANDING_IMAGE = "/images/fallback/fallback-product.jpeg";
 
 const kidsAgeGroups = [
   { id: "2-4", label: "2–4 yrs", min: 2, max: 4 },
@@ -427,7 +427,7 @@ export default function CategoryLandingPage({
           <div className="max-w-2xl">
             <Link
               href="/"
-              className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white/65 transition hover:text-white"
+              className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white transition hover:text-white"
             >
               GamersBD <span className="text-white/35">/</span> {data.eyebrow}
             </Link>
@@ -444,7 +444,7 @@ export default function CategoryLandingPage({
             <h1 className="mt-5 text-5xl font-black leading-[0.96] tracking-[-0.06em] text-white sm:text-6xl lg:text-7xl">
               {data.title} <span>{data.highlight}</span>
             </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-white/70 sm:text-lg">
+            <p className="mt-6 max-w-xl text-base leading-7 text-white sm:text-lg">
               {data.description}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -471,10 +471,10 @@ export default function CategoryLandingPage({
                 className="h-px w-8"
                 style={{ backgroundColor: theme.accent }}
               />
-              <span className="text-xs font-semibold tracking-wide text-white/60">
+              <span className="text-xs font-semibold tracking-wide text-white">
                 {data.heroNote}
               </span>
-              <span className="text-xs text-white/40">
+              <span className="text-xs text-white">
                 {String(activeHeroIndex + 1).padStart(2, "0")} /{" "}
                 {String(heroProducts.length).padStart(2, "0")}
               </span>
@@ -567,8 +567,7 @@ export default function CategoryLandingPage({
                           {product.name}
                         </span>
                         <span
-                          className="mt-1 block text-[10px] font-semibold"
-                          style={{ color: theme.accent }}
+                          className="mt-1 block text-[10px] font-semibold text-white"
                         >
                           {formatPrice(product.price)}
                         </span>
@@ -1384,15 +1383,14 @@ export default function CategoryLandingPage({
               }}
             >
               <p
-                className="text-[10px] font-black tracking-[0.2em]"
-                style={{ color: theme.accent }}
+                className="text-[10px] font-black tracking-[0.2em] text-white"
               >
                 {getSection("guide")?.eyebrow || data.guideEyebrow}
               </p>
               <h2 className="mt-4 max-w-xl text-3xl font-black leading-tight sm:text-4xl">
                 {getSection("guide")?.title || data.guideTitle}
               </h2>
-              <p className="mt-4 max-w-xl text-sm leading-6 text-white/70">
+              <p className="mt-4 max-w-xl text-sm leading-6 text-white">
                 {getSection("guide")?.description || data.guideDescription}
               </p>
               <button

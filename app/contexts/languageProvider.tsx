@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   LanguageContext,
+  getStorefrontLanguageFromGoogleCookie,
   type StorefrontLanguage,
 } from "./languageContext";
 
@@ -138,8 +139,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<StorefrontLanguage>("en");
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("gamersbd_language");
-    if (saved === "bn" || saved === "en") setLanguageState(saved);
+    const initialLanguage = getStorefrontLanguageFromGoogleCookie(
+      document.cookie,
+    );
+    setLanguageState(initialLanguage);
+    window.localStorage.setItem("gamersbd_language", initialLanguage);
   }, []);
 
   const setLanguage = useCallback((nextLanguage: StorefrontLanguage) => {

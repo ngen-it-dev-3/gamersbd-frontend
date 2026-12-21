@@ -61,7 +61,6 @@ const Footer = () => {
     ...(routeThemed
       ? {
         backgroundColor: modePalette.footerSurface,
-        color: modePalette.footerText,
         borderColor: modePalette.footerBorder,
       }
       : {}),
@@ -255,7 +254,7 @@ const Footer = () => {
       <footer
         className={`relative overflow-hidden border-t transition-colors duration-300 ${
           routeThemed
-            ? ""
+            ? "text-black dark:text-white"
             : "border-slate-200/90 bg-white text-slate-900 dark:border-white/10 dark:bg-[#17171b] dark:text-slate-100"
         }`}
         style={routeStyle}
@@ -294,8 +293,9 @@ const Footer = () => {
             {/* Column 1: Service */}
             <div>
               <h3
-                className="mb-4 inline-flex flex-col text-xs font-extrabold uppercase tracking-[0.12em] text-slate-900 dark:text-white"
-                style={routeThemed ? { color: theme.footerText } : undefined}
+                className={`mb-4 inline-flex flex-col text-xs font-extrabold uppercase tracking-[0.12em] ${
+                  routeThemed ? "text-current" : "text-slate-900 dark:text-white"
+                }`}
               >
                 <span>{t("Service")}</span>
                 <span className="mt-2 h-0.5 w-8 rounded-full bg-gradient-to-r from-[var(--storefront-accent)] to-orange-400" />
@@ -306,8 +306,11 @@ const Footer = () => {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="group inline-flex items-center gap-1.5 py-0.5 text-sm text-slate-600 transition-all duration-200 hover:translate-x-1 hover:text-[var(--storefront-accent)] dark:text-slate-300/90"
-                      style={routeThemed ? { color: theme.footerMuted } : undefined}
+                      className={`group inline-flex items-center gap-1.5 py-0.5 text-sm transition-all duration-200 hover:translate-x-1 ${
+                        routeThemed
+                          ? "text-current"
+                          : "text-slate-600 hover:text-[var(--storefront-accent)] dark:text-slate-300/90"
+                      }`}
                     >
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--storefront-accent)] opacity-65 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:opacity-100" />
                       <span>{t(link.label)}</span>
@@ -320,8 +323,9 @@ const Footer = () => {
             {/* Column 2: Information */}
             <div>
               <h3
-                className="mb-4 inline-flex flex-col text-xs font-extrabold uppercase tracking-[0.12em] text-slate-900 dark:text-white"
-                style={routeThemed ? { color: theme.footerText } : undefined}
+                className={`mb-4 inline-flex flex-col text-xs font-extrabold uppercase tracking-[0.12em] ${
+                  routeThemed ? "text-current" : "text-slate-900 dark:text-white"
+                }`}
               >
                 <span>{t("Information")}</span>
                 <span className="mt-2 h-0.5 w-8 rounded-full bg-gradient-to-r from-[var(--storefront-accent)] to-fuchsia-500" />
@@ -332,8 +336,11 @@ const Footer = () => {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="group inline-flex items-center gap-1.5 py-0.5 text-sm text-slate-600 transition-all duration-200 hover:translate-x-1 hover:text-[var(--storefront-accent)] dark:text-slate-300/90"
-                      style={routeThemed ? { color: theme.footerMuted } : undefined}
+                      className={`group inline-flex items-center gap-1.5 py-0.5 text-sm transition-all duration-200 hover:translate-x-1 ${
+                        routeThemed
+                          ? "text-current"
+                          : "text-slate-600 hover:text-[var(--storefront-accent)] dark:text-slate-300/90"
+                      }`}
                     >
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--storefront-accent)] opacity-65 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:opacity-100" />
                       <span>{t(link.label)}</span>
@@ -346,8 +353,9 @@ const Footer = () => {
             {/* Column 3: Help */}
             <div>
               <h3
-                className="mb-4 inline-flex flex-col text-xs font-extrabold uppercase tracking-[0.12em] text-slate-900 dark:text-white"
-                style={routeThemed ? { color: theme.footerText } : undefined}
+                className={`mb-4 inline-flex flex-col text-xs font-extrabold uppercase tracking-[0.12em] ${
+                  routeThemed ? "text-current" : "text-slate-900 dark:text-white"
+                }`}
               >
                 <span>{t("Help")}</span>
                 <span className="mt-2 h-0.5 w-8 rounded-full bg-gradient-to-r from-[var(--storefront-accent)] to-cyan-400" />
@@ -358,8 +366,11 @@ const Footer = () => {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="group inline-flex items-center gap-1.5 py-0.5 text-sm text-slate-600 transition-all duration-200 hover:translate-x-1 hover:text-[var(--storefront-accent)] dark:text-slate-300/90"
-                      style={routeThemed ? { color: theme.footerMuted } : undefined}
+                      className={`group inline-flex items-center gap-1.5 py-0.5 text-sm transition-all duration-200 hover:translate-x-1 ${
+                        routeThemed
+                          ? "text-current"
+                          : "text-slate-600 hover:text-[var(--storefront-accent)] dark:text-slate-300/90"
+                      }`}
                     >
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--storefront-accent)] opacity-65 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:opacity-100" />
                       <span>{t(link.label)}</span>
@@ -382,8 +393,9 @@ const Footer = () => {
                   {renderLogo()}
                 </Link>
                 <p
-                  className="text-sm text-slate-600 dark:text-slate-400"
-                  style={routeThemed ? { color: modePalette.footerMuted } : undefined}
+                  className={`text-sm ${
+                    routeThemed ? "text-current" : "text-slate-600 dark:text-slate-400"
+                  }`}
                 >
                   Gamers BD is your ultimate destination for gaming enthusiasts, offering a wide range of products, special offers, and engaging content to enhance your gaming experience.
                 </p>
@@ -414,14 +426,18 @@ const Footer = () => {
             style={routeThemed ? { borderColor: modePalette.footerBorder } : undefined}
           >
             <p
-              className="order-2 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400 md:order-1 md:text-left"
-              style={routeThemed ? { color: theme.footerMuted } : undefined}
+              className={`order-2 text-center text-xs sm:text-sm md:order-1 md:text-left ${
+                routeThemed ? "text-current" : "text-slate-600 dark:text-slate-400"
+              }`}
             >
               Copyright © {new Date().getFullYear()}{" "}
               <Link
                 href="/"
-                className="font-semibold text-slate-900 transition-colors hover:text-[var(--storefront-accent)] dark:text-white"
-                style={routeThemed ? { color: theme.footerText } : undefined}
+                className={`font-semibold ${
+                  routeThemed
+                    ? "text-current"
+                    : "text-slate-900 transition-colors hover:text-[var(--storefront-accent)] dark:text-white"
+                }`}
               >
                 Gamers BD
               </Link>
@@ -431,8 +447,9 @@ const Footer = () => {
             {!paymentImgError && (
               <div className="order-1 flex flex-wrap items-center justify-center gap-2.5 md:order-2">
                 <span
-                  className="text-xs font-medium text-slate-500 dark:text-slate-400"
-                  style={routeThemed ? { color: modePalette.footerMuted } : undefined}
+                  className={`text-xs font-medium ${
+                    routeThemed ? "text-current" : "text-slate-500 dark:text-slate-400"
+                  }`}
                 >
                   We Accept:
                 </span>
