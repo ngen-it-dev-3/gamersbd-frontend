@@ -6,7 +6,7 @@ import { Heart, Star } from "lucide-react";
 import type { LandingProduct } from "@/data/category-landings/types";
 import type { StorefrontTheme } from "@/config/storefrontThemes";
 
-const FALLBACK_PRODUCT_IMAGE = "/images/sale.jfif";
+const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
 export const WISHLIST_SYNC_EVENT = "gamersbd:wishlist-updated";
 
 interface CategoryProductCardProps {

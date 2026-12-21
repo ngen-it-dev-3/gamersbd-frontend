@@ -12,6 +12,7 @@ import PwaManager from "./PwaManager";
 import { useTheme as useNextTheme } from "next-themes";
 import { getStorefrontModePalette } from "@/config/storefrontThemes";
 import { useStorefrontTheme } from "./storefrontThemeContext";
+import { useLanguage } from "../../app/contexts/languageContext";
 
 const FALLBACK_AVATAR_IMAGE = "/images/fallback/fallback-product.jpeg";
 const SAVED_PICKS_KEY = "gamersbd-category-landing-saved";
@@ -61,6 +62,7 @@ function setGoogTransCookie(targetLang: string) {
 }
 
 const TopBar = () => {
+  const { setLanguage } = useLanguage();
   const theme = useStorefrontTheme();
   const { resolvedTheme } = useNextTheme();
   const [themeMounted, setThemeMounted] = useState(false);
@@ -87,8 +89,10 @@ const TopBar = () => {
   const infoMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    setCurrentLang(getGoogTransLang());
-  }, []);
+    const initialLang = getGoogTransLang();
+    setCurrentLang(initialLang);
+    setLanguage(initialLang === "bn" ? "bn" : "en");
+  }, [setLanguage]);
 
   useEffect(() => {
     setThemeMounted(true);
@@ -97,6 +101,7 @@ const TopBar = () => {
   const handleLanguageChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const nextLang = e.target.value;
     setCurrentLang(nextLang);
+    setLanguage(nextLang === "bn" ? "bn" : "en");
     setGoogTransCookie(nextLang);
 
     const googleSelect =

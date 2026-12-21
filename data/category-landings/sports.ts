@@ -3,7 +3,7 @@ import type { CategoryLandingDefaults } from "./types";
 export const sportsLanding: CategoryLandingDefaults = {
   route: "/sports",
   themeColor: "#17854f",
-  eyebrow: "THE SPORTS EDIT",
+  eyebrow: "SPORTS",
   title: "Bring your",
   highlight: "A-game.",
   description:

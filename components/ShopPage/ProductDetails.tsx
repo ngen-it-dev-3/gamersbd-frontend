@@ -784,10 +784,10 @@ const ProductDetails = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#1a1a1a] flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-[#1a1a1a] dark:text-white flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-12 h-12 text-purple-500 animate-spin mx-auto mb-4" />
-          <p className="text-gray-400">Loading product...</p>
+          <p className="text-gray-600 dark:text-gray-400">Loading product...</p>
         </div>
       </div>
     );
@@ -795,13 +795,13 @@ const ProductDetails = () => {
 
   if (!product) {
     return (
-      <div className="min-h-screen bg-[#1a1a1a] flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-[#1a1a1a] dark:text-white flex items-center justify-center">
         <div className="text-center max-w-md mx-auto px-4">
           <div className="text-6xl mb-4">🔍</div>
-          <h2 className="text-2xl font-bold text-white mb-2">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
             Product Not Found
           </h2>
-          <p className="text-gray-400 mb-6">
+          <p className="text-gray-600 dark:text-gray-400 mb-6">
             The product you&apos;re looking for doesn&apos;t exist or has been removed.
           </p>
           <Link
@@ -822,19 +822,19 @@ const ProductDetails = () => {
       : product.rating || 0;
 
   return (
-    <div className="min-h-screen bg-[#1a1a1a]">
+    <div className="min-h-screen bg-gray-50 text-gray-900 dark:bg-[#1a1a1a] dark:text-white">
       <Toaster position="bottom-right" toastOptions={{ duration: 3000 }} />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-sm text-gray-400 mb-6 flex-wrap">
-          <Link href="/" className="hover:text-purple-400 transition-colors">
+        <nav className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-6 flex-wrap">
+          <Link href="/" className="hover:text-purple-700 dark:hover:text-purple-400 transition-colors">
             {t("Home")}
           </Link>
           <ChevronRight className="w-4 h-4" />
           <Link
             href="/shop"
-            className="hover:text-purple-400 transition-colors"
+            className="hover:text-purple-700 dark:hover:text-purple-400 transition-colors"
           >
             {t("Shop")}
           </Link>
@@ -843,21 +843,21 @@ const ProductDetails = () => {
               <ChevronRight className="w-4 h-4" />
               <Link
                 href={`/category/${categorySlug || categoryName.toLowerCase()}`}
-                className="hover:text-purple-400 transition-colors"
+                className="hover:text-purple-700 dark:hover:text-purple-400 transition-colors"
               >
                 {categoryName}
               </Link>
             </>
           )}
           <ChevronRight className="w-4 h-4" />
-          <span className="text-white truncate">{product.name}</span>
+          <span className="text-gray-900 dark:text-white truncate">{product.name}</span>
         </nav>
 
         {/* Product Details */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-16">
           {/* Images Section */}
           <div className="space-y-4">
-            <div className="relative aspect-square rounded-2xl overflow-hidden bg-[#2A2A2A] border border-gray-800">
+            <div className="relative aspect-square rounded-2xl overflow-hidden bg-gray-100 dark:bg-[#2A2A2A] border border-gray-200 dark:border-gray-800">
               <img
                 src={mainImgSrc}
                 alt={product.name}
@@ -886,7 +886,7 @@ const ProductDetails = () => {
                     onClick={() => setSelectedImage(index)}
                     className={`relative w-20 h-20 rounded-lg overflow-hidden border-2 transition-all flex-shrink-0 ${selectedImage === index
                         ? "border-purple-500"
-                        : "border-gray-700 hover:border-gray-500"
+                        : "border-gray-300 hover:border-gray-400 dark:border-gray-700 dark:hover:border-gray-500"
                       }`}
                   >
                     <img
@@ -943,37 +943,37 @@ const ProductDetails = () => {
           <div className="space-y-6">
             <Link
               href={`/category/${categorySlug || categoryName.toLowerCase()}`}
-              className="text-sm text-purple-400 font-medium hover:underline inline-block"
+              className="text-sm text-purple-700 dark:text-purple-400 font-medium hover:underline inline-block"
             >
               {categoryName}
             </Link>
 
-            <h1 className="text-3xl md:text-4xl font-bold text-white">
+            <h1 className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
               {product.name}
             </h1>
 
             <div className="flex items-center gap-4 flex-wrap">
               <div className="flex items-center gap-2">
                 {renderStars(Math.round(averageRating))}
-                <span className="text-sm text-gray-400">
+                <span className="text-sm text-gray-600 dark:text-gray-400">
                   ({reviews.length || product.reviews || 0} reviews)
                 </span>
               </div>
               {product.sku && (
-                <span className="text-sm text-gray-500">SKU: {product.sku}</span>
+                <span className="text-sm text-gray-600 dark:text-gray-500">SKU: {product.sku}</span>
               )}
             </div>
 
             <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-bold text-purple-400">
+              <span className="text-3xl font-bold text-purple-700 dark:text-purple-400">
                 {formatProductPrice(finalPrice, product.currency)}
               </span>
               {discount > 0 && (
                 <>
-                  <span className="text-lg text-gray-500 line-through">
+                  <span className="text-lg text-gray-600 dark:text-gray-500 line-through">
                     {formatProductPrice(originalPrice, product.currency)}
                   </span>
-                  <span className="px-2 py-1 bg-green-500/20 text-green-400 text-xs rounded-full font-medium">
+                  <span className="px-2 py-1 bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 text-xs rounded-full font-medium">
                     Save {formatProductPrice(originalPrice - finalPrice, product.currency)}
                   </span>
                 </>
@@ -982,7 +982,7 @@ const ProductDetails = () => {
 
             {!!product.variants?.filter((variant) => variant.isActive !== false).length && (
               <div className="space-y-2">
-                <label htmlFor="product-variant" className="text-sm font-medium text-gray-300">
+                <label htmlFor="product-variant" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {t("Choose an option")}
                 </label>
                 <select
@@ -993,7 +993,7 @@ const ProductDetails = () => {
                     setQuantity(1);
                     setSelectedImage(0);
                   }}
-                  className="w-full rounded-lg border border-gray-700 bg-[#2A2A2A] px-4 py-3 text-white focus:border-purple-500 focus:outline-none"
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-purple-500 focus:outline-none dark:border-gray-700 dark:bg-[#2A2A2A] dark:text-white"
                 >
                   {product.variants
                     .filter((variant) => variant.isActive !== false)
@@ -1016,7 +1016,7 @@ const ProductDetails = () => {
               {availableStock > 0 ? (
                 <>
                   <Check className="w-5 h-5 text-green-500" />
-                  <span className="text-green-500 font-medium">
+                  <span className="text-green-700 dark:text-green-500 font-medium">
                     {t("In Stock")} ({availableStock} {t("items available")})
                   </span>
                 </>
@@ -1030,31 +1030,31 @@ const ProductDetails = () => {
 
             {availableStock > 0 && (
               <div className="flex items-center gap-4">
-                <span className="text-gray-400 font-medium">{t("Quantity")}:</span>
-                <div className="flex items-center gap-3 bg-[#2A2A2A] rounded-lg border border-gray-700">
+                <span className="text-gray-700 dark:text-gray-400 font-medium">{t("Quantity")}:</span>
+                <div className="flex items-center gap-3 bg-white dark:bg-[#2A2A2A] rounded-lg border border-gray-300 dark:border-gray-700">
                   <button
                     type="button"
                     onClick={decreaseQuantity}
                     disabled={quantity <= 1}
-                    className="p-2 hover:bg-gray-800 rounded-l-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-l-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                     aria-label="Decrease quantity"
                   >
-                    <Minus className="w-4 h-4 text-white" />
+                    <Minus className="w-4 h-4 text-gray-700 dark:text-white" />
                   </button>
-                  <span className="w-12 text-center text-white font-medium">
+                  <span className="w-12 text-center text-gray-900 dark:text-white font-medium">
                     {quantity}
                   </span>
                   <button
                     type="button"
                     onClick={increaseQuantity}
                     disabled={quantity >= availableStock}
-                    className="p-2 hover:bg-gray-800 rounded-r-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-r-lg transition disabled:opacity-50 disabled:cursor-not-allowed"
                     aria-label="Increase quantity"
                   >
-                    <Plus className="w-4 h-4 text-white" />
+                    <Plus className="w-4 h-4 text-gray-700 dark:text-white" />
                   </button>
                 </div>
-                <span className="text-sm text-gray-500">
+                <span className="text-sm text-gray-600 dark:text-gray-500">
                   {t("Max")} {availableStock} {t("items available")}
                 </span>
               </div>
@@ -1095,7 +1095,7 @@ const ProductDetails = () => {
                 type="button"
                 onClick={handleAddToWishlist}
                 disabled={isAddingToWishlist || wishlistLoading}
-                className="flex-1 px-4 py-2 bg-[#2A2A2A] hover:bg-[#333] text-gray-400 hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="flex-1 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-gray-900 dark:bg-[#2A2A2A] dark:hover:bg-[#333] dark:text-gray-400 dark:hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isAddingToWishlist ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1112,7 +1112,7 @@ const ProductDetails = () => {
                 type="button"
                 onClick={handleShare}
                 disabled={isSharing}
-                className="px-4 py-2 bg-[#2A2A2A] hover:bg-[#333] text-gray-400 hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
+                className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-gray-900 dark:bg-[#2A2A2A] dark:hover:bg-[#333] dark:text-gray-400 dark:hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 {isSharing ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1126,7 +1126,7 @@ const ProductDetails = () => {
               <button
                 type="button"
                 onClick={toggleProductComparison}
-                className="inline-flex items-center gap-2 rounded-lg border border-gray-700 px-4 py-2 text-sm text-gray-300 transition hover:border-purple-500 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 transition hover:border-purple-500 hover:text-gray-900 dark:border-gray-700 dark:text-gray-300 dark:hover:text-white"
               >
                 <Scale className="h-4 w-4" />
                 {comparedProductIds.includes(product._id)
@@ -1135,44 +1135,44 @@ const ProductDetails = () => {
               </button>
               <Link
                 href="/compare"
-                className="text-sm text-purple-300 hover:text-purple-200"
+                className="text-sm text-purple-700 hover:text-purple-800 dark:text-purple-300 dark:hover:text-purple-200"
               >
                 {t("Compare")} ({comparedProductIds.length})
               </Link>
             </div>
 
-            <div className="pt-6 border-t border-gray-800">
+            <div className="pt-6 border-t border-gray-200 dark:border-gray-800">
               <div className="grid grid-cols-2 gap-4">
-                <div className="flex items-center gap-3 text-gray-400">
+                <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
                   <Truck className="w-5 h-5 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium">{t("Delivery")}</p>
-                    <p className="text-xs text-gray-500">{t("Fee calculated at checkout")}</p>
+                    <p className="text-xs text-gray-600 dark:text-gray-500">{t("Fee calculated at checkout")}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 text-gray-400">
+                <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
                   <Shield className="w-5 h-5 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium">{t("Warranty")}</p>
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-gray-600 dark:text-gray-500">
                       {product.warrantyMonths
                         ? `${product.warrantyMonths} month${product.warrantyMonths === 1 ? "" : "s"}`
                         : t("Not specified")}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 text-gray-400">
+                <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
                   <RefreshCw className="w-5 h-5 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium">{t("Returns")}</p>
-                    <p className="text-xs text-gray-500">{t("See our return policy")}</p>
+                    <p className="text-xs text-gray-600 dark:text-gray-500">{t("See our return policy")}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3 text-gray-400">
+                <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
                   <Check className="w-5 h-5 flex-shrink-0 text-green-500" />
                   <div>
                     <p className="text-sm font-medium">{t("Secure Checkout")}</p>
-                    <p className="text-xs text-gray-500">100% secure payment</p>
+                    <p className="text-xs text-gray-600 dark:text-gray-500">100% secure payment</p>
                   </div>
                 </div>
               </div>
@@ -1182,15 +1182,15 @@ const ProductDetails = () => {
 
         {/* Tabs Section */}
         <div className="mb-16">
-          <div className="flex gap-6 border-b border-gray-800 mb-6 overflow-x-auto">
+          <div className="flex gap-6 border-b border-gray-200 dark:border-gray-800 mb-6 overflow-x-auto">
             {["description", "specifications", "reviews"].map((tab) => (
               <button
                 type="button"
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={`pb-3 text-lg font-medium capitalize transition-colors whitespace-nowrap ${activeTab === tab
-                    ? "text-purple-400 border-b-2 border-purple-400"
-                    : "text-gray-400 hover:text-white"
+                    ? "text-purple-700 border-b-2 border-purple-700 dark:text-purple-400 dark:border-purple-400"
+                    : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
                   }`}
               >
                 {t(tab)}{" "}
@@ -1200,10 +1200,10 @@ const ProductDetails = () => {
             ))}
           </div>
 
-          <div className="prose prose-invert max-w-none">
+          <div className="prose max-w-none dark:prose-invert">
             {activeTab === "description" && (
               <div className="space-y-4">
-                <p className="text-gray-300 leading-relaxed whitespace-pre-wrap">
+                <p className="text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">
                   {product.description ||
                     "No description available for this product."}
                 </p>
@@ -1212,7 +1212,7 @@ const ProductDetails = () => {
                     {product.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="px-3 py-1 bg-gray-800 text-gray-400 text-sm rounded-full"
+                        className="px-3 py-1 bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400 text-sm rounded-full"
                       >
                         #{tag}
                       </span>
@@ -1224,24 +1224,24 @@ const ProductDetails = () => {
 
             {activeTab === "specifications" && (
               <div className="space-y-2">
-                <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
-                  <span className="sm:w-32 text-gray-400 font-medium">
+                <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                  <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                     Platform:
                   </span>
-                  <span className="text-white">
+                  <span className="text-gray-900 dark:text-white">
                     {product.platform?.length
                       ? product.platform.join(", ")
                       : "All Platforms"}
                   </span>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
-                  <span className="sm:w-32 text-gray-400 font-medium">
+                <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                  <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                     Category:
                   </span>
-                  <span className="text-white">{categoryName}</span>
+                  <span className="text-gray-900 dark:text-white">{categoryName}</span>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
-                  <span className="sm:w-32 text-gray-400 font-medium">
+                <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                  <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                     Stock Status:
                   </span>
                   <span
@@ -1255,15 +1255,15 @@ const ProductDetails = () => {
                   </span>
                 </div>
                 {product.warrantyMonths ? (
-                  <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
-                    <span className="sm:w-32 text-gray-400 font-medium">Warranty:</span>
-                    <span className="text-white">{product.warrantyMonths} months</span>
+                  <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                    <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">Warranty:</span>
+                    <span className="text-gray-900 dark:text-white">{product.warrantyMonths} months</span>
                   </div>
                 ) : null}
                 {Object.entries(product.specifications || {}).map(([key, value]) => (
-                  <div key={key} className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
-                    <span className="sm:w-32 text-gray-400 font-medium">{key}:</span>
-                    <span className="text-white">
+                  <div key={key} className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                    <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">{key}:</span>
+                    <span className="text-gray-900 dark:text-white">
                       {typeof value === "string" || typeof value === "number"
                         ? value
                         : JSON.stringify(value)}
@@ -1271,19 +1271,19 @@ const ProductDetails = () => {
                   </div>
                 ))}
                 {brandName && (
-                  <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-800">
-                    <span className="sm:w-32 text-gray-400 font-medium">
+                  <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                    <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                       Brand:
                     </span>
-                    <span className="text-white">{brandName}</span>
+                    <span className="text-gray-900 dark:text-white">{brandName}</span>
                   </div>
                 )}
                 {product.sku && (
                   <div className="flex flex-col sm:flex-row gap-4 py-3">
-                    <span className="sm:w-32 text-gray-400 font-medium">
+                    <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                       SKU:
                     </span>
-                    <span className="text-white">{product.sku}</span>
+                    <span className="text-gray-900 dark:text-white">{product.sku}</span>
                   </div>
                 )}
               </div>
@@ -1296,9 +1296,9 @@ const ProductDetails = () => {
                     <Loader2 className="w-8 h-8 text-purple-500 animate-spin" />
                   </div>
                 ) : !reviews || reviews.length === 0 ? (
-                  <div className="text-center py-12 bg-[#2A2A2A] rounded-xl">
+                  <div className="text-center py-12 bg-white border border-gray-200 dark:bg-[#2A2A2A] dark:border-gray-700 rounded-xl">
                     <AlertCircle className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-                    <p className="text-gray-400 mb-4">No reviews yet.</p>
+                    <p className="text-gray-600 dark:text-gray-400 mb-4">No reviews yet.</p>
                     <Link
                       href={`/product/${productId}/review`}
                       className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition"
@@ -1308,13 +1308,13 @@ const ProductDetails = () => {
                   </div>
                 ) : (
                   <>
-                    <div className="flex items-center justify-between flex-wrap gap-4 p-4 bg-[#2A2A2A] rounded-xl">
+                    <div className="flex items-center justify-between flex-wrap gap-4 p-4 bg-white border border-gray-200 dark:bg-[#2A2A2A] dark:border-gray-700 rounded-xl">
                       <div>
-                        <div className="text-3xl font-bold text-white">
+                        <div className="text-3xl font-bold text-gray-900 dark:text-white">
                           {averageRating.toFixed(1)}
                         </div>
                         {renderStars(averageRating)}
-                        <p className="text-sm text-gray-400 mt-1">
+                        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                           Based on {reviews.length} reviews
                         </p>
                       </div>
@@ -1341,7 +1341,7 @@ const ProductDetails = () => {
                                 ? review._id
                                 : `review-${index}-${review.createdAt}`
                             }
-                            className="p-4 bg-[#2A2A2A] rounded-xl"
+                            className="p-4 bg-white border border-gray-200 dark:bg-[#2A2A2A] dark:border-gray-700 rounded-xl"
                           >
                             <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
                               <div className="flex items-center gap-3">
@@ -1354,11 +1354,11 @@ const ProductDetails = () => {
                                 </div>
                                 <div>
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <p className="text-white font-medium">
+                                    <p className="text-gray-900 dark:text-white font-medium">
                                       {review.user?.name || "Anonymous User"}
                                     </p>
                                     {review.isVerifiedPurchase && (
-                                      <span className="text-xs bg-green-500/20 text-green-400 px-2 py-0.5 rounded-full">
+                                      <span className="text-xs bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 px-2 py-0.5 rounded-full">
                                         Verified Purchase
                                       </span>
                                     )}
@@ -1366,18 +1366,18 @@ const ProductDetails = () => {
                                   {renderStars(review.rating)}
                                 </div>
                               </div>
-                              <span className="text-sm text-gray-500">
+                              <span className="text-sm text-gray-600 dark:text-gray-500">
                                 {formatDate(review.createdAt)}
                               </span>
                             </div>
 
                             {review.title && (
-                              <h4 className="text-white font-semibold mt-2">
+                              <h4 className="text-gray-900 dark:text-white font-semibold mt-2">
                                 {review.title}
                               </h4>
                             )}
 
-                            <p className="text-gray-300 mt-2">{review.comment}</p>
+                            <p className="text-gray-700 dark:text-gray-300 mt-2">{review.comment}</p>
 
                             {validReviewImgs.length > 0 && (
                               <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
@@ -1391,7 +1391,7 @@ const ProductDetails = () => {
                                     onError={(e) => {
                                       e.currentTarget.style.display = "none";
                                     }}
-                                    className="w-20 h-20 rounded-lg object-cover cursor-pointer hover:opacity-80 transition border border-gray-600"
+                                    className="w-20 h-20 rounded-lg object-cover cursor-pointer hover:opacity-80 transition border border-gray-300 dark:border-gray-600"
                                     onClick={() => window.open(imgSrc, "_blank")}
                                   />
                                 ))}
@@ -1403,7 +1403,7 @@ const ProductDetails = () => {
                                 type="button"
                                 disabled={helpfulLoadingId === review._id}
                                 onClick={() => handleMarkHelpful(review._id)}
-                                className="text-xs text-gray-400 hover:text-purple-400 transition disabled:opacity-50"
+                                className="text-xs text-gray-600 hover:text-purple-500 dark:text-gray-400 dark:hover:text-purple-400 transition disabled:opacity-50"
                               >
                                 Helpful ({review.helpful?.count || 0})
                               </button>
@@ -1429,12 +1429,12 @@ const ProductDetails = () => {
         {relatedProducts.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-bold text-white">
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
                 You May Also Like
               </h2>
               <Link
                 href={`/category/${categorySlug || categoryName.toLowerCase()}`}
-                className="text-purple-400 hover:text-purple-300 transition-colors flex items-center gap-1"
+                className="text-purple-700 hover:text-purple-800 dark:text-purple-400 dark:hover:text-purple-300 transition-colors flex items-center gap-1"
               >
                 View All
                 <ChevronRight className="w-4 h-4" />
@@ -1460,9 +1460,9 @@ const ProductDetails = () => {
                   <Link
                     key={related._id}
                     href={`/product/${related._id}`}
-                    className="group bg-[#2A2A2A] rounded-xl overflow-hidden border border-gray-800 hover:border-purple-500/50 transition-colors duration-200"
+                    className="group bg-white dark:bg-[#2A2A2A] rounded-xl overflow-hidden border border-gray-200 dark:border-gray-800 hover:border-purple-500/50 transition-colors duration-200"
                   >
-                    <div className="relative aspect-square overflow-hidden bg-[#1f1f1f]">
+                    <div className="relative aspect-square overflow-hidden bg-gray-100 dark:bg-[#1f1f1f]">
                       <img
                         src={relImg}
                         alt={related.name}
@@ -1486,15 +1486,15 @@ const ProductDetails = () => {
                       />
                     </div>
                     <div className="p-3 md:p-4">
-                      <h3 className="text-white font-medium text-sm md:text-base line-clamp-1">
+                      <h3 className="text-gray-900 dark:text-white font-medium text-sm md:text-base line-clamp-1">
                         {related.name}
                       </h3>
                       <div className="flex items-baseline gap-2 mt-1">
-                        <span className="text-purple-400 font-semibold text-sm md:text-base">
+                        <span className="text-purple-700 dark:text-purple-400 font-semibold text-sm md:text-base">
                           ${relFinal.toFixed(2)}
                         </span>
                         {relDiscount > 0 && (
-                          <span className="text-gray-500 text-xs line-through">
+                          <span className="text-gray-600 dark:text-gray-500 text-xs line-through">
                             ${relOriginal.toFixed(2)}
                           </span>
                         )}

@@ -3,7 +3,7 @@ import type { CategoryLandingDefaults } from "./types";
 export const fitnessLanding: CategoryLandingDefaults = {
   route: "/fitness",
   themeColor: "#c1ec55",
-  eyebrow: "THE FITNESS EDIT",
+  eyebrow: "FITNESS",
   title: "Make every",
   highlight: "rep count.",
   description:
