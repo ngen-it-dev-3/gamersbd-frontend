@@ -223,20 +223,51 @@ export function getStorefrontModePalette(
 export function getCategoryLandingTheme(
   route: StorefrontRoute,
   baseColor?: string,
+  isDark?: boolean,
 ): StorefrontTheme {
-  const theme = storefrontThemes[route];
-  if (!baseColor || !/^#[0-9a-f]{6}$/i.test(baseColor)) return theme;
+  const configuredTheme = storefrontThemes[route];
+  const theme =
+    baseColor && /^#[0-9a-f]{6}$/i.test(baseColor)
+      ? {
+          ...configuredTheme,
+          accent: baseColor,
+          accentStrong: blendHexColors(baseColor, "#000000", 0.18),
+          accentSoft: blendHexColors(configuredTheme.accentSoft, baseColor, 0.3),
+          cardSurface: blendHexColors(configuredTheme.cardSurface, baseColor, 0.06),
+          panelSurface: blendHexColors(configuredTheme.panelSurface, baseColor, 0.12),
+          pageSurface: blendHexColors(configuredTheme.pageSurface, baseColor, 0.04),
+          heroStart: baseColor,
+          heroEnd: blendHexColors(configuredTheme.heroEnd, baseColor, 0.45),
+        }
+      : configuredTheme;
+
+  if (isDark === undefined) return theme;
+
+  const modePalette = getStorefrontModePalette(theme, isDark);
+  const accentStrong = isDark
+    ? theme.accentStrong
+    : blendHexColors(modePalette.accentText, "#000000", 0.12);
+  const heroStart = blendHexColors(accentStrong, "#000000", 0.32);
 
   return {
     ...theme,
-    accent: baseColor,
-    accentStrong: blendHexColors(baseColor, "#000000", 0.18),
-    accentSoft: blendHexColors(theme.accentSoft, baseColor, 0.3),
-    cardSurface: blendHexColors(theme.cardSurface, baseColor, 0.06),
-    panelSurface: blendHexColors(theme.panelSurface, baseColor, 0.12),
-    pageSurface: blendHexColors(theme.pageSurface, baseColor, 0.04),
-    heroStart: baseColor,
-    heroEnd: blendHexColors(theme.heroEnd, baseColor, 0.45),
+    accentStrong,
+    accentSoft: isDark
+      ? blendHexColors("#111827", theme.accent, 0.18)
+      : blendHexColors("#ffffff", theme.accent, 0.1),
+    pageSurface: isDark
+      ? blendHexColors("#0b0f14", theme.accent, 0.025)
+      : blendHexColors("#f8fafc", theme.accent, 0.02),
+    pageText: isDark ? "#f9fafb" : "#111827",
+    mutedText: isDark ? "#cbd5e1" : "#475569",
+    cardSurface: isDark
+      ? blendHexColors("#151922", theme.accent, 0.05)
+      : "#ffffff",
+    panelSurface: isDark
+      ? blendHexColors("#10151d", theme.accent, 0.08)
+      : blendHexColors("#ffffff", theme.accent, 0.05),
+    heroStart,
+    heroEnd: blendHexColors(heroStart, "#111827", 0.55),
   };
 }
 
