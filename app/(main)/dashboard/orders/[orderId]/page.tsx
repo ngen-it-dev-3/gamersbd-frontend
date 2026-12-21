@@ -27,6 +27,7 @@ import {
     Calendar,
     Receipt,
     ChevronRight,
+    RefreshCw,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { StatusHistory, useOrder } from "../../../../contexts/OrderContext";
@@ -88,6 +89,18 @@ const STATUS_CONFIG: Record<
         icon: CheckCircle,
         label: "Delivered",
     },
+    partially_refunded: {
+        color:
+            "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30",
+        icon: RefreshCw,
+        label: "Partially Refunded",
+    },
+    refunded: {
+        color:
+            "bg-slate-100 text-slate-700 ring-slate-600/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30",
+        icon: RefreshCw,
+        label: "Refunded",
+    },
     cancelled: {
         color:
             "bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-400/30",
@@ -116,6 +129,11 @@ const PAYMENT_STYLES: Record<string, { color: string; label: string }> = {
         color:
             "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30",
         label: "Refunded",
+    },
+    partially_refunded: {
+        color:
+            "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30",
+        label: "Partially Refunded",
     },
 };
 
@@ -625,7 +643,7 @@ export default function OrderDetailsPage() {
                 </section>
 
                 {/* After-sales */}
-                {currentOrder.status === "delivered" && (
+                {["delivered", "partially_refunded"].includes(currentOrder.status) && (
                     <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                         <div className="mb-5 flex items-start gap-3">
                             <div className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-purple-100 text-purple-600 dark:bg-purple-500/10 dark:text-purple-400">

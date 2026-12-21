@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { useTheme } from "../../context/ThemeContext";
+import { getNetOrderRevenue } from "../../pages/Order/orderMetrics";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -132,7 +133,7 @@ export default function MonthlySalesChart() {
       if (monthlyMap.has(key)) {
         const current = monthlyMap.get(key)!;
         monthlyMap.set(key, {
-          revenue: current.revenue + (order.total || 0),
+          revenue: current.revenue + getNetOrderRevenue(order),
           orderCount: current.orderCount + 1,
         });
       }

@@ -825,6 +825,12 @@ const RequestDrawer: React.FC<{
                   <strong>{fmtDate(request.refundExpectedBy)}</strong>.
                 </div>
               )}
+            {request.refundAmount !== undefined && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                Approved refund amount:{" "}
+                <strong>{fmtCurrency(request.refundAmount)}</strong>
+              </div>
+            )}
 
             {/* Action form */}
             {options.length > 0 ? (
@@ -933,7 +939,7 @@ const RequestDrawer: React.FC<{
                       rows={3}
                       placeholder={
                         noteRequired
-                          ? "Include the shipping-fee decision for refund approval."
+                          ? "Document the decision. Partial item refunds exclude shipping; a full-order refund includes the remaining order total."
                           : "Add an internal note (optional)…"
                       }
                       className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
