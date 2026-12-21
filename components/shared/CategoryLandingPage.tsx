@@ -425,20 +425,22 @@ export default function CategoryLandingPage({
         />
         <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[0.95fr_1.05fr] lg:px-10 lg:py-20">
           <div className="max-w-2xl">
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white transition hover:text-white"
-            >
-              GamersBD <span className="text-white/35">/</span> {data.eyebrow}
-            </Link>
+            <div>
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-white transition hover:text-white"
+              >
+                GamersBD <span className="text-white/35">/</span> {data.eyebrow}
+              </Link>
+            </div>
             <p
-              className="mt-8 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.2em] text-white"
+              className="mt-8 inline-flex items-center gap-2 rounded-full border border-white px-3 py-1.5 text-[10px] font-black tracking-[0.2em] text-white"
               style={{
-                borderColor: `${theme.accent}80`,
+                borderColor: `white`,
                 backgroundColor: `${theme.accent}24`,
               }}
             >
-              <Sparkles className="h-3.5 w-3.5" style={{ color: theme.accent }} />
+              <Sparkles className="h-3.5 w-3.5 text-white" />
               CURATED FOR YOUR NEXT {data.eyebrow.replace("THE ", "")}
             </p>
             <h1 className="mt-5 text-5xl font-black leading-[0.96] tracking-[-0.06em] text-white sm:text-6xl lg:text-7xl">
