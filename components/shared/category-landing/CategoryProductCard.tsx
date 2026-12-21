@@ -119,7 +119,7 @@ export default function CategoryProductCard({
           </span>
         )}
         {discount !== null && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-gray-900">
+          <span className="absolute bottom-3 left-3 rounded-full  px-2.5 py-1 text-[10px] font-black text-gray-900">
             SAVE {discount}%
           </span>
         )}
