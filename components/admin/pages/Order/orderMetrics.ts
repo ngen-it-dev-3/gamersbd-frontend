@@ -69,6 +69,7 @@ interface OrderMetricRecord {
   _id?: string;
   status: string;
   total?: number;
+  refundedAmount?: number;
   payment?: { status?: string };
 }
 
@@ -96,7 +97,15 @@ export interface RefundMetricRecord {
   status: string;
   refundInitiatedAt?: string;
   refundAmount?: number;
-  order?: { _id?: string; total?: number };
+}
+
+export function getNetOrderRevenue(order: OrderMetricRecord) {
+  if (["cancelled", "refunded"].includes(order.status)) return 0;
+  const total = Number.isFinite(order.total) ? Math.max(0, order.total || 0) : 0;
+  const refunded = Number.isFinite(order.refundedAmount)
+    ? Math.min(total, Math.max(0, order.refundedAmount || 0))
+    : 0;
+  return total - refunded;
 }
 
 const isRefundAccounted = (request: RefundMetricRecord) =>
@@ -104,32 +113,17 @@ const isRefundAccounted = (request: RefundMetricRecord) =>
   Boolean(request.refundInitiatedAt);
 
 const getRefundAmount = (request: RefundMetricRecord) => {
-  const amount = request.refundAmount ?? request.order?.total ?? 0;
+  const amount = request.refundAmount ?? 0;
   return Number.isFinite(amount) ? Math.max(0, amount) : 0;
 };
 
-export function deriveOrderStats(
-  orders: OrderMetricRecord[],
-  refundRequests: RefundMetricRecord[] = [],
-) {
-  const refundsByOrderId = new Map<string, number>();
-  refundRequests.filter(isRefundAccounted).forEach((request) => {
-    const orderId = request.order?._id;
-    if (!orderId) return;
-    refundsByOrderId.set(
-      orderId,
-      (refundsByOrderId.get(orderId) || 0) + getRefundAmount(request),
-    );
-  });
-
+export function deriveOrderStats(orders: OrderMetricRecord[]) {
   const validRevenue = orders
-    .filter((order) => !["cancelled", "refunded"].includes(order.status))
-    .filter((order) => ["completed", "paid"].includes(order.payment?.status || ""))
-    .reduce((sum, order) => {
-      const total = Number.isFinite(order.total) ? Math.max(0, order.total || 0) : 0;
-      const refund = Math.min(total, refundsByOrderId.get(order._id || "") || 0);
-      return sum + total - refund;
-    }, 0);
+    .filter((order) => ["delivered", "partially_refunded"].includes(order.status))
+    .filter((order) =>
+      ["completed", "partially_refunded"].includes(order.payment?.status || ""),
+    )
+    .reduce((sum, order) => sum + getNetOrderRevenue(order), 0);
 
   return {
     totalOrders: orders.length,

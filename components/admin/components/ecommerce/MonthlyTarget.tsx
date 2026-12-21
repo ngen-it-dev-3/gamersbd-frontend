@@ -6,6 +6,7 @@ import { API_ROOT_URL } from "@/services/apiBase";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
 import { MoreDotIcon } from "../../icons";
+import { getNetOrderRevenue } from "../../pages/Order/orderMetrics";
 
 interface TargetData {
   targetAmount: number;
@@ -105,24 +106,25 @@ export default function MonthlyTarget() {
       const orderDate = new Date(order.createdAt);
       return orderDate.getMonth() === currentMonth && 
              orderDate.getFullYear() === currentYear &&
-             order.status === "delivered";
+             ["delivered", "partially_refunded"].includes(order.status);
     });
 
     // Filter today's orders
     const todayOrders = orders.filter(order => {
       const orderDate = new Date(order.createdAt);
-      return orderDate >= today && order.status === "delivered";
+      return orderDate >= today &&
+             ["delivered", "partially_refunded"].includes(order.status);
     });
 
     // Calculate total revenue for current month
     const currentRevenue = currentMonthOrders.reduce(
-      (sum, order) => sum + (order.total || 0), 
+      (sum, order) => sum + getNetOrderRevenue(order),
       0
     );
 
     // Calculate today's revenue
     const todayRevenue = todayOrders.reduce(
-      (sum, order) => sum + (order.total || 0), 
+      (sum, order) => sum + getNetOrderRevenue(order),
       0
     );
 

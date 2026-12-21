@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { API_ROOT_URL } from "@/services/apiBase";
+import { getNetOrderRevenue } from "../../pages/Order/orderMetrics";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -29,9 +30,16 @@ interface OrderStats {
     delivered: number;
     cancelled: number;
     refunded: number;
+    partially_refunded: number;
     on_hold: number;
   };
-  byPayment: { paid: number; pending: number; failed: number };
+  byPayment: {
+    paid: number;
+    pending: number;
+    failed: number;
+    refunded: number;
+    partially_refunded: number;
+  };
   totalRevenue: number;
 }
 
@@ -248,11 +256,11 @@ export default function EcommerceMetrics() {
     );
 
     const currentRevenue = currentMonthOrders.reduce(
-      (s, o) => s + (o.total || 0),
+      (s, o) => s + getNetOrderRevenue(o),
       0
     );
     const previousRevenue = previousMonthOrders.reduce(
-      (s, o) => s + (o.total || 0),
+      (s, o) => s + getNetOrderRevenue(o),
       0
     );
 

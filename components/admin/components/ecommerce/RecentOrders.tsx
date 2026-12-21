@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation"; // 1. Import useRouter
 import { API_ROOT_URL } from "@/services/apiBase";
+import { getNetOrderRevenue } from "../../pages/Order/orderMetrics";
 import {
   RefreshCw,
   ArrowRight,
@@ -37,6 +38,7 @@ interface Order {
   user: { name: string; email: string; phone: string };
   items: OrderItem[];
   total: number;
+  refundedAmount?: number;
   status: string;
   payment: { method: string; status: string };
   createdAt: string;
@@ -213,7 +215,10 @@ export default function RecentOrders() {
 
   /* ------------------ derived ------------------ */
   const summary = useMemo(() => {
-    const totalRevenue = orders.reduce((sum, o) => sum + (o.total || 0), 0);
+    const totalRevenue = orders.reduce(
+      (sum, order) => sum + getNetOrderRevenue(order),
+      0,
+    );
     return {
       totalRevenue,
       averageOrder: orders.length > 0 ? totalRevenue / orders.length : 0,

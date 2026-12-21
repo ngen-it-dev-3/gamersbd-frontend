@@ -13,7 +13,6 @@ import {
   collectPaginatedOrders,
   deriveOrderStats,
   matchesDistrict,
-  type RefundMetricRecord,
 } from "./orderMetrics";
 import {
   getOrderErrorAction,
@@ -69,6 +68,7 @@ interface Order {
   tax: number;
   discount: number;
   total: number;
+  refundedAmount?: number;
   status: string;
   statusHistory?: Array<{
     _id?: string;
@@ -155,6 +155,12 @@ const STATUS_CONFIG: Record<
     icon: RefreshCw,
     label: "Refunded",
   },
+  partially_refunded: {
+    color: "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30",
+    dot: "bg-orange-500",
+    icon: RefreshCw,
+    label: "Partially Refunded",
+  },
   on_hold: {
     color: "bg-yellow-50 text-yellow-700 ring-yellow-600/20 dark:bg-yellow-500/10 dark:text-yellow-300 dark:ring-yellow-400/30",
     dot: "bg-yellow-500",
@@ -189,6 +195,11 @@ const PAYMENT_CONFIG: Record<string, { color: string; label: string }> = {
       "bg-slate-100 text-slate-700 ring-slate-600/20 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-400/30",
     label: "Refunded",
   },
+  partially_refunded: {
+    color:
+      "bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-400/30",
+    label: "Partially Refunded",
+  },
 };
 
 const STATUS_FILTERS = [
@@ -200,6 +211,8 @@ const STATUS_FILTERS = [
   { value: "in_transit", label: "In Transit" },
   { value: "out_for_delivery", label: "Out for Delivery" },
   { value: "delivered", label: "Delivered" },
+  { value: "partially_refunded", label: "Partially Refunded" },
+  { value: "refunded", label: "Refunded" },
   { value: "cancelled", label: "Cancelled" },
 ];
 
@@ -211,6 +224,7 @@ const NEXT_ORDER_STATUSES: Record<string, string[]> = {
   in_transit: ["out_for_delivery", "cancelled", "on_hold"],
   out_for_delivery: ["delivered", "cancelled", "on_hold"],
   delivered: ["refunded"],
+  partially_refunded: ["refunded"],
   cancelled: [],
   refunded: [],
   on_hold: ["confirmed", "processing", "shipped", "in_transit", "out_for_delivery", "cancelled"],
@@ -407,7 +421,6 @@ const AllOrder: React.FC = () => {
   const router = useRouter();
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [refundRequests, setRefundRequests] = useState<RefundMetricRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -459,6 +472,7 @@ const AllOrder: React.FC = () => {
       };
       const res = await fetch(`${API_ROOT_URL}/orders?page=1&limit=100`, {
         headers,
+        cache: "no-store",
       });
 
       if (res.status === 401 || res.status === 403) {
@@ -474,7 +488,7 @@ const AllOrder: React.FC = () => {
       const collected = await collectPaginatedOrders<Order>(data, async (page) => {
         const pageResponse = await fetch(
           `${API_ROOT_URL}/orders?page=${page}&limit=100`,
-          { headers },
+          { headers, cache: "no-store" },
         );
         if (pageResponse.status === 401 || pageResponse.status === 403) {
           throw new Error(getOrderRequestError(pageResponse.status));
@@ -487,21 +501,7 @@ const AllOrder: React.FC = () => {
         return pageData;
       });
 
-      const refundResponse = await fetch(`${API_ROOT_URL}/after-sales/admin`, {
-        headers,
-        cache: "no-store",
-      });
-      if (refundResponse.status === 401 || refundResponse.status === 403) {
-        throw new Error(getOrderRequestError(refundResponse.status));
-      }
-      const refundData = await refundResponse.json();
-      if (!refundResponse.ok)
-        throw new Error(refundData.message || "Failed to load refund data");
-      if (!Array.isArray(refundData.requests))
-        throw new Error("Refund data is unavailable. Please try again.");
-
       setOrders(collected);
-      setRefundRequests(refundData.requests);
     } catch (err) {
       console.error("Error fetching orders:", err);
       setError(
@@ -524,8 +524,8 @@ const AllOrder: React.FC = () => {
 
   /* ---------------- derived ---------------- */
   const stats = useMemo(
-    () => deriveOrderStats(orders, refundRequests),
-    [orders, refundRequests],
+    () => deriveOrderStats(orders),
+    [orders],
   );
 
   const filteredOrders = useMemo(() => {
@@ -829,7 +829,7 @@ const AllOrder: React.FC = () => {
             value={formatCurrency(stats.totalRevenue)}
             icon={<DollarSign className="h-5 w-5 text-emerald-600" />}
             accent="bg-emerald-500 text-emerald-600"
-            hint="Excludes cancelled & refunded"
+            hint="Delivered revenue, net of approved refunds"
           />
           <StatCard
             label="Pending"
