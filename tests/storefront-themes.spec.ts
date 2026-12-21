@@ -48,3 +48,24 @@ test("category header, top bar, and footer palettes stay readable in both modes"
     assert.notEqual(light.footerSurface, dark.footerSurface);
   }
 });
+
+test("category landing surfaces and text follow the selected color mode", () => {
+  const categories = [
+    ["/gaming", "#e11d48"],
+    ["/sports", "#17854f"],
+    ["/fitness", "#c1ec55"],
+    ["/kids-zone", "#e36b3f"],
+  ] as const;
+
+  for (const [route, accent] of categories) {
+    const light = getCategoryLandingTheme(route, accent, false);
+    const dark = getCategoryLandingTheme(route, accent, true);
+
+    assert.equal(light.pageText, "#111827");
+    assert.equal(light.cardSurface, "#ffffff");
+    assert.equal(dark.pageText, "#f9fafb");
+    assert.notEqual(light.pageSurface, dark.pageSurface);
+    assert.notEqual(light.panelSurface, dark.panelSurface);
+    assert.ok(contrastRatio("#ffffff", light.accentStrong) >= 4.5);
+  }
+});

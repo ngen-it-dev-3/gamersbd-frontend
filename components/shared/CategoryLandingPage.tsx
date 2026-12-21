@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTheme as useNextTheme } from "next-themes";
 import {
   ArrowDownWideNarrow,
   ArrowRight,
@@ -110,7 +111,12 @@ export default function CategoryLandingPage({
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
-  const theme = getCategoryLandingTheme(data.route, data.themeColor);
+  const { resolvedTheme } = useNextTheme();
+  const theme = getCategoryLandingTheme(
+    data.route,
+    data.themeColor,
+    resolvedTheme !== "light",
+  );
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const [selectedSubcategory, setSelectedSubcategory] = useState("all");
   const [selectedAgeGroup, setSelectedAgeGroup] = useState("all");
