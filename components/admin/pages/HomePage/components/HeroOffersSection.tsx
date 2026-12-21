@@ -38,7 +38,7 @@ const DEFAULT_SETTINGS: HeroSettings = {
   autoplay: true,
   autoplaySpeed: 5000,
   showArrows: true,
-  height: "568px",
+  height: "580px",
 };
 
 const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
@@ -135,7 +135,7 @@ const canRenderImage = (url?: string) => {
   }
 };
 
-const SkeletonLoader = ({ height = "568px" }: { height?: string }) => (
+const SkeletonLoader = ({ height = "580px" }: { height?: string }) => (
   <div className="bg-white dark:bg-[#1a1a1a] min-h-[600px] transition-colors duration-300">
     <div className="max-w-7xl mx-auto px-4 py-8">
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
@@ -295,7 +295,7 @@ export default function HeroSection() {
             data.hero.slider.settings?.autoplaySpeed ?? 5000
           ),
           showArrows: data.hero.slider.settings?.showArrows ?? true,
-          height: data.hero.slider.settings?.height ?? "568px",
+          height: data.hero.slider.settings?.height ?? "580px",
         });
       }
 
