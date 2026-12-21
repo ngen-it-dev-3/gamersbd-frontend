@@ -31,7 +31,7 @@ export const useHomePageController = () => {
           autoplay: true,
           autoplaySpeed: 5000,
           showArrows: true,
-          height: "568px",
+          height: "580px",
         },
       },
       offers: [],
@@ -369,7 +369,7 @@ export const useHomePageController = () => {
             autoplay: data.hero.slider.settings.autoplay,
             autoplaySpeed: data.hero.slider.settings.autoplaySpeed,
             showArrows: data.hero.slider.settings.showArrows,
-            height: data.hero.slider.settings.height || "568px",
+            height: data.hero.slider.settings.height || "580px",
           },
           slides: data.hero.slider.slides.map((slide, idx) => ({
             id: slide.id || idx + 1,
