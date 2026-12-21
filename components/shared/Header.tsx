@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
 import {
   categoryService,
   type CategoryWithSubs,
@@ -15,14 +14,14 @@ import CategoriesDropdown from "./navigation/CategoriesDropdown";
 import SpecializedDropdown from "./navigation/SpecializedDropdown";
 import OffersDropdown from "./navigation/OffersDropdown";
 import MobileMenu from "./navigation/MobileMenu";
-import { getStorefrontTheme } from "@/config/storefrontThemes";
+import { getStorefrontModePalette } from "@/config/storefrontThemes";
 import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
+import { useStorefrontTheme } from "./storefrontThemeContext";
 
 const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
 
 export default function Header() {
-  const pathname = usePathname();
-  const theme = getStorefrontTheme(pathname);
+  const theme = useStorefrontTheme();
   const { settings } = usePublicSiteSettings();
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -42,9 +41,8 @@ export default function Header() {
 
   const usesRouteTheme = theme.route !== "/";
   const storeHref = usesRouteTheme ? `${theme.route}/shop` : "/shop";
-  const useWhiteLogo = usesRouteTheme
-    ? theme.headerLogo === "light"
-    : isDarkMode;
+  const useWhiteLogo = isDarkMode;
+  const modePalette = getStorefrontModePalette(theme, isDarkMode);
   const configuredLogo = (
     useWhiteLogo
       ? settings?.siteLogoWhite || settings?.siteLogo
@@ -55,21 +53,25 @@ export default function Header() {
     : "/images/logo-black.png";
 
   const headerText = usesRouteTheme
-    ? theme.headerText
+    ? modePalette.headerText
     : isDarkMode
       ? "#f9fafb"
       : "#111827";
   const headerSurface = usesRouteTheme
-    ? theme.headerSurface
+    ? modePalette.headerSurface
     : isDarkMode
       ? "#1a1a1a"
       : "#ffffff";
   const headerBorder = usesRouteTheme
-    ? theme.headerBorder
+    ? modePalette.headerBorder
     : isDarkMode
       ? "#2e2e34"
       : "#e5e7eb";
-  const navTheme = { ...theme, headerText };
+  const navTheme = {
+    ...theme,
+    accent: usesRouteTheme ? modePalette.accentText : theme.accent,
+    headerText,
+  };
 
   useEffect(() => {
     setFailedPrimaryLogo(false);
@@ -387,7 +389,11 @@ export default function Header() {
     <header
       ref={headerRef}
       className="relative"
-      style={{ ["--storefront-accent" as string]: theme.accent }}
+      style={{
+        ["--storefront-accent" as string]: usesRouteTheme
+          ? modePalette.accentText
+          : theme.accent,
+      }}
     >
       <div ref={topBarRef}>
         <TopBar />
@@ -482,9 +488,9 @@ export default function Header() {
                       prev === "categories" ? null : "categories",
                     )
                   }
-                  className={`btn btn-ghost flex cursor-pointer items-center gap-2 ${
+                  className={`btn btn-ghost flex cursor-pointer items-center gap-2 p-2 ${
                     activeDropdown === "categories"
-                      ? "bg-[var(--storefront-accent)]/20"
+                      ? "bg-[var(--storefront-accent)]/20 p-2"
                       : ""
                   }`}
                   aria-expanded={activeDropdown === "categories"}
@@ -493,7 +499,7 @@ export default function Header() {
                     color: headerText,
                     borderBottom:
                       usesRouteTheme && !activeDropdown
-                        ? `2px solid ${theme.accent}`
+                        ? `2px solid ${modePalette.accentText}`
                         : undefined,
                   }}
                 >
@@ -515,7 +521,7 @@ export default function Header() {
                     <span
                       aria-hidden="true"
                       className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: theme.accent }}
+                      style={{ backgroundColor: modePalette.accentText }}
                     />
                   )}
                   <svg

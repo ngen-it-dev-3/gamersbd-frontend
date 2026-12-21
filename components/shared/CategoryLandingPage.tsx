@@ -524,13 +524,6 @@ export default function CategoryLandingPage({
                         )}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setQuickViewProduct(activeHeroProduct)}
-                      className="hidden shrink-0 rounded-full bg-white px-4 py-3 text-xs font-black text-gray-950 transition hover:scale-105 sm:inline-flex"
-                    >
-                      Quick look
-                    </button>
                   </div>
                 </div>
               </div>

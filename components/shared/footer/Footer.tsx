@@ -15,8 +15,8 @@ import {
 } from "react-icons/fa";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { getStorefrontTheme } from "@/config/storefrontThemes";
+import { getStorefrontModePalette } from "@/config/storefrontThemes";
+import { useStorefrontTheme } from "../storefrontThemeContext";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { useLanguage } from "../../../app/contexts/languageContext";
 import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
@@ -28,13 +28,14 @@ const FALLBACK_DARK_LOGO = "/images/logo-white.png";
 const Footer = () => {
   const { t } = useLanguage();
   const { settings } = usePublicSiteSettings();
-  const pathname = usePathname();
-  const theme = getStorefrontTheme(pathname);
+  const theme = useStorefrontTheme();
   const routeThemed = theme.route !== "/";
   const { resolvedTheme } = useNextTheme();
 
-  const isDark = resolvedTheme === "dark";
-  const useWhiteLogo = routeThemed ? theme.headerLogo === "light" : isDark;
+  const [themeMounted, setThemeMounted] = useState(false);
+  const isDark = themeMounted && resolvedTheme === "dark";
+  const modePalette = getStorefrontModePalette(theme, isDark);
+  const useWhiteLogo = isDark;
   const fallbackBrandImage = useWhiteLogo
     ? FALLBACK_DARK_LOGO
     : FALLBACK_LIGHT_LOGO;
@@ -51,14 +52,18 @@ const Footer = () => {
     setLogoFallbackFailed(false);
   }, [configuredLogo, useWhiteLogo, routeThemed]);
 
+  useEffect(() => {
+    setThemeMounted(true);
+  }, []);
+
   const routeStyle: React.CSSProperties = {
-    ["--storefront-accent" as string]: theme.accent,
+    ["--storefront-accent" as string]: modePalette.accentText,
     ...(routeThemed
       ? {
-          backgroundColor: theme.footerSurface,
-          color: theme.footerText,
-          borderColor: theme.footerBorder,
-        }
+        backgroundColor: modePalette.footerSurface,
+        color: modePalette.footerText,
+        borderColor: modePalette.footerBorder,
+      }
       : {}),
   };
 
@@ -91,13 +96,13 @@ const Footer = () => {
     label: string;
     value: string;
   }> = [
-    { icon: Facebook, label: "Facebook", value: settings?.socialLinks?.facebook || "" },
-    { icon: FaTwitter, label: "Twitter", value: settings?.socialLinks?.twitter || "" },
-    { icon: InstagramIcon, label: "Instagram", value: settings?.socialLinks?.instagram || "" },
-    { icon: Youtube, label: "YouTube", value: settings?.socialLinks?.youtube || "" },
-    { icon: FaLinkedinIn, label: "LinkedIn", value: settings?.socialLinks?.linkedin || "" },
-    { icon: FaDiscord, label: "Discord", value: settings?.socialLinks?.discord || "" },
-  ];
+      { icon: Facebook, label: "Facebook", value: settings?.socialLinks?.facebook || "" },
+      { icon: FaTwitter, label: "Twitter", value: settings?.socialLinks?.twitter || "" },
+      { icon: InstagramIcon, label: "Instagram", value: settings?.socialLinks?.instagram || "" },
+      { icon: Youtube, label: "YouTube", value: settings?.socialLinks?.youtube || "" },
+      { icon: FaLinkedinIn, label: "LinkedIn", value: settings?.socialLinks?.linkedin || "" },
+      { icon: FaDiscord, label: "Discord", value: settings?.socialLinks?.discord || "" },
+    ];
 
   const socialLinks = configuredSocialLinks.flatMap((social) => {
     const value = social.value.trim();
@@ -146,8 +151,8 @@ const Footer = () => {
         <img
           src={logoSrc}
           alt={brandName}
-          width={160}
-          height={45}
+          width={200}
+          height={60}
           onError={() => {
             if (!logoError && configuredLogo !== fallbackBrandImage) {
               setLogoError(true);
@@ -155,7 +160,7 @@ const Footer = () => {
               setLogoFallbackFailed(true);
             }
           }}
-          className="h-auto max-h-11 w-auto max-w-[160px] object-contain"
+          className="h-auto max-h-30 w-auto max-w-[200px] object-contain"
         />
       );
     }
@@ -169,8 +174,8 @@ const Footer = () => {
               : FALLBACK_LIGHT_LOGO
           }
           alt={brandName}
-          width={160}
-          height={45}
+          width={200}
+          height={60}
           className="h-auto w-auto object-contain"
         />
       );
@@ -248,30 +253,39 @@ const Footer = () => {
       `}</style>
 
       <footer
-        className="relative overflow-hidden border-t border-slate-200/90 bg-white text-slate-900 transition-colors duration-300 dark:border-white/10 dark:bg-[#17171b] dark:text-slate-100"
+        className={`relative overflow-hidden border-t transition-colors duration-300 ${
+          routeThemed
+            ? ""
+            : "border-slate-200/90 bg-white text-slate-900 dark:border-white/10 dark:bg-[#17171b] dark:text-slate-100"
+        }`}
         style={routeStyle}
       >
         {/* Background pattern & ambient glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <div className="footer-colorful-grid absolute inset-0 opacity-75 dark:opacity-70" />
-          <div className="footer-aurora-orb absolute -top-24 -left-24 h-80 w-80 rounded-full bg-gradient-to-br from-orange-400/20 via-amber-300/15 to-pink-400/15 blur-3xl dark:from-orange-500/20 dark:via-fuchsia-500/15 dark:to-purple-600/20" />
+        {!routeThemed && (
           <div
-            className="footer-aurora-orb absolute top-1/3 right-[-6rem] h-96 w-96 rounded-full bg-gradient-to-br from-sky-400/18 via-indigo-400/14 to-purple-400/18 blur-3xl dark:from-cyan-500/15 dark:via-indigo-500/15 dark:to-purple-600/20"
-            style={{ animationDelay: "-5s" }}
-          />
-          <div
-            className="footer-aurora-orb absolute -bottom-28 left-1/3 h-80 w-80 rounded-full bg-gradient-to-tr from-emerald-400/16 via-teal-300/12 to-orange-300/15 blur-3xl dark:from-emerald-500/12 dark:via-purple-500/15 dark:to-orange-500/15"
-            style={{ animationDelay: "-9s" }}
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/55 via-white/30 to-white/75 dark:from-[#17171b]/65 dark:via-[#17171b]/40 dark:to-[#17171b]/80" />
-        </div>
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden"
+          >
+            <div className="footer-colorful-grid absolute inset-0 opacity-75 dark:opacity-70" />
+            <div className="footer-aurora-orb absolute -top-24 -left-24 h-80 w-80 rounded-full bg-gradient-to-br from-orange-400/20 via-amber-300/15 to-pink-400/15 blur-3xl dark:from-orange-500/20 dark:via-fuchsia-500/15 dark:to-purple-600/20" />
+            <div
+              className="footer-aurora-orb absolute top-1/3 right-[-6rem] h-96 w-96 rounded-full bg-gradient-to-br from-sky-400/18 via-indigo-400/14 to-purple-400/18 blur-3xl dark:from-cyan-500/15 dark:via-indigo-500/15 dark:to-purple-600/20"
+              style={{ animationDelay: "-5s" }}
+            />
+            <div
+              className="footer-aurora-orb absolute -bottom-28 left-1/3 h-80 w-80 rounded-full bg-gradient-to-tr from-emerald-400/16 via-teal-300/12 to-orange-300/15 blur-3xl dark:from-emerald-500/12 dark:via-purple-500/15 dark:to-orange-500/15"
+              style={{ animationDelay: "-9s" }}
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/55 via-white/30 to-white/75 dark:from-[#17171b]/65 dark:via-[#17171b]/40 dark:to-[#17171b]/80" />
+          </div>
+        )}
 
         <div
           aria-hidden="true"
-          className="relative z-10 h-[2px] w-full bg-gradient-to-r from-orange-500 via-fuchsia-500 to-cyan-400 opacity-80"
+          className={`relative z-10 h-[2px] w-full ${
+            routeThemed ? "" : "bg-gradient-to-r from-orange-500 via-fuchsia-500 to-cyan-400 opacity-80"
+          }`}
+          style={routeThemed ? { backgroundColor: theme.accent } : undefined}
         />
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -357,7 +371,7 @@ const Footer = () => {
 
             {/* Column 4: Newsletter + Logo + Social */}
             <div className="space-y-4">
-             
+
 
               {/* Logo & Social below Newsletter */}
               <div className="space-y-3 pt-1">
@@ -367,6 +381,12 @@ const Footer = () => {
                 >
                   {renderLogo()}
                 </Link>
+                <p
+                  className="text-sm text-slate-600 dark:text-slate-400"
+                  style={routeThemed ? { color: modePalette.footerMuted } : undefined}
+                >
+                  Gamers BD is your ultimate destination for gaming enthusiasts, offering a wide range of products, special offers, and engaging content to enhance your gaming experience.
+                </p>
 
                 {socialLinks.length > 0 && (
                   <div className="flex flex-wrap gap-2">
@@ -389,7 +409,10 @@ const Footer = () => {
           </div>
 
           {/* Bottom Bar */}
-          <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-200/90 py-5 dark:border-white/10 md:flex-row">
+          <div
+            className="flex flex-col items-center justify-between gap-4 border-t border-slate-200/90 py-5 dark:border-white/10 md:flex-row"
+            style={routeThemed ? { borderColor: modePalette.footerBorder } : undefined}
+          >
             <p
               className="order-2 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-400 md:order-1 md:text-left"
               style={routeThemed ? { color: theme.footerMuted } : undefined}
@@ -407,7 +430,10 @@ const Footer = () => {
 
             {!paymentImgError && (
               <div className="order-1 flex flex-wrap items-center justify-center gap-2.5 md:order-2">
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span
+                  className="text-xs font-medium text-slate-500 dark:text-slate-400"
+                  style={routeThemed ? { color: modePalette.footerMuted } : undefined}
+                >
                   We Accept:
                 </span>
                 <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-1 shadow-2xs dark:border-white/10 dark:bg-white/95">
