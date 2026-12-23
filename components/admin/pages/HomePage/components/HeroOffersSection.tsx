@@ -306,7 +306,7 @@ export default function HeroSection() {
 
     const fetchFromApi = async (signal: AbortSignal) => {
       const baseUrl =
-        process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+        process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
       const res = await fetch(`${baseUrl}/api/home-settings`, {
         signal,
         cache: "no-store",

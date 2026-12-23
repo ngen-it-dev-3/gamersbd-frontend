@@ -249,7 +249,7 @@ const ProductDetails = () => {
 
   const productId = params?.id as string;
   const API_URL =
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);

@@ -601,7 +601,7 @@ const CategoryPage = () => {
         setLoading(true);
         setError(null);
         const API_URL =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+          process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
         const res = await axios.get(
           `${API_URL}/api/categories/slug/${categorySlug}`,
           { signal: controller.signal },
@@ -640,7 +640,7 @@ const CategoryPage = () => {
       setProductsLoading(true);
       try {
         const API_URL =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+          process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
         const results: { [key: string]: Product[] } = {};
         const categoriesToLoad = [category, ...subcategories];
 

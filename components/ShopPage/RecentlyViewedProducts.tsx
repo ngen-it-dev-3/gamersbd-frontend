@@ -22,7 +22,7 @@ export default function RecentlyViewedProducts({
   const pathname = usePathname();
   const [products, setProducts] = useState<ProductCardProduct[]>([]);
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
   useEffect(() => {
     let active = true;

@@ -42,7 +42,7 @@ interface CompareProduct {
 }
 
 const apiUrl =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+  process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
 const isMongoObjectId = (value: unknown): value is string =>
   typeof value === "string" && /^[a-f\d]{24}$/i.test(value.trim());
