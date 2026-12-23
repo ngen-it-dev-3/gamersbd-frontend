@@ -13,7 +13,7 @@ test("resolveImageSource handles remote, public, and API-relative image paths", 
   assert.equal(resolveImageSource("/images/logo.png"), "/images/logo.png");
   assert.equal(
     resolveImageSource("/uploads/product.jpg"),
-    "https://gamersbd-api.onrender.com/uploads/product.jpg",
+    "http://localhost:5000/uploads/product.jpg",
   );
 });
 

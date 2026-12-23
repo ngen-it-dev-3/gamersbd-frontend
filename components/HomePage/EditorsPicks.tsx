@@ -223,7 +223,7 @@ export default function EditorsPicks() {
   const { addToCart } = useCart();
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
   const fetchProducts = useCallback(
     async (signal?: AbortSignal) => {

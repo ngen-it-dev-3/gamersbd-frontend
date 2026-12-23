@@ -25,7 +25,7 @@ npm run dev
 - About Us section editor: `http://localhost:3000/admin/cms/pages/about-us`
 
 Set `NEXT_PUBLIC_API_URL` in `web/.env.local` to the API origin
-(`https://gamersbd-api.onrender.com` for local development). Storefront and dashboard API
+(`http://localhost:5000` for local development). Storefront and dashboard API
 requests use this shared base. The Express API allows the local web origin
 `http://localhost:3000`; add the deployed web origin to its CORS allowlist before
 release.

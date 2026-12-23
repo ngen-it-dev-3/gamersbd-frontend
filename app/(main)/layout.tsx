@@ -1,6 +1,7 @@
 import { Geist, Inter, Lato } from "next/font/google";
 import Header from "../../components/shared/Header";
 import { BackToTopButton } from "../../components/Extension/BackToTopButton";
+import { AIChatBot } from "../../components/Extension/AIChatBot";
 // import { ProductNotificationToast } from "../../components/Extension/ProductNotificationToast";
 import Footer from "../../components/shared/footer/Footer";
 import { UserAuthProvider } from "../contexts/UserAuthContext";
@@ -55,6 +56,18 @@ export default function MainLayout({
                       <Header />
                       {children}
                       <BackToTopButton />
+                      <AIChatBot
+                        position="bottom-right"
+                        welcomeMessage="Hello! I'm your gaming assistant. Ask me anything about our products, deals, or gaming recommendations!"
+                        suggestions={[
+                          "What are the best gaming mice?",
+                          "Show me mechanical keyboards",
+                          "Any ongoing discounts?",
+                          "Compare gaming monitors",
+                          "What's your return policy?",
+                          "Recommend a budget gaming headset",
+                        ]}
+                      />
                       <GoogleTranslator />
                       <Footer />
                       {/* <ProductNotificationToast /> */}
