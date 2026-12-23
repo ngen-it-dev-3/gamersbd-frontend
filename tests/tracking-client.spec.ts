@@ -94,7 +94,7 @@ test("privacy consent persists only after the API confirms the choice", async ()
     assert.equal(values.get("gamersbd_tracking_consent"), "accepted");
     assert.equal(
       requests[0],
-      "http://localhost:5000/api/tracking/consent",
+      "https://gamersbd-api.onrender.com/api/tracking/consent",
     );
     assert.equal(
       values.get("gamersbd_tracking_browser_id"),

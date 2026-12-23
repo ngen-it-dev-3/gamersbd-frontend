@@ -397,7 +397,7 @@ const SubcategoryPage = () => {
         setLoading(true);
         setError(null);
         const API_URL =
-          process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+          process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
         const [subcategoryResponse, productsResponse] = await Promise.all([
           axios.get(`${API_URL}/api/categories/${id}`, {
