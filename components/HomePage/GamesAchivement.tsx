@@ -170,7 +170,7 @@ export default function GamesAchivement() {
   const { user } = useUserAuth();
 
   const apiUrl =
-    process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
   const fetchAchievementGames = useCallback(
     async (signal?: AbortSignal) => {

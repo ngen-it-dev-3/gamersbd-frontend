@@ -166,7 +166,7 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const router = useRouter();
 
   // API URL from environment or default
-  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://gamersbd-api.onrender.com';
+  const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
   // Helper function to get auth headers
   const getAuthHeaders = (authToken: string | null = token) => {

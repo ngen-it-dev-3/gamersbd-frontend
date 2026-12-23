@@ -353,7 +353,7 @@ const ReturnPolicyPage = () => {
                         className="mt-3 text-sm leading-relaxed sm:text-base"
                     >
                         {t(
-                            "If you receive a damaged package, a manufacturing defect, or the wrong product, please contact us within 48 hours of delivery. We strongly recommend recording a clear unboxing video when opening parcels so we can resolve your claim quickly. When verified, we will arrange a replacement or full refund at no extra return fee.",
+                            "If you receive a damaged package, a manufacturing defect, or the wrong product, please contact us within 24 hours of delivery. We strongly recommend recording a clear unboxing video when opening parcels so we can resolve your claim quickly. When verified, we will arrange a replacement or full refund at no extra return fee.",
                         )}
                     </p>
                 </section>
