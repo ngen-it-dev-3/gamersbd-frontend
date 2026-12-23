@@ -16,6 +16,7 @@ test("staff admin routes follow the configured role boundaries", () => {
   assert.equal(canAccessAdminPath("product_editor", "/admin/products/add"), true);
   assert.equal(canAccessAdminPath("product_editor", "/admin/category-landings"), true);
   assert.equal(canAccessAdminPath("product_editor", "/admin/coupons"), false);
+  assert.equal(canAccessAdminPath("marketing", "/admin/promotions"), true);
   assert.equal(canAccessAdminPath("marketing", "/admin/home-settings"), true);
   assert.equal(canAccessAdminPath("marketing", "/admin/cms/pages"), true);
   assert.equal(canAccessAdminPath("marketing", "/admin/orders/pendings"), false);
