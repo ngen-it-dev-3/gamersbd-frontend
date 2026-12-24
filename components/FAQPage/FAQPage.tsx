@@ -387,7 +387,7 @@ const QuickHelp = ({ isDark }: { isDark: boolean }) => (
         help 24/7.
       </p>
       <Link
-        href="/contact"
+        href="/info/support"
         className="inline-flex transform items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-6 py-3 font-medium text-white shadow-sm transition-all duration-300 hover:scale-105 hover:from-purple-700 hover:to-indigo-700"
       >
         Contact Support
@@ -830,69 +830,6 @@ const FAQPage = () => {
 
             {/* Quick Help Section */}
             <QuickHelp isDark={isDark} />
-          </div>
-        </div>
-      </div>
-
-      {/* Still Need Help Section */}
-      <div className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
-        <div
-          style={{
-            background: isDark
-              ? "linear-gradient(135deg, #24262f 0%, #1b1d24 100%)"
-              : "linear-gradient(135deg, #ffffff 0%, #f1f5f9 100%)",
-            borderColor: isDark
-              ? "rgba(255,255,255,0.10)"
-              : "rgba(15,23,42,0.10)",
-          }}
-          className="relative overflow-hidden rounded-3xl border p-8 shadow-sm sm:p-12"
-        >
-          <div className="pointer-events-none absolute right-0 top-0 h-64 w-64 rounded-full bg-purple-600/10 blur-3xl" />
-          <div className="pointer-events-none absolute bottom-0 left-0 h-64 w-64 rounded-full bg-indigo-600/10 blur-3xl" />
-
-          <div className="relative z-10 text-center">
-            <h2
-              style={{ color: isDark ? "#ffffff" : "#0f172a" }}
-              className="mb-4 text-3xl font-bold"
-            >
-              Still Need Help?
-            </h2>
-            <p
-              style={{ color: isDark ? "#cbd5e1" : "#475569" }}
-              className="mx-auto mb-8 max-w-2xl text-lg"
-            >
-              Our support team is available 24/7 to assist you with any
-              questions or concerns.
-            </p>
-
-            <div className="flex flex-col justify-center gap-4 sm:flex-row">
-              <Link
-                href="/contact"
-                className="flex transform items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-8 py-4 font-medium text-white transition-all duration-300 hover:scale-105 hover:from-purple-700 hover:to-indigo-700"
-              >
-                <Headphones className="h-5 w-5" />
-                Contact Support
-              </Link>
-            </div>
-
-            {/* Social Links */}
-            <div className="mt-8 flex justify-center gap-4">
-              {[Facebook, Twitter, Instagram, Youtube].map((Icon, index) => (
-                <a
-                  key={index}
-                  href="#"
-                  style={{
-                    backgroundColor: isDark ? "#15171d" : "#f8fafc",
-                    borderColor: isDark
-                      ? "rgba(255,255,255,0.10)"
-                      : "rgba(15,23,42,0.10)",
-                  }}
-                  className="flex h-12 w-12 items-center justify-center rounded-xl border text-slate-600 transition-all duration-300 hover:scale-110 hover:bg-purple-600 hover:text-white dark:text-gray-400"
-                >
-                  <Icon className="h-5 w-5" />
-                </a>
-              ))}
-            </div>
           </div>
         </div>
       </div>

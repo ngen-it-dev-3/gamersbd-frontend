@@ -235,8 +235,8 @@ const AppSidebar: React.FC = () => {
                   aria-expanded={isOpen}
                   aria-current={childActive ? "page" : undefined}
                   className={`group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${parentHighlighted
-                      ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                    ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
                     } ${!visualExpanded ? "lg:justify-center" : ""}`}
                   title={!visualExpanded ? visibleNav.name : undefined}
                 >
@@ -245,8 +245,8 @@ const AppSidebar: React.FC = () => {
                   )}
                   <span
                     className={`flex h-5 w-5 flex-shrink-0 items-center justify-center transition-colors ${parentHighlighted
-                        ? "text-brand-600 dark:text-brand-400"
-                        : "text-slate-500 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-300"
+                      ? "text-brand-600 dark:text-brand-400"
+                      : "text-slate-500 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-300"
                       } [&>svg]:h-5 [&>svg]:w-5`}
                   >
                     {visibleNav.icon}
@@ -271,8 +271,8 @@ const AppSidebar: React.FC = () => {
                     title={!visualExpanded ? visibleNav.name : undefined}
                     aria-current={singleActive ? "page" : undefined}
                     className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200 ${singleActive
-                        ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
-                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                      ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
                       } ${!visualExpanded ? "lg:justify-center" : ""}`}
                   >
                     {singleActive && (
@@ -280,8 +280,8 @@ const AppSidebar: React.FC = () => {
                     )}
                     <span
                       className={`flex h-5 w-5 flex-shrink-0 items-center justify-center transition-colors ${singleActive
-                          ? "text-brand-600 dark:text-brand-400"
-                          : "text-slate-500 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-300"
+                        ? "text-brand-600 dark:text-brand-400"
+                        : "text-slate-500 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-300"
                         } [&>svg]:h-5 [&>svg]:w-5`}
                     >
                       {visibleNav.icon}
@@ -314,15 +314,15 @@ const AppSidebar: React.FC = () => {
                             href={subItem.path}
                             aria-current={active ? "page" : undefined}
                             className={`group flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${active
-                                ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
-                                : "text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                              ? "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
+                              : "text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-white"
                               }`}
                           >
                             <span className="flex items-center gap-2 truncate">
                               <span
                                 className={`h-1 w-1 flex-shrink-0 rounded-full transition-colors ${active
-                                    ? "bg-brand-500"
-                                    : "bg-slate-300 group-hover:bg-slate-400 dark:bg-slate-600 dark:group-hover:bg-slate-500"
+                                  ? "bg-brand-500"
+                                  : "bg-slate-300 group-hover:bg-slate-400 dark:bg-slate-600 dark:group-hover:bg-slate-500"
                                   }`}
                               />
                               <span className="truncate">{subItem.name}</span>
@@ -332,8 +332,8 @@ const AppSidebar: React.FC = () => {
                                 {subItem.new && (
                                   <span
                                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${active
-                                        ? "bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300"
-                                        : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                      ? "bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300"
+                                      : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
                                       }`}
                                   >
                                     new
@@ -342,8 +342,8 @@ const AppSidebar: React.FC = () => {
                                 {subItem.pro && (
                                   <span
                                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${active
-                                        ? "bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300"
-                                        : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
+                                      ? "bg-brand-100 text-brand-700 dark:bg-brand-500/20 dark:text-brand-300"
+                                      : "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300"
                                       }`}
                                   >
                                     pro
@@ -368,10 +368,10 @@ const AppSidebar: React.FC = () => {
   return (
     <aside
       className={`fixed left-0 top-0 z-50 mt-16 flex h-screen flex-col border-r border-slate-200 bg-white text-slate-900 transition-all duration-300 ease-in-out dark:border-slate-800 dark:bg-slate-900 lg:mt-0 ${isExpanded || isMobileOpen
+        ? "w-[290px]"
+        : isHovered
           ? "w-[290px]"
-          : isHovered
-            ? "w-[290px]"
-            : "w-[90px]"
+          : "w-[90px]"
         } ${isMobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
@@ -386,23 +386,42 @@ const AppSidebar: React.FC = () => {
           className="flex items-center transition-opacity hover:opacity-90"
         >
           {visualExpanded ? (
-            <img
-              src="/GamersBD-logo.png"
-              alt="Logo"
-              width={150}
-              height={40}
-              className="h-auto max-h-10 w-auto"
-            />
+            <>
+              <img
+                src="/images/logo-black.png"
+                alt="Logo"
+                width={150}
+                height={40}
+                className="block h-auto max-h-10 w-auto dark:hidden"
+              />
+              <img
+                src="/images/logo-white.png"
+                alt="Logo"
+                width={150}
+                height={40}
+                className="hidden h-auto max-h-10 w-auto dark:block"
+              />
+            </>
           ) : (
-            <img
-              src="/GamersBD-logo.png"
-              alt="Logo"
-              width={36}
-              height={36}
-              className="h-9 w-9 object-contain"
-            />
+            <>
+              <img
+                src="/images/logo-black.png"
+                alt="Logo"
+                width={36}
+                height={36}
+                className="block h-9 w-9 object-contain dark:hidden"
+              />
+              <img
+                src="/images/logo-white.png"
+                alt="Logo"
+                width={36}
+                height={36}
+                className="hidden h-9 w-9 object-contain dark:block"
+              />
+            </>
           )}
         </Link>
+
       </div>
 
       {/* Nav */}
@@ -411,8 +430,8 @@ const AppSidebar: React.FC = () => {
           <div>
             <h2
               className={`mb-2 flex text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 ${!isExpanded && !isHovered
-                  ? "lg:justify-center"
-                  : "justify-start px-3"
+                ? "lg:justify-center"
+                : "justify-start px-3"
                 }`}
             >
               {visualExpanded ? "Main Menu" : <HorizontaLDots className="h-5 w-5" />}
@@ -424,8 +443,8 @@ const AppSidebar: React.FC = () => {
             <div>
               <h2
                 className={`mb-2 flex text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 ${!isExpanded && !isHovered
-                    ? "lg:justify-center"
-                    : "justify-start px-3"
+                  ? "lg:justify-center"
+                  : "justify-start px-3"
                   }`}
               >
                 {visualExpanded ? "Others" : <HorizontaLDots className="h-5 w-5" />}
