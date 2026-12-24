@@ -79,32 +79,35 @@ export default function PublicContentPage({ slug }: PublicContentPageProps) {
   }, [page]);
 
   return (
-    <main className="mx-auto min-h-[60vh] max-w-4xl px-4 py-12 sm:px-6">
-      <Link href="/" className="mb-5 inline-block text-sm text-purple-300 hover:text-purple-200">
-        {t("Home")}
-      </Link>
-      {loading ? (
-        <p className="text-gray-400">Loading...</p>
-      ) : error ? (
-        <div className="text-center text-white">
-          <h1 className="text-3xl font-bold">{error}</h1>
-          <Link href="/" className="mt-5 inline-block text-purple-300 hover:text-purple-200">
-            {t("Return home")}
-          </Link>
-        </div>
-      ) : page ? (
-        <>
-          <h1 className="mb-6 text-3xl font-bold text-white">{t(page.title)}</h1>
-          {page.status === "published" && page.content.trim() ? (
-            <article
-              className="leading-7 text-gray-300 [&_a]:text-purple-300 [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-purple-400 [&_blockquote]:pl-4 [&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:text-xl [&_h3]:font-semibold [&_li]:ml-6 [&_ol]:my-3 [&_ol]:list-decimal [&_p]:mb-4 [&_ul]:my-3 [&_ul]:list-disc"
-              dangerouslySetInnerHTML={{ __html: page.content }}
-            />
-          ) : (
-            <p className="text-gray-400">This page has not been published yet.</p>
-          )}
-        </>
-      ) : null}
-    </main>
+    <>
+      <main className="mx-auto min-h-[60vh] max-w-7xl px-4 py-12 sm:px-6">
+        <Link href="/" className="mb-5 inline-block text-sm text-purple-300 hover:text-purple-200">
+          {t("Home")}
+        </Link>
+        {loading ? (
+          <p className="text-gray-400">Loading...</p>
+        ) : error ? (
+          <div className="text-center text-white">
+            <h1 className="text-3xl font-bold">{error}</h1>
+            <Link href="/" className="mt-5 inline-block text-purple-300 hover:text-purple-200">
+              {t("Return home")}
+            </Link>
+          </div>
+        ) : page ? (
+          <>
+            <h1 className="mb-6 text-3xl font-bold text-white">{t(page.title)}</h1>
+            {page.status === "published" && page.content.trim() ? (
+              <article
+                className="leading-7 text-gray-300 [&_a]:text-purple-300 [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-purple-400 [&_blockquote]:pl-4 [&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:text-xl [&_h3]:font-semibold [&_li]:ml-6 [&_ol]:my-3 [&_ol]:list-decimal [&_p]:mb-4 [&_ul]:my-3 [&_ul]:list-disc"
+                dangerouslySetInnerHTML={{ __html: page.content }}
+              />
+            ) : (
+              <p className="text-gray-400">This page has not been published yet.</p>
+            )}
+          </>
+        ) : null}
+      </main>
+
+    </>
   );
 }

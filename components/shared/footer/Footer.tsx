@@ -81,12 +81,13 @@ const Footer = () => {
       { label: "My Account", href: "/dashboard" },
       { label: "Track Order", href: "/track-order" },
       { label: "Sign Up", href: "/auth" },
+      { label: "Contact Us", href: "/contact" },
     ],
     help: [
       { label: "FAQs", href: "/faq" },
       { label: "Terms & Conditions", href: "/terms" },
       { label: "Support", href: "/info/support" },
-      { label: "Return Policy", href: "/return-policy" },
+      { label: "Return Policy", href: "/info/returns" },
     ],
   };
 

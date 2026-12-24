@@ -443,7 +443,7 @@ export default function Header() {
               <Link
                 href="/"
                 onClick={closeAllDropdowns}
-                className="flex items-center p-0"
+                className="flex items-center p-0 me-5"
               >
                 {displayLogoSrc ? (
                   isLocalAsset ? (
