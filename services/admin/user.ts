@@ -29,6 +29,26 @@ export interface UserProfile {
 }
 
 export const userService = {
+  async changePassword(
+    token: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const response = await fetch(`${API_URL}/auth/change-password`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+
+    const data = await response.json();
+    if (!response.ok || data.success === false) {
+      throw new Error(data.message || "Failed to update password");
+    }
+  },
+
   async getProfile(token: string): Promise<UserProfile> {
     const response = await fetch(`${API_URL}/auth/profile`, {
       headers: {

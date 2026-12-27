@@ -14,6 +14,7 @@ import {
   PlusIcon,
   PencilSquareIcon,
   TrashIcon,
+  KeyIcon,
   XMarkIcon,
   CheckCircleIcon,
   XCircleIcon,
@@ -24,6 +25,7 @@ import {
 import AddUserModal from "./AddUserModal";
 import EditUserModal from "./EditUserModal";
 import DeleteUserModal from "./DeleteUserModal";
+import ChangeUserPasswordModal from "./ChangeUserPasswordModal";
 
 /* ---------------------------------------------------------------- */
 /* Helpers                                                           */
@@ -79,6 +81,7 @@ export default function UserManagement() {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
 
   // Toast
@@ -194,6 +197,21 @@ export default function UserManagement() {
     }
   };
 
+  const handleChangeUserPassword = async (newPassword: string) => {
+    if (!token || !selectedUser) {
+      throw new Error("Missing user or authentication token");
+    }
+    try {
+      await userService.setUserPassword(token, selectedUser._id, newPassword);
+      showToast("User password updated successfully", "success");
+      setPasswordModalOpen(false);
+      setSelectedUser(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to update password", "error");
+      throw err;
+    }
+  };
+
   const handleDeleteUser = async () => {
     if (!token || !selectedUser) return showToast("Missing user or token", "error");
     try {
@@ -216,6 +234,11 @@ export default function UserManagement() {
   const openDeleteModal = (user: User) => {
     setSelectedUser(user);
     setDeleteModalOpen(true);
+  };
+
+  const openPasswordModal = (user: User) => {
+    setSelectedUser(user);
+    setPasswordModalOpen(true);
   };
 
   /* ------------------ Render: Loading ------------------ */
@@ -486,6 +509,14 @@ export default function UserManagement() {
                           <td className="whitespace-nowrap px-6 py-4 text-right">
                             <div className="inline-flex items-center gap-1">
                               <button
+                                onClick={() => openPasswordModal(user)}
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-500/10"
+                                title="Change user password"
+                                aria-label={`Change password for ${user.name || user.email}`}
+                              >
+                                <KeyIcon className="h-4 w-4" />
+                              </button>
+                              <button
                                 onClick={() => openEditModal(user)}
                                 className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-500/10"
                                 title="Edit user"
@@ -537,6 +568,15 @@ export default function UserManagement() {
           setSelectedUser(null);
         }}
         onConfirm={handleDeleteUser}
+      />
+      <ChangeUserPasswordModal
+        isOpen={passwordModalOpen}
+        user={selectedUser}
+        onClose={() => {
+          setPasswordModalOpen(false);
+          setSelectedUser(null);
+        }}
+        onSave={handleChangeUserPassword}
       />
 
       <style>{`

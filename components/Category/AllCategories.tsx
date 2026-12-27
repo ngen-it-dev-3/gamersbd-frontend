@@ -17,11 +17,8 @@ import {
   Keyboard,
   Microscope,
   ArrowRight,
-  Loader2,
   Package,
-  Tag,
   TrendingUp,
-  Shield,
   Zap,
 } from "lucide-react";
 import axios from "axios";
@@ -43,7 +40,7 @@ interface Category {
 // Icon mapping based on category name
 const getCategoryIcon = (categoryName: string): React.ElementType => {
   const name = categoryName.toLowerCase();
-  
+
   const iconMap: { [key: string]: React.ElementType } = {
     gaming: Gamepad2,
     game: Gamepad2,
@@ -74,20 +71,20 @@ const getCategoryIcon = (categoryName: string): React.ElementType => {
     "adventure game": Gamepad2,
     "women gym": TrendingUp,
   };
-  
+
   for (const [key, icon] of Object.entries(iconMap)) {
     if (name.includes(key)) {
       return icon;
     }
   }
-  
-  return Package; // Default icon
+
+  return Package;
 };
 
 // Get color gradient based on category name
 const getCategoryColor = (categoryName: string): string => {
   const name = categoryName.toLowerCase();
-  
+
   const colorMap: { [key: string]: string } = {
     gaming: "from-purple-600 to-pink-600",
     "adventure game": "from-purple-600 to-pink-600",
@@ -106,52 +103,67 @@ const getCategoryColor = (categoryName: string): string => {
     sports: "from-green-600 to-teal-600",
     "women gym": "from-pink-600 to-rose-600",
   };
-  
+
   for (const [key, color] of Object.entries(colorMap)) {
     if (name.includes(key)) {
       return color;
     }
   }
-  
-  return "from-gray-600 to-gray-800";
+
+  return "from-slate-600 to-slate-800";
 };
 
 // Get placeholder image based on category
-const getCategoryImage = (categoryName: string, categoryImage: string | null): string => {
+const getCategoryImage = (
+  categoryName: string,
+  categoryImage: string | null,
+): string => {
   if (categoryImage) return categoryImage;
-  
+
   const name = categoryName.toLowerCase();
   const imageMap: { [key: string]: string } = {
     gaming: "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500",
-    "adventure game": "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500",
-    "war game": "https://images.unsplash.com/photo-1542751110-97427fec2fd0?w=500",
-    electronics: "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=500",
-    accessories: "https://images.unsplash.com/photo-1618384887929-16ec33a5efc4?w=500",
-    components: "https://images.unsplash.com/photo-1591488322449-8f3ce659d3df?w=500",
-    furniture: "https://images.unsplash.com/photo-1611072529272-b0673b789167?w=500",
-    audio: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=500",
-    mobile: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500",
-    wearables: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=500",
-    photography: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=500",
-    speakers: "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=500",
-    keyboards: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500",
-    streaming: "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500",
-    sports: "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=500",
+    "adventure game":
+      "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500",
+    "war game":
+      "https://images.unsplash.com/photo-1542751110-97427fec2fd0?w=500",
+    electronics:
+      "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=500",
+    accessories:
+      "https://images.unsplash.com/photo-1618384887929-16ec33a5efc4?w=500",
+    components:
+      "https://images.unsplash.com/photo-1591488322449-8f3ce659d3df?w=500",
+    furniture:
+      "https://images.unsplash.com/photo-1611072529272-b0673b789167?w=500",
+    audio:
+      "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=500",
+    mobile:
+      "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500",
+    wearables:
+      "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=500",
+    photography:
+      "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=500",
+    speakers:
+      "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=500",
+    keyboards:
+      "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500",
+    streaming:
+      "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500",
+    sports:
+      "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=500",
   };
-  
+
   for (const [key, image] of Object.entries(imageMap)) {
     if (name.includes(key)) {
       return image;
     }
   }
-  
+
   return "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=500";
 };
 
-// Get product count (you can replace this with an actual API call)
+// Get product count
 const getProductCount = (categoryId: string): number => {
-  // This would ideally come from an API endpoint
-  // For now, return a random number between 5 and 50
   return Math.floor(Math.random() * 45) + 5;
 };
 
@@ -161,60 +173,61 @@ const CategoryCard = ({ category }: { category: Category }) => {
   const colorGradient = getCategoryColor(category.name);
   const categoryImage = getCategoryImage(category.name, category.image);
   const productCount = category.productCount || getProductCount(category._id);
-  
-  // Generate slug from name
+
   const slug = category.name.toLowerCase().replace(/ /g, "-");
-  
+
   return (
     <Link
       href={`/category/${slug}?id=${category._id}`}
-      className="group relative bg-[#1a1a1a] rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-500 border border-gray-800/50 hover:border-purple-500/50"
+      className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-purple-400 hover:shadow-xl dark:border-gray-800/70 dark:bg-[#1a1a1a] dark:hover:border-purple-500/50 dark:hover:shadow-2xl"
     >
       {/* Background Image */}
-      <div className="absolute inset-0 opacity-10 group-hover:opacity-20 transition-opacity duration-500">
+      <div className="pointer-events-none absolute inset-0 opacity-[0.07] transition-opacity duration-500 group-hover:opacity-15 dark:opacity-10 dark:group-hover:opacity-20">
         <Image
           src={categoryImage}
           alt={category.name}
           fill
+          unoptimized
           className="object-cover"
         />
       </div>
-      
+
       {/* Content */}
-      <div className="relative p-6 z-10">
+      <div className="relative z-10 p-6">
         {/* Icon */}
-        <div className={`w-16 h-16 rounded-2xl bg-gradient-to-r ${colorGradient} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300`}>
-          <Icon className="w-8 h-8 text-white" />
+        <div
+          className={`mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-r ${colorGradient} shadow-sm transition-transform duration-300 group-hover:scale-110`}
+        >
+          <Icon className="h-7 w-7 text-white" />
         </div>
-        
+
         {/* Category Info */}
-        <h3 className="text-xl font-bold text-white mb-2 group-hover:text-purple-400 transition-colors">
+        <h3 className="mb-2 text-xl font-bold text-slate-900 transition-colors group-hover:text-purple-600 dark:text-white dark:group-hover:text-purple-400">
           {category.name}
         </h3>
-        {/* <p className="text-gray-400 text-sm mb-3 line-clamp-2">
-          {category.description || `Explore our collection of ${category.name.toLowerCase()} products. Find the best deals and latest arrivals.`}
-        </p> */}
-        
+
         {/* Level Badge */}
         {category.level === 0 && (
-          <div className="mb-2">
-            <span className="text-xs px-2 py-0.5 bg-purple-500/20 text-purple-400 rounded-full">
+          <div className="mb-3">
+            <span className="inline-block rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-500/20 dark:text-purple-300">
               Main Category
             </span>
           </div>
         )}
-        
+
         {/* Product Count */}
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-purple-400">
+        <div className="flex items-center justify-between pt-1">
+          <span className="text-xs font-semibold text-purple-700 dark:text-purple-400">
             {productCount} Products
           </span>
-          <ArrowRight className="w-4 h-4 text-gray-500 group-hover:text-purple-400 group-hover:translate-x-1 transition-all duration-300" />
+          <ArrowRight className="h-4 w-4 text-slate-400 transition-all duration-300 group-hover:translate-x-1 group-hover:text-purple-600 dark:text-gray-500 dark:group-hover:text-purple-400" />
         </div>
       </div>
-      
+
       {/* Hover Overlay */}
-      <div className={`absolute inset-0 bg-gradient-to-r ${colorGradient} opacity-0 group-hover:opacity-10 transition-opacity duration-500`} />
+      <div
+        className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${colorGradient} opacity-0 transition-opacity duration-500 group-hover:opacity-[0.04] dark:group-hover:opacity-10`}
+      />
     </Link>
   );
 };
@@ -223,23 +236,23 @@ const CategoryCard = ({ category }: { category: Category }) => {
 const SubCategoryCard = ({ category }: { category: Category }) => {
   const Icon = getCategoryIcon(category.name);
   const colorGradient = getCategoryColor(category.name);
-  const slug = category.name.toLowerCase().replace(/ /g, "-");
-  
+
   return (
     <Link
-      // href={`/category/${slug}?id=${category._id}`}
-      href={`/${category.name.toLowerCase().replace(/\s+/g, '')}/${category._id}`}
-      className="group text-center p-4 bg-[#1a1a1a] rounded-xl hover:bg-purple-600/10 transition-all duration-300 border border-gray-800/50 hover:border-purple-500/50"
+      href={`/${category.name.toLowerCase().replace(/\s+/g, "")}/${category._id}`}
+      className="group rounded-xl border border-slate-200 bg-white p-4 text-center shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-purple-400 hover:bg-purple-50/60 hover:shadow-md dark:border-gray-800/70 dark:bg-[#1a1a1a] dark:hover:border-purple-500/50 dark:hover:bg-purple-600/10"
     >
-      <div className={`w-12 h-12 rounded-xl bg-gradient-to-r ${colorGradient} flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform duration-300`}>
-        <Icon className="w-6 h-6 text-white" />
+      <div
+        className={`mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-r ${colorGradient} shadow-xs transition-transform duration-300 group-hover:scale-110`}
+      >
+        <Icon className="h-6 w-6 text-white" />
       </div>
-      <p className="text-white text-sm group-hover:text-purple-400 transition-colors">
+      <p className="text-sm font-semibold text-slate-900 transition-colors group-hover:text-purple-600 dark:text-white dark:group-hover:text-purple-400">
         {category.name}
       </p>
       {category.parent && (
-        <p className="text-xs text-gray-500 mt-1">
-          {typeof category.parent === 'object' ? category.parent.name : ''}
+        <p className="mt-1 text-xs text-slate-500 dark:text-gray-400">
+          {typeof category.parent === "object" ? category.parent.name : ""}
         </p>
       )}
     </Link>
@@ -248,16 +261,19 @@ const SubCategoryCard = ({ category }: { category: Category }) => {
 
 // Loading Skeleton
 const LoadingSkeleton = () => (
-  <div className="min-h-screen bg-[#0A0A0B] py-12 px-4">
-    <div className="max-w-7xl mx-auto">
-      <div className="text-center mb-12">
-        <div className="h-8 w-32 bg-[#1a1a1a] rounded mx-auto mb-4 animate-pulse"></div>
-        <div className="h-12 w-64 bg-[#1a1a1a] rounded mx-auto mb-4 animate-pulse"></div>
-        <div className="h-6 w-96 bg-[#1a1a1a] rounded mx-auto animate-pulse"></div>
+  <div className="min-h-screen bg-slate-50 px-4 py-12 dark:bg-[#0A0A0B]">
+    <div className="mx-auto max-w-7xl">
+      <div className="mb-12 text-center">
+        <div className="mx-auto mb-4 h-8 w-32 animate-pulse rounded bg-slate-200 dark:bg-[#1a1a1a]" />
+        <div className="mx-auto mb-4 h-12 w-64 animate-pulse rounded bg-slate-200 dark:bg-[#1a1a1a]" />
+        <div className="mx-auto h-6 w-96 animate-pulse rounded bg-slate-200 dark:bg-[#1a1a1a]" />
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {[...Array(8)].map((_, i) => (
-          <div key={i} className="bg-[#1a1a1a] rounded-2xl h-64 animate-pulse"></div>
+          <div
+            key={i}
+            className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-gray-800/50 dark:bg-[#1a1a1a]"
+          />
         ))}
       </div>
     </div>
@@ -278,24 +294,27 @@ const AllCategories = () => {
   const fetchCategories = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL || 'https://gamersbd-api.onrender.com'}/api/categories`);
-      
+      const response = await axios.get(
+        `${process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com"}/api/categories`,
+      );
+
       if (response.data.success) {
         const allCategories = response.data.data;
         setCategories(allCategories);
-        
-        // Separate parent and sub categories
-        const parents = allCategories.filter((cat: Category) => cat.level === 0);
+
+        const parents = allCategories.filter(
+          (cat: Category) => cat.level === 0,
+        );
         const subs = allCategories.filter((cat: Category) => cat.level === 1);
-        
+
         setParentCategories(parents);
         setSubCategories(subs);
       } else {
-        toast.error('Failed to load categories');
+        toast.error("Failed to load categories");
       }
     } catch (error: any) {
-      console.error('Failed to fetch categories:', error);
-      toast.error(error.response?.data?.message || 'Failed to load categories');
+      console.error("Failed to fetch categories:", error);
+      toast.error(error.response?.data?.message || "Failed to load categories");
     } finally {
       setLoading(false);
     }
@@ -306,8 +325,8 @@ const AllCategories = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0A0B] py-12 pt-8 px-4">
-      <Toaster 
+    <div className="min-h-screen bg-slate-50 px-4 py-12 pt-8 text-slate-900 transition-colors duration-300 dark:bg-[#0A0A0B] dark:text-white">
+      <Toaster
         position="bottom-right"
         toastOptions={{
           style: {
@@ -318,37 +337,40 @@ const AllCategories = () => {
           },
         }}
       />
-      
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-5 flex justify-between items-center">
-          <div className="flex items-center justify-center gap-2 text-sm mb-4">
-            <Link href="/" className="text-gray-400 hover:text-purple-400 transition-colors">
+
+      <div className="mx-auto max-w-7xl">
+        {/* Header / Breadcrumb */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm">
+            <Link
+              href="/"
+              className="font-medium text-slate-600 transition-colors hover:text-purple-600 dark:text-gray-400 dark:hover:text-purple-400"
+            >
               Home
             </Link>
-            <span className="text-gray-600">/</span>
-            <span className="text-white">All Categories</span>
+            <span className="text-slate-400 dark:text-gray-600">/</span>
+            <span className="font-semibold text-slate-900 dark:text-white">
+              All Categories
+            </span>
           </div>
         </div>
 
         {/* Main Categories Grid */}
         {parentCategories.length > 0 && (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-12">
-              {parentCategories.map((category) => (
-                <CategoryCard key={category._id} category={category} />
-              ))}
-            </div>
-          </>
+          <div className="mb-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {parentCategories.map((category) => (
+              <CategoryCard key={category._id} category={category} />
+            ))}
+          </div>
         )}
 
         {/* Sub Categories Section */}
         {subCategories.length > 0 && (
           <div className="mt-12">
-            <h2 className="text-2xl font-bold text-white mb-6">
+            <h2 className="mb-6 text-2xl font-bold text-slate-900 dark:text-white">
               Sub Categories
             </h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
               {subCategories.map((category) => (
                 <SubCategoryCard key={category._id} category={category} />
               ))}
@@ -358,33 +380,38 @@ const AllCategories = () => {
 
         {/* No Categories Message */}
         {categories.length === 0 && !loading && (
-          <div className="text-center py-12">
-            <Package className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-white mb-2">No Categories Found</h3>
-            <p className="text-gray-400">Categories will appear here once added.</p>
+          <div className="py-12 text-center">
+            <Package className="mx-auto mb-4 h-16 w-16 text-slate-400 dark:text-gray-600" />
+            <h3 className="mb-2 text-xl font-semibold text-slate-900 dark:text-white">
+              No Categories Found
+            </h3>
+            <p className="text-slate-600 dark:text-gray-400">
+              Categories will appear here once added.
+            </p>
           </div>
         )}
 
         {/* Featured Categories Banner */}
         {categories.length > 0 && (
-          <div className="mt-16 bg-gradient-to-r from-purple-600/20 via-indigo-600/20 to-purple-600/20 rounded-2xl p-8 border border-white/10">
+          <div className="mt-16 rounded-2xl border border-purple-200 bg-gradient-to-r from-purple-100/90 via-indigo-100/80 to-purple-100/90 p-8 dark:border-white/10 dark:from-purple-600/20 dark:via-indigo-600/20 dark:to-purple-600/20">
             <div className="text-center">
-              <h2 className="text-2xl font-bold text-white mb-4">
-                Can't find what you're looking for?
+              <h2 className="mb-3 text-2xl font-bold text-slate-900 dark:text-white">
+                Can&apos;t find what you&apos;re looking for?
               </h2>
-              <p className="text-gray-400 mb-6">
-                Browse our complete collection or contact our support team for assistance.
+              <p className="mx-auto mb-6 max-w-xl text-slate-600 dark:text-gray-300">
+                Browse our complete collection or contact our support team for
+                assistance.
               </p>
-              <div className="flex gap-4 justify-center flex-wrap">
+              <div className="flex flex-wrap justify-center gap-4">
                 <Link
                   href="/shop"
-                  className="px-6 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors"
+                  className="rounded-lg bg-purple-600 px-6 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-purple-500"
                 >
                   Browse All Products
                 </Link>
                 <Link
                   href="/contact"
-                  className="px-6 py-3 bg-transparent border border-purple-600 text-purple-400 hover:bg-purple-600/10 rounded-lg transition-colors"
+                  className="rounded-lg border border-purple-600 bg-white/70 px-6 py-3 text-sm font-semibold text-purple-700 transition-colors hover:bg-purple-600/10 dark:bg-transparent dark:text-purple-300"
                 >
                   Contact Support
                 </Link>

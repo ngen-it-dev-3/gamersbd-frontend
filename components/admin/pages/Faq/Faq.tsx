@@ -285,9 +285,6 @@ export default function Faq() {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={() => void fetchFAQs()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
-                  <ArrowPathIcon className="h-4 w-4" /> Refresh
-                </button>
                 <button onClick={exportToCSV} className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-medium text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                   <DocumentArrowDownIcon className="h-4 w-4" /> Export CSV
                 </button>

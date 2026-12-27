@@ -280,13 +280,13 @@ const TermsAndConditionsPage = () => {
                 )}
               </p>
               <div className="flex flex-col gap-2 pt-2 text-sm">
-                <a
+                <Link
                   href={`mailto:${supportEmail}`}
                   className="inline-flex items-center gap-2 font-medium text-[var(--storefront-accent)] hover:underline"
                 >
                   <Mail className="h-4 w-4 shrink-0" />
                   <span>{supportEmail}</span>
-                </a>
+                </Link>
                 <span
                   style={{ color: isDark ? "#94a3b8" : "#475569" }}
                   className="inline-flex items-start gap-2 text-xs sm:text-sm"

@@ -1,4 +1,5 @@
 import { ArrowUpRight, Sparkles, Gamepad2 } from "lucide-react";
+import Link from "next/link";
 
 export default function SidebarWidget() {
   return (
@@ -37,7 +38,7 @@ export default function SidebarWidget() {
       </p>
 
       {/* CTA */}
-      <a
+      <Link
         href="/"
         target="_blank"
         rel="nofollow noopener noreferrer"
@@ -55,7 +56,7 @@ export default function SidebarWidget() {
           className="h-3.5 w-3.5 transition-transform duration-200 group-hover/btn:-translate-y-0.5 group-hover/btn:translate-x-0.5"
           strokeWidth={2.5}
         />
-      </a>
+      </Link>
     </div>
   );
 }

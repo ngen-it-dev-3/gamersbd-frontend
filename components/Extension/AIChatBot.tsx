@@ -46,6 +46,9 @@ import {
   isKidsTrackingContext,
 } from "@/services/trackingClient";
 
+
+const FALLBACK_IMAGE = "/images/fallback/fallback-product.jpeg";
+
 interface Message {
   id: string;
   role: "user" | "assistant";
@@ -293,10 +296,10 @@ function isActionLink(value: unknown): value is AssistantActionLink {
         ((link.action as Record<string, unknown>).type === "add-to-cart" &&
           typeof (link.action as Record<string, unknown>).productId === "string" ||
           (link.action as Record<string, unknown>).type === "add-bundle" &&
-            Array.isArray((link.action as Record<string, unknown>).productIds) &&
-            ((link.action as Record<string, unknown>).productIds as unknown[]).every(
-              (id) => typeof id === "string",
-            )))) &&
+          Array.isArray((link.action as Record<string, unknown>).productIds) &&
+          ((link.action as Record<string, unknown>).productIds as unknown[]).every(
+            (id) => typeof id === "string",
+          )))) &&
     (link.variant === undefined ||
       link.variant === "primary" ||
       link.variant === "secondary")
@@ -328,11 +331,11 @@ function readStoredMessages(value: string): Message[] | undefined {
       : undefined,
     intent:
       message.intent === "product" ||
-      message.intent === "offer" ||
-      message.intent === "navigation" ||
-      message.intent === "faq" ||
-      message.intent === "greeting" ||
-      message.intent === "fallback"
+        message.intent === "offer" ||
+        message.intent === "navigation" ||
+        message.intent === "faq" ||
+        message.intent === "greeting" ||
+        message.intent === "fallback"
         ? message.intent
         : undefined,
     productIds: Array.isArray(message.productIds)
@@ -340,8 +343,8 @@ function readStoredMessages(value: string): Message[] | undefined {
       : undefined,
     comparison:
       Array.isArray(message.comparison) &&
-      message.comparison.length === 2 &&
-      message.comparison.every((id) => typeof id === "string")
+        message.comparison.length === 2 &&
+        message.comparison.every((id) => typeof id === "string")
         ? [message.comparison[0], message.comparison[1]]
         : undefined,
     unmatched: message.unmatched === true,
@@ -353,12 +356,12 @@ function logUnmatchedQuery(query: string): void {
     const current = JSON.parse(localStorage.getItem(MISS_LOG_KEY) || "[]");
     const previous = Array.isArray(current)
       ? current.filter(
-          (entry): entry is { query: string; at: string } =>
-            Boolean(entry) &&
-            typeof entry === "object" &&
-            typeof entry.query === "string" &&
-            typeof entry.at === "string",
-        )
+        (entry): entry is { query: string; at: string } =>
+          Boolean(entry) &&
+          typeof entry === "object" &&
+          typeof entry.query === "string" &&
+          typeof entry.at === "string",
+      )
       : [];
     localStorage.setItem(
       MISS_LOG_KEY,
@@ -420,6 +423,8 @@ function AssistantProductCard({
     action: { type: "add-to-cart", productId: product.id },
   };
 
+  const [imgSrc, setImgSrc] = useState(product.images?.[0] || FALLBACK_IMAGE);
+
   return (
     <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-2.5 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
       <div className="flex gap-2.5">
@@ -431,12 +436,17 @@ function AssistantProductCard({
         >
           {product.images?.[0] ? (
             <Image
-              src={product.images[0]}
-              alt=""
+              src={imgSrc}
+              alt={product.name || "Product image"}
               width={64}
               height={64}
               unoptimized
               className="h-full w-full object-cover"
+              onError={() => {
+                if (imgSrc !== FALLBACK_IMAGE) {
+                  setImgSrc(FALLBACK_IMAGE);
+                }
+              }}
             />
           ) : (
             <Package size={22} className="text-slate-500" aria-hidden="true" />
@@ -454,11 +464,10 @@ function AssistantProductCard({
             {formatBdt(product.discountedPrice ?? product.price)}
           </p>
           <p
-            className={`mt-0.5 text-[10px] ${
-              product.inStock
+            className={`mt-0.5 text-[10px] ${product.inStock
                 ? "text-emerald-700 dark:text-emerald-300"
                 : "text-rose-700 dark:text-rose-300"
-            }`}
+              }`}
           >
             {stockLabel}
           </p>
@@ -627,7 +636,7 @@ export function AIChatBot({
       .sort(
         (first, second) =>
           (first.discountedPrice ?? first.price) -
-            (second.discountedPrice ?? second.price) ||
+          (second.discountedPrice ?? second.price) ||
           first.name.localeCompare(second.name),
       )
       .slice(0, 3);
@@ -665,7 +674,7 @@ export function AIChatBot({
         (first, second) =>
           second.discountPercent - first.discountPercent ||
           (first.discountedPrice ?? first.price) -
-            (second.discountedPrice ?? second.price),
+          (second.discountedPrice ?? second.price),
       )
       .slice(0, 3);
   }, [catalog, cartProductIds]);
@@ -684,10 +693,10 @@ export function AIChatBot({
     () =>
       input.trim().length >= 2
         ? getAssistantAutocomplete(
-            input,
-            catalog,
-            filterCategory || undefined,
-          )
+          input,
+          catalog,
+          filterCategory || undefined,
+        )
         : [],
     [catalog, filterCategory, input],
   );
@@ -695,14 +704,14 @@ export function AIChatBot({
   const setupBundleLink: AssistantActionLink | undefined =
     setupProducts.length > 0
       ? {
-          label: copy.addBundle,
-          to: "/cart",
-          variant: "primary",
-          action: {
-            type: "add-bundle",
-            productIds: setupProducts.map((product) => product.id),
-          },
-        }
+        label: copy.addBundle,
+        to: "/cart",
+        variant: "primary",
+        action: {
+          type: "add-bundle",
+          productIds: setupProducts.map((product) => product.id),
+        },
+      }
       : undefined;
 
   useEffect(() => {
@@ -843,13 +852,13 @@ export function AIChatBot({
     const links =
       reply.unmatched && missesBefore >= 1
         ? [
-            ...(reply.links || []),
-            {
-              label: language === "bn" ? "সাপোর্টে যোগাযোগ" : "Contact support",
-              to: "/contact",
-              variant: "primary" as const,
-            },
-          ]
+          ...(reply.links || []),
+          {
+            label: language === "bn" ? "সাপোর্টে যোগাযোগ" : "Contact support",
+            to: "/contact",
+            variant: "primary" as const,
+          },
+        ]
         : reply.links;
     const assistantMessage: Message = {
       id: createMessageId(),
@@ -1110,9 +1119,9 @@ export function AIChatBot({
     { label: language === "bn" ? "আমার অর্ডার" : "My orders", href: "/dashboard/orders" },
     ...(currentCategory
       ? [{
-          label: language === "bn" ? "বর্তমান স্টোর" : "Current store",
-          href: `/${currentCategory}/shop`,
-        }]
+        label: language === "bn" ? "বর্তমান স্টোর" : "Current store",
+        href: `/${currentCategory}/shop`,
+      }]
       : []),
   ];
 
@@ -1251,15 +1260,14 @@ export function AIChatBot({
                 const comparison =
                   message.comparison && products.length >= 2
                     ? products.filter((product) =>
-                        message.comparison?.includes(product.id),
-                      )
+                      message.comparison?.includes(product.id),
+                    )
                     : [];
                 return (
                   <div
                     key={message.id}
-                    className={`flex gap-2 ${
-                      message.role === "user" ? "justify-end" : "justify-start"
-                    }`}
+                    className={`flex gap-2 ${message.role === "user" ? "justify-end" : "justify-start"
+                      }`}
                   >
                     {message.role === "assistant" && (
                       <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-orange-100 dark:bg-orange-950">
@@ -1267,11 +1275,10 @@ export function AIChatBot({
                       </div>
                     )}
                     <div
-                      className={`min-w-0 rounded-2xl border px-3 py-2 ${
-                        message.role === "user"
+                      className={`min-w-0 rounded-2xl border px-3 py-2 ${message.role === "user"
                           ? "max-w-[82%] border-orange-600 bg-orange-600 text-white"
                           : "max-w-[94%] border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                      }`}
+                        }`}
                     >
                       <p className="whitespace-pre-wrap text-xs">{message.content}</p>
                       {comparison.length === 2 && (
@@ -1302,11 +1309,10 @@ export function AIChatBot({
                               key={`${link.to}-${link.label}`}
                               href={link.to}
                               onClick={() => setIsOpen(false)}
-                              className={`rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
-                                link.variant === "primary"
+                              className={`rounded-full border px-2.5 py-1 text-[10px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${link.variant === "primary"
                                   ? "border-orange-600 bg-orange-600 text-white hover:bg-orange-700 dark:border-orange-500 dark:bg-orange-600 dark:hover:bg-orange-500"
                                   : "border-slate-300 bg-white text-slate-800 hover:border-orange-500 hover:text-orange-700 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-orange-400 dark:hover:text-orange-300"
-                              }`}
+                                }`}
                             >
                               {link.label} →
                             </Link>
@@ -1498,8 +1504,8 @@ export function AIChatBot({
                           ? copy.warrantyGuidance
                           : returnReason === "damaged"
                             ? (language === "bn"
-                                ? "ক্ষতিগ্রস্ত বা ভুল পণ্য ২৪ ঘণ্টার মধ্যে জানান। সহায়তার জন্য অর্ডার নম্বর ও ছবি/আনবক্সিং ভিডিও প্রস্তুত রাখুন।"
-                                : "Report a damaged or incorrect item within 24 hours. Keep your order number and photos or an unboxing video ready for support.")
+                              ? "ক্ষতিগ্রস্ত বা ভুল পণ্য ২৪ ঘণ্টার মধ্যে জানান। সহায়তার জন্য অর্ডার নম্বর ও ছবি/আনবক্সিং ভিডিও প্রস্তুত রাখুন।"
+                              : "Report a damaged or incorrect item within 24 hours. Keep your order number and photos or an unboxing video ready for support.")
                             : copy.returnGuidance}
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -1759,11 +1765,10 @@ export function AIChatBot({
                   onClick={startVoiceInput}
                   aria-label={isListening ? (language === "bn" ? "কণ্ঠ ইনপুট বন্ধ করুন" : "Stop voice input") : copy.voice}
                   title={copy.voicePrivacy}
-                  className={`rounded-xl border p-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
-                    isListening
+                  className={`rounded-xl border p-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${isListening
                       ? "border-orange-500 bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200"
                       : "border-slate-300 bg-slate-100 text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-                  }`}
+                    }`}
                 >
                   <Mic size={18} aria-hidden="true" />
                 </button>

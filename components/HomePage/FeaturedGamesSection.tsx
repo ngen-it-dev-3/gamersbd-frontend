@@ -155,7 +155,7 @@ export default function DynamicCategorySection({
         </div>
 
         {/* Category Filter Tabs */}
-        <div
+        {/* <div
           role="tablist"
           aria-label="Categories"
           className="flex items-center gap-2 overflow-x-auto pb-3 mb-6"
@@ -197,7 +197,7 @@ export default function DynamicCategorySection({
               </button>
             );
           })}
-        </div>
+        </div> */}
 
         {/* Category Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">

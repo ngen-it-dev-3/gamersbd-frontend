@@ -240,6 +240,25 @@ export const userService = {
     }
   },
 
+  async setUserPassword(token: string, id: string, newPassword: string): Promise<void> {
+    if (!token) throw new Error("No authentication token provided");
+    if (!id) throw new Error("User ID is required");
+
+    const response = await fetch(`${API_URL}/users/${id}/password`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ newPassword }),
+    });
+    const data = await response.json();
+
+    if (!response.ok || data.success === false) {
+      throw new Error(data.message || "Failed to update password");
+    }
+  },
+
   // Delete user (admin only)
   async deleteUser(token: string, id: string): Promise<void> {
     try {

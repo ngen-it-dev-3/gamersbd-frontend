@@ -4,7 +4,9 @@ import PageMeta from "../components/common/PageMeta";
 import UserMetaCard from "../components/UserProfile/UserMetaCard";
 import UserInfoCard from "../components/UserProfile/UserInfoCard";
 import UserAddressCard from "../components/UserProfile/UserAddressCard";
+import ChangeOwnPasswordModal from "../components/UserProfile/ChangeOwnPasswordModal";
 import { userService, UserProfile } from "@/services/admin/user";
+import { KeyRound } from "lucide-react";
 import {
   ArrowPathIcon,
   ExclamationCircleIcon,
@@ -20,6 +22,7 @@ export default function UserProfiles() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
   useEffect(() => {
     if (token) void fetchProfile();
@@ -102,17 +105,29 @@ export default function UserProfiles() {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
         <div className="mx-auto container p-4 sm:p-6 lg:p-8">
           {/* Header */}
-          <header className="mb-8">
-            <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
-              <UserCircleIcon className="h-3.5 w-3.5" />
-              Account
+          <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                <UserCircleIcon className="h-3.5 w-3.5" />
+                Account
+              </div>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                My Profile
+              </h1>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Manage your personal information, contact details, and address.
+              </p>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-              My Profile
-            </h1>
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Manage your personal information, contact details, and address.
-            </p>
+            {token && (
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(true)}
+                className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 sm:self-auto"
+              >
+                <KeyRound className="h-4 w-4" />
+                Change Password
+              </button>
+            )}
           </header>
 
           {/* Existing Cards (auto-styled if they use your design system) */}
@@ -123,6 +138,13 @@ export default function UserProfiles() {
           </div>
         </div>
       </div>
+      {token && (
+        <ChangeOwnPasswordModal
+          isOpen={passwordModalOpen}
+          token={token}
+          onClose={() => setPasswordModalOpen(false)}
+        />
+      )}
     </>
   );
 }

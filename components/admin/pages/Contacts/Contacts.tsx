@@ -10,7 +10,6 @@ import {
   MagnifyingGlassIcon,
   DocumentArrowDownIcon,
   ArrowPathIcon,
-  CheckBadgeIcon,
   XMarkIcon,
   ArrowRightIcon,
   ChatBubbleLeftRightIcon,
@@ -346,12 +345,6 @@ const Contacts = () => {
               >
                 <DocumentArrowDownIcon className="h-4 w-4" /> Export CSV
               </button>
-              <button
-                onClick={() => void fetchContacts()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                <ArrowPathIcon className="h-4 w-4" /> Refresh
-              </button>
             </div>
           </header>
 
@@ -605,7 +598,7 @@ const Contacts = () => {
               )}
 
               {/* Reply Box */}
-              {selectedContact.status !== "replied" && (
+              {/* {selectedContact.status !== "replied" && (
                 <div className="border-t border-slate-200 pt-6 dark:border-slate-800">
                   <h4 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
                     Reply to {selectedContact.name}
@@ -615,7 +608,7 @@ const Contacts = () => {
                     setIsDrawerOpen(false);
                   }} />
                 </div>
-              )}
+              )} */}
             </div>
 
             {/* Footer Actions */}

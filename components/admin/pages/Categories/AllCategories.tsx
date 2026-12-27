@@ -34,6 +34,7 @@ import {
 import EditCategoryModal from "../../components/categories/EditCategoryModal";
 import AddCategoryModal from "../../components/categories/AddCategoryModal";
 import DeleteCategoryModal from "../../components/categories/DeleteCategoryModal";
+import Link from "next/link";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -481,12 +482,12 @@ const AllCategories: React.FC = () => {
           <nav aria-label="Breadcrumb">
             <ol className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
               <li>
-                <a
+                <Link
                   href="/admin/dashboard"
                   className="flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <HomeIcon className="h-3.5 w-3.5" /> Dashboard
-                </a>
+                </Link>
               </li>
               <li className="text-slate-300 dark:text-slate-600">/</li>
               <li

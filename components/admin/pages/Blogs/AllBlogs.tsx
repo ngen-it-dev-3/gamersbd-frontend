@@ -13,7 +13,6 @@ import {
   DocumentPlusIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
-  ArrowPathIcon,
   DocumentTextIcon,
   CheckCircleIcon,
   StarIcon,
@@ -419,7 +418,7 @@ const AllBlogs: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
+            {/* <button
               type="button"
               onClick={() => setRefetchKey((k) => k + 1)}
               disabled={loading}
@@ -431,7 +430,7 @@ const AllBlogs: React.FC = () => {
                 className={`h-4 w-4 text-cyan-600 dark:text-cyan-400 ${loading ? "animate-spin" : ""
                   }`}
               />
-            </button>
+            </button> */}
 
             <Button
               onClick={() => setIsCreateModalOpen(true)}
@@ -564,16 +563,6 @@ const AllBlogs: React.FC = () => {
 
                       <td className="whitespace-nowrap px-5 py-4">
                         <div className="flex items-center gap-1.5">
-                          <a
-                            href={`/news/${blog.slug}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            aria-label="View blog"
-                            title="View blog"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
-                          >
-                            <EyeIcon className="h-4 w-4" />
-                          </a>
                           <button
                             type="button"
                             onClick={() => openEditModal(blog)}

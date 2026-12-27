@@ -41,6 +41,34 @@ import {
   setTrackingCategoryContext,
 } from "@/services/trackingClient";
 
+/* ------------------------------------------------------------------ */
+/* Types                                                               */
+/* ------------------------------------------------------------------ */
+
+interface ProductCategoryObject {
+  _id: string;
+  name: string;
+  slug?: string;
+  parent?: { slug?: string; parent?: { slug?: string } };
+}
+
+interface ProductVariant {
+  _id: string;
+  label?: string;
+  sku?: string;
+  attributes?: Array<{ name: string; value: string }>;
+  price?: number;
+  discountPrice?: number;
+  stock: number;
+  image?: string;
+  isActive?: boolean;
+}
+
+interface ProductBrandObject {
+  _id?: string;
+  name?: string;
+}
+
 interface Product {
   _id: string;
   name: string;
@@ -51,36 +79,19 @@ interface Product {
   image?: string;
   images?: unknown[];
   videos?: string[];
-  category:
-    | string
-    | {
-        _id: string;
-        name: string;
-        slug?: string;
-        parent?: { slug?: string; parent?: { slug?: string } };
-      };
+  category: string | ProductCategoryObject;
   stock: number;
   inStock: boolean;
   currency?: string;
   warrantyMonths?: number;
   specifications?: Record<string, unknown>;
-  variants?: Array<{
-    _id: string;
-    label?: string;
-    sku?: string;
-    attributes?: Array<{ name: string; value: string }>;
-    price?: number;
-    discountPrice?: number;
-    stock: number;
-    image?: string;
-    isActive?: boolean;
-  }>;
+  variants?: ProductVariant[];
   rating?: number;
   reviews?: number;
   platform?: string[];
   tags?: string[];
   slug?: string;
-  brand?: string | { _id?: string; name?: string };
+  brand?: string | ProductBrandObject;
   sku?: string;
 }
 
@@ -105,8 +116,19 @@ interface Review {
   updatedAt?: string;
 }
 
+interface BrandApiItem {
+  _id?: string;
+  name?: string;
+  title?: string;
+}
+
+/* ------------------------------------------------------------------ */
+/* Helpers                                                             */
+/* ------------------------------------------------------------------ */
+
 const FALLBACK_IMAGE = NO_IMAGE_FALLBACK;
-const formatProductPrice = (price: number, currency = "BDT") =>
+
+const formatProductPrice = (price: number, currency = "BDT"): string =>
   new Intl.NumberFormat("en-BD", {
     style: "currency",
     currency,
@@ -195,7 +217,10 @@ const convertToImageSrc = (input: unknown, apiUrl: string): string | null => {
   return `${cleanBase}/${cleanPath}`;
 };
 
-const getProductGallery = (product: Product | null, apiUrl: string): string[] => {
+const getProductGallery = (
+  product: Product | null,
+  apiUrl: string
+): string[] => {
   if (!product) return [FALLBACK_IMAGE];
 
   const list: string[] = [];
@@ -208,13 +233,19 @@ const getProductGallery = (product: Product | null, apiUrl: string): string[] =>
   pushUnique(convertToImageSrc(product.mainImage, apiUrl));
 
   if (Array.isArray(product.images)) {
-    product.images.forEach((item) => pushUnique(convertToImageSrc(item, apiUrl)));
+    product.images.forEach((item) =>
+      pushUnique(convertToImageSrc(item, apiUrl))
+    );
   }
 
   pushUnique(convertToImageSrc(product.image, apiUrl));
 
   return list.length > 0 ? list : [FALLBACK_IMAGE];
 };
+
+/* ------------------------------------------------------------------ */
+/* Component                                                           */
+/* ------------------------------------------------------------------ */
 
 const ProductDetails = () => {
   const params = useParams();
@@ -245,13 +276,16 @@ const ProductDetails = () => {
   const [isSharing, setIsSharing] = useState(false);
   const [isAddingToWishlist, setIsAddingToWishlist] = useState(false);
   const [wishlistItemId, setWishlistItemId] = useState<string | null>(null);
-  const [comparedProductIds, setComparedProductIdsState] = useState<string[]>([]);
+  const [comparedProductIds, setComparedProductIdsState] = useState<string[]>(
+    []
+  );
+  const [brandNameMap, setBrandNameMap] = useState<Record<string, string>>({});
 
   const productId = params?.id as string;
   const API_URL =
     process.env.NEXT_PUBLIC_API_URL || "https://gamersbd-api.onrender.com";
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string): string => {
     const date = new Date(dateString);
     const now = new Date();
     const diffMs = now.getTime() - date.getTime();
@@ -271,25 +305,36 @@ const ProductDetails = () => {
     return date.toLocaleDateString();
   };
 
-  const gallery = useMemo(() => getProductGallery(product, API_URL), [product, API_URL]);
-  const selectedVariant = useMemo(
-    () => product?.variants?.find((variant) => variant._id === selectedVariantId) || null,
-    [product?.variants, selectedVariantId],
+  const gallery = useMemo(
+    () => getProductGallery(product, API_URL),
+    [product, API_URL]
   );
+
+  const selectedVariant = useMemo(
+    () =>
+      product?.variants?.find((variant) => variant._id === selectedVariantId) ||
+      null,
+    [product?.variants, selectedVariantId]
+  );
+
   const availableStock = selectedVariant?.stock ?? product?.stock ?? 0;
+
   const mainImgSrc =
-    (selectedVariant?.image && convertToImageSrc(selectedVariant.image, API_URL)) ||
+    (selectedVariant?.image &&
+      convertToImageSrc(selectedVariant.image, API_URL)) ||
     gallery[selectedImage] ||
     gallery[0] ||
     FALLBACK_IMAGE;
 
   const originalPrice = useMemo(
     () => Number(selectedVariant?.price ?? product?.price ?? 0),
-    [product?.price, selectedVariant],
+    [product?.price, selectedVariant]
   );
+
   const selectedDiscountPrice =
     selectedVariant?.discountPrice ??
     (selectedVariant?.price == null ? product?.discountPrice : undefined);
+
   const hasDiscount = useMemo(
     () =>
       typeof selectedDiscountPrice === "number" &&
@@ -297,10 +342,12 @@ const ProductDetails = () => {
       selectedDiscountPrice < originalPrice,
     [selectedDiscountPrice, originalPrice]
   );
+
   const finalPrice = useMemo(
     () => (hasDiscount ? selectedDiscountPrice! : originalPrice),
     [hasDiscount, selectedDiscountPrice, originalPrice]
   );
+
   const discount = useMemo(() => {
     if (!hasDiscount || originalPrice <= 0) return 0;
     return Math.round(((originalPrice - finalPrice) / originalPrice) * 100);
@@ -327,15 +374,76 @@ const ProductDetails = () => {
     if (typeof product.brand === "object") {
       return product.brand.name || "";
     }
-    return product.brand;
-  }, [product]);
+    return brandNameMap[product.brand] || "";
+  }, [product, brandNameMap]);
 
-  // Fetch product details
+  /* ----------------------------- Effects ---------------------------- */
+
+  // Fetch brand name when product.brand is a string ID
+  useEffect(() => {
+    if (!product?.brand) return;
+    if (typeof product.brand === "object") return;
+
+    const brandId = product.brand as string;
+    if (brandNameMap[brandId]) return;
+
+    let active = true;
+    const controller = new AbortController();
+
+    const fetchBrand = async (): Promise<void> => {
+      try {
+        const res = await axios.get(`${API_URL}/api/brands/${brandId}`, {
+          signal: controller.signal,
+        });
+        if (!active) return;
+
+        const data = (res.data?.data ?? res.data) as BrandApiItem | undefined;
+        const name = data?.name || data?.title || "";
+        if (name) {
+          setBrandNameMap((prev) => ({ ...prev, [brandId]: name }));
+        }
+      } catch (err: unknown) {
+        const axiosErr = err as { name?: string };
+        if (
+          axiosErr?.name === "CanceledError" ||
+          axiosErr?.name === "AbortError"
+        ) {
+          return;
+        }
+
+        try {
+          const listRes = await axios.get(`${API_URL}/api/brands`, {
+            signal: controller.signal,
+          });
+          if (!active) return;
+
+          const raw = listRes.data?.data ?? listRes.data;
+          const list: BrandApiItem[] = Array.isArray(raw) ? raw : [];
+
+          const found = list.find((b) => b._id === brandId);
+          if (found?.name) {
+            setBrandNameMap((prev) => ({ ...prev, [brandId]: found.name! }));
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    void fetchBrand();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [product?.brand, API_URL, brandNameMap]);
+
+  // Fetch product
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
 
-    const fetchProduct = async () => {
+    const fetchProduct = async (): Promise<void> => {
       if (!productId) return;
 
       try {
@@ -347,8 +455,9 @@ const ProductDetails = () => {
         if (!active) return;
 
         if (response.data?.success && response.data?.data) {
-          const productData = response.data.data;
+          const productData = response.data.data as Product;
           const stockCount = Number(productData.stock ?? 0);
+
           setProduct({
             ...productData,
             inStock:
@@ -356,12 +465,13 @@ const ProductDetails = () => {
                 ? productData.inStock
                 : stockCount > 0,
           });
+
           const firstActiveVariant = Array.isArray(productData.variants)
             ? productData.variants.find(
-                (variant: { _id?: string; isActive?: boolean }) =>
-                  variant.isActive !== false,
-              )
+              (variant) => variant.isActive !== false
+            )
             : undefined;
+
           setSelectedVariantId(firstActiveVariant?._id || "");
           setSelectedImage(0);
           setQuantity(1);
@@ -370,23 +480,27 @@ const ProductDetails = () => {
           toast.error("Product not found");
           router.push("/shop");
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const err = error as {
+          name?: string;
+          response?: { data?: { message?: string } };
+        };
         if (
-          error?.name === "CanceledError" ||
-          error?.name === "AbortError" ||
+          err?.name === "CanceledError" ||
+          err?.name === "AbortError" ||
           !active
         ) {
           return;
         }
         console.error("Failed to fetch product:", error);
-        toast.error(error.response?.data?.message || "Failed to load product");
+        toast.error(err.response?.data?.message || "Failed to load product");
         router.push("/shop");
       } finally {
         if (active) setLoading(false);
       }
     };
 
-    fetchProduct();
+    void fetchProduct();
 
     return () => {
       active = false;
@@ -399,7 +513,7 @@ const ProductDetails = () => {
     let active = true;
     const controller = new AbortController();
 
-    const fetchRelatedProducts = async () => {
+    const fetchRelatedProducts = async (): Promise<void> => {
       if (!product?._id) return;
 
       try {
@@ -419,8 +533,8 @@ const ProductDetails = () => {
           if (!active) return;
 
           if (response.data?.success && Array.isArray(response.data?.data)) {
-            const related = response.data.data.filter(
-              (p: Product) => p._id !== product._id
+            const related = (response.data.data as Product[]).filter(
+              (p) => p._id !== product._id
             );
             if (related.length > 0) {
               setRelatedProducts(related.slice(0, 4));
@@ -441,15 +555,16 @@ const ProductDetails = () => {
           Array.isArray(fallbackResponse.data?.data)
         ) {
           setRelatedProducts(
-            fallbackResponse.data.data
-              .filter((p: Product) => p._id !== product._id)
+            (fallbackResponse.data.data as Product[])
+              .filter((p) => p._id !== product._id)
               .slice(0, 4)
           );
         }
-      } catch (error: any) {
+      } catch (error: unknown) {
+        const err = error as { name?: string };
         if (
-          error?.name !== "CanceledError" &&
-          error?.name !== "AbortError" &&
+          err?.name !== "CanceledError" &&
+          err?.name !== "AbortError" &&
           active
         ) {
           console.error("Failed to fetch related products:", error);
@@ -458,7 +573,7 @@ const ProductDetails = () => {
       }
     };
 
-    fetchRelatedProducts();
+    void fetchRelatedProducts();
 
     return () => {
       active = false;
@@ -466,8 +581,8 @@ const ProductDetails = () => {
     };
   }, [product, API_URL]);
 
-  // Fetch reviews when reviews tab is active
-  const fetchReviews = useCallback(async () => {
+  // Fetch reviews
+  const fetchReviews = useCallback(async (): Promise<void> => {
     if (!product?._id) return;
 
     setIsLoadingReviews(true);
@@ -479,19 +594,21 @@ const ProductDetails = () => {
 
       if (response.data?.success) {
         const reviewsData: Review[] = Array.isArray(response.data.data)
-          ? response.data.data
+          ? (response.data.data as Review[])
           : [];
         const uniqueReviews = reviewsData.filter(
           (review, index, self) =>
-            review._id && self.findIndex((r) => r._id === review._id) === index
+            review._id &&
+            self.findIndex((r) => r._id === review._id) === index
         );
         setReviews(uniqueReviews);
       } else {
         setReviews([]);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { status?: number } };
       console.error("Failed to fetch reviews:", error);
-      if (error.response?.status !== 404) {
+      if (err.response?.status !== 404) {
         toast.error("Failed to load reviews. Please try again later.");
       }
       setReviews([]);
@@ -502,7 +619,7 @@ const ProductDetails = () => {
 
   useEffect(() => {
     if (product?._id && activeTab === "reviews") {
-      fetchReviews();
+      void fetchReviews();
     }
   }, [product?._id, activeTab, fetchReviews]);
 
@@ -522,33 +639,40 @@ const ProductDetails = () => {
       return;
     }
 
-    const item = wishlist.items?.find(
-      (wItem: any) => wItem.product?._id === product._id
-    );
+    type WishlistItemShape = {
+      _id?: string;
+      product?: { _id?: string };
+    };
+
+    const items = (wishlist.items ?? []) as WishlistItemShape[];
+    const item = items.find((wItem) => wItem.product?._id === product._id);
+
     setIsWishlisted(!!item);
     setWishlistItemId(item?._id || null);
   }, [wishlist, product]);
 
   useEffect(() => {
     if (!product?._id || typeof window === "undefined") return;
-    const categorySlug = getTrackingCategorySlug(product.category);
-    setTrackingCategoryContext(categorySlug);
+    const slug = getTrackingCategorySlug(product.category);
+    setTrackingCategoryContext(slug);
     return () => setTrackingCategoryContext(undefined);
   }, [product?._id, product?.category]);
 
   useEffect(() => {
     if (!product?._id || typeof window === "undefined") return;
     try {
-      const categorySlug =
-        typeof product.category === "object" ? product.category.slug : undefined;
-      addRecentlyViewedProduct(product._id, pathname, categorySlug);
+      const slug =
+        typeof product.category === "object"
+          ? product.category.slug
+          : undefined;
+      addRecentlyViewedProduct(product._id, pathname, slug);
       void recordTrackingEvent({
         eventType: "product_view",
         pathname,
-        categorySlug,
+        categorySlug: slug,
         productId: product._id,
       }).catch((error: unknown) =>
-        console.error("Could not record product view:", error),
+        console.error("Could not record product view:", error)
       );
     } catch (error) {
       console.error("Could not save recently viewed products:", error);
@@ -559,9 +683,12 @@ const ProductDetails = () => {
     setComparedProductIdsState(getComparedProductIds());
   }, []);
 
-  const toggleProductComparison = () => {
+  /* ----------------------------- Handlers --------------------------- */
+
+  const toggleProductComparison = (): void => {
     if (!product?._id) return;
     const currentIds = getComparedProductIds();
+
     if (currentIds.includes(product._id)) {
       const nextIds = currentIds.filter((id) => id !== product._id);
       setComparedProductIds(nextIds);
@@ -569,25 +696,31 @@ const ProductDetails = () => {
       toast.success("Removed from comparison");
       return;
     }
+
     if (currentIds.length >= MAX_COMPARE_PRODUCTS) {
-      toast.error("You can compare up to 4 products. Remove one to add another.");
+      toast.error(
+        "You can compare up to 4 products. Remove one to add another."
+      );
       return;
     }
+
     const nextIds = [...currentIds, product._id];
     setComparedProductIds(nextIds);
     setComparedProductIdsState(nextIds);
+
     void recordTrackingEvent({
       eventType: "compare",
       pathname,
       categorySlug: getTrackingCategorySlug(product.category),
       productId: product._id,
     }).catch((error: unknown) =>
-      console.error("Could not record product comparison:", error),
+      console.error("Could not record product comparison:", error)
     );
+
     toast.success("Added to comparison");
   };
 
-  const increaseQuantity = useCallback(() => {
+  const increaseQuantity = useCallback((): void => {
     if (!product) return;
     if (quantity < availableStock) {
       setQuantity((prev) => prev + 1);
@@ -596,13 +729,13 @@ const ProductDetails = () => {
     }
   }, [product, quantity, availableStock]);
 
-  const decreaseQuantity = useCallback(() => {
+  const decreaseQuantity = useCallback((): void => {
     if (quantity > 1) {
       setQuantity((prev) => prev - 1);
     }
   }, [quantity]);
 
-  const handleAddToWishlist = async () => {
+  const handleAddToWishlist = async (): Promise<void> => {
     if (!product?._id) {
       toast.error("Product not available");
       return;
@@ -631,26 +764,34 @@ const ProductDetails = () => {
             categorySlug: getTrackingCategorySlug(product.category),
             productId: product._id,
           }).catch((error: unknown) =>
-            console.error("Could not record wishlist event:", error),
+            console.error("Could not record wishlist event:", error)
           );
+
           setIsWishlisted(true);
-          const newItem = wishlist?.items?.find(
-            (item: any) => item.product?._id === product._id
+
+          type WishlistItemShape = {
+            _id?: string;
+            product?: { _id?: string };
+          };
+          const items = (wishlist?.items ?? []) as WishlistItemShape[];
+          const newItem = items.find(
+            (item) => item.product?._id === product._id
           );
-          if (newItem) {
+          if (newItem?._id) {
             setWishlistItemId(newItem._id);
           }
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { message?: string } } };
       console.error("Failed to update wishlist:", error);
-      toast.error(error.response?.data?.message || "Failed to update wishlist");
+      toast.error(err.response?.data?.message || "Failed to update wishlist");
     } finally {
       setIsAddingToWishlist(false);
     }
   };
 
-  const handleShare = async () => {
+  const handleShare = async (): Promise<void> => {
     if (!product) return;
 
     const url = window.location.href;
@@ -673,24 +814,30 @@ const ProductDetails = () => {
     }
   };
 
-  const handleBuyNow = async () => {
-    if (!product?._id) return;
-
-    const cartProduct = {
+  const buildCartProduct = () => {
+    if (!product) return null;
+    return {
       _id: product._id,
       name: product.name,
       price: finalPrice,
       stock: availableStock,
       inStock: availableStock > 0,
       image: mainImgSrc,
-      platform: product.platform?.length === 1 ? product.platform[0] : undefined,
+      platform:
+        product.platform?.length === 1 ? product.platform[0] : undefined,
       variantId: selectedVariant?._id,
       variantLabel:
         selectedVariant?.label ||
-        selectedVariant?.attributes?.map((attribute) =>
-          `${attribute.name}: ${attribute.value}`,
-        ).join(" / "),
+        selectedVariant?.attributes
+          ?.map((attribute) => `${attribute.name}: ${attribute.value}`)
+          .join(" / "),
     };
+  };
+
+  const handleBuyNow = async (): Promise<void> => {
+    if (!product?._id) return;
+    const cartProduct = buildCartProduct();
+    if (!cartProduct) return;
 
     const success = await addToCart(cartProduct, quantity);
     if (success) {
@@ -700,32 +847,18 @@ const ProductDetails = () => {
         categorySlug: getTrackingCategorySlug(product.category),
         productId: product._id,
       }).catch((error: unknown) =>
-        console.error("Could not record cart event:", error),
+        console.error("Could not record cart event:", error)
       );
       router.push("/checkout");
     }
   };
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (): Promise<void> => {
     if (!product?._id) return;
-    const success = await addToCart(
-      {
-        _id: product._id,
-        name: product.name,
-        price: finalPrice,
-        stock: availableStock,
-        inStock: availableStock > 0,
-        image: mainImgSrc,
-        platform: product.platform?.length === 1 ? product.platform[0] : undefined,
-        variantId: selectedVariant?._id,
-        variantLabel:
-          selectedVariant?.label ||
-          selectedVariant?.attributes
-            ?.map((attribute) => `${attribute.name}: ${attribute.value}`)
-            .join(" / "),
-      },
-      quantity,
-    );
+    const cartProduct = buildCartProduct();
+    if (!cartProduct) return;
+
+    const success = await addToCart(cartProduct, quantity);
     if (success) {
       void recordTrackingEvent({
         eventType: "cart_add",
@@ -733,12 +866,12 @@ const ProductDetails = () => {
         categorySlug: getTrackingCategorySlug(product.category),
         productId: product._id,
       }).catch((error: unknown) =>
-        console.error("Could not record cart event:", error),
+        console.error("Could not record cart event:", error)
       );
     }
   };
 
-  const handleMarkHelpful = async (reviewId: string) => {
+  const handleMarkHelpful = async (reviewId: string): Promise<void> => {
     if (helpfulLoadingId === reviewId) return;
 
     const token = localStorage.getItem("token");
@@ -756,9 +889,10 @@ const ProductDetails = () => {
       );
       toast.success("Thanks for your feedback!");
       await fetchReviews();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const err = error as { response?: { status?: number } };
       console.error("Failed to mark helpful:", error);
-      if (error.response?.status === 401) {
+      if (err.response?.status === 401) {
         toast.error("Please login to mark as helpful");
       } else {
         toast.error("Failed to mark as helpful");
@@ -768,7 +902,7 @@ const ProductDetails = () => {
     }
   };
 
-  const renderStars = (rating: number = 0) => (
+  const renderStars = (rating = 0) => (
     <div className="flex items-center gap-1">
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
@@ -781,6 +915,8 @@ const ProductDetails = () => {
       ))}
     </div>
   );
+
+  /* ----------------------------- Render ----------------------------- */
 
   if (loading) {
     return (
@@ -802,7 +938,8 @@ const ProductDetails = () => {
             Product Not Found
           </h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">
-            The product you&apos;re looking for doesn&apos;t exist or has been removed.
+            The product you&apos;re looking for doesn&apos;t exist or has been
+            removed.
           </p>
           <Link
             href="/shop"
@@ -828,7 +965,10 @@ const ProductDetails = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-6 flex-wrap">
-          <Link href="/" className="hover:text-purple-700 dark:hover:text-purple-400 transition-colors">
+          <Link
+            href="/"
+            className="hover:text-purple-700 dark:hover:text-purple-400 transition-colors"
+          >
             {t("Home")}
           </Link>
           <ChevronRight className="w-4 h-4" />
@@ -850,7 +990,9 @@ const ProductDetails = () => {
             </>
           )}
           <ChevronRight className="w-4 h-4" />
-          <span className="text-gray-900 dark:text-white truncate">{product.name}</span>
+          <span className="text-gray-900 dark:text-white truncate">
+            {product.name}
+          </span>
         </nav>
 
         {/* Product Details */}
@@ -905,9 +1047,10 @@ const ProductDetails = () => {
                 ))}
               </div>
             )}
+
             {!!product.videos?.length && (
               <div className="space-y-3">
-                {product.videos.map((videoUrl) => (
+                {product.videos.map((videoUrl) =>
                   getVideoEmbedUrl(videoUrl) ? (
                     <div
                       key={videoUrl}
@@ -934,7 +1077,7 @@ const ProductDetails = () => {
                       Your browser does not support product video playback.
                     </video>
                   )
-                ))}
+                )}
               </div>
             )}
           </div>
@@ -960,7 +1103,9 @@ const ProductDetails = () => {
                 </span>
               </div>
               {product.sku && (
-                <span className="text-sm text-gray-600 dark:text-gray-500">SKU: {product.sku}</span>
+                <span className="text-sm text-gray-600 dark:text-gray-500">
+                  SKU: {product.sku}
+                </span>
               )}
             </div>
 
@@ -974,43 +1119,55 @@ const ProductDetails = () => {
                     {formatProductPrice(originalPrice, product.currency)}
                   </span>
                   <span className="px-2 py-1 bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400 text-xs rounded-full font-medium">
-                    Save {formatProductPrice(originalPrice - finalPrice, product.currency)}
+                    Save{" "}
+                    {formatProductPrice(
+                      originalPrice - finalPrice,
+                      product.currency
+                    )}
                   </span>
                 </>
               )}
             </div>
 
-            {!!product.variants?.filter((variant) => variant.isActive !== false).length && (
-              <div className="space-y-2">
-                <label htmlFor="product-variant" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {t("Choose an option")}
-                </label>
-                <select
-                  id="product-variant"
-                  value={selectedVariantId}
-                  onChange={(event) => {
-                    setSelectedVariantId(event.target.value);
-                    setQuantity(1);
-                    setSelectedImage(0);
-                  }}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-purple-500 focus:outline-none dark:border-gray-700 dark:bg-[#2A2A2A] dark:text-white"
-                >
-                  {product.variants
-                    .filter((variant) => variant.isActive !== false)
-                    .map((variant) => (
-                      <option key={variant._id} value={variant._id}>
-                        {variant.label ||
-                          variant.attributes?.map((attribute) =>
-                            `${attribute.name}: ${attribute.value}`,
-                          ).join(" / ") ||
-                          variant.sku ||
-                          "Variant"}
-                        {variant.stock === 0 ? " (Out of stock)" : ""}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            )}
+            {!!product.variants?.filter(
+              (variant) => variant.isActive !== false
+            ).length && (
+                <div className="space-y-2">
+                  <label
+                    htmlFor="product-variant"
+                    className="text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    {t("Choose an option")}
+                  </label>
+                  <select
+                    id="product-variant"
+                    value={selectedVariantId}
+                    onChange={(event) => {
+                      setSelectedVariantId(event.target.value);
+                      setQuantity(1);
+                      setSelectedImage(0);
+                    }}
+                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 focus:border-purple-500 focus:outline-none dark:border-gray-700 dark:bg-[#2A2A2A] dark:text-white"
+                  >
+                    {product.variants
+                      ?.filter((variant) => variant.isActive !== false)
+                      .map((variant) => (
+                        <option key={variant._id} value={variant._id}>
+                          {variant.label ||
+                            variant.attributes
+                              ?.map(
+                                (attribute) =>
+                                  `${attribute.name}: ${attribute.value}`
+                              )
+                              .join(" / ") ||
+                            variant.sku ||
+                            "Variant"}
+                          {variant.stock === 0 ? " (Out of stock)" : ""}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
             <div className="flex items-center gap-2">
               {availableStock > 0 ? (
@@ -1023,14 +1180,18 @@ const ProductDetails = () => {
               ) : (
                 <>
                   <XCircle className="w-5 h-5 text-red-500" />
-                  <span className="text-red-500 font-medium">{t("Out of Stock")}</span>
+                  <span className="text-red-500 font-medium">
+                    {t("Out of Stock")}
+                  </span>
                 </>
               )}
             </div>
 
             {availableStock > 0 && (
               <div className="flex items-center gap-4">
-                <span className="text-gray-700 dark:text-gray-400 font-medium">{t("Quantity")}:</span>
+                <span className="text-gray-700 dark:text-gray-400 font-medium">
+                  {t("Quantity")}:
+                </span>
                 <div className="flex items-center gap-3 bg-white dark:bg-[#2A2A2A] rounded-lg border border-gray-300 dark:border-gray-700">
                   <button
                     type="button"
@@ -1082,7 +1243,7 @@ const ProductDetails = () => {
 
               <button
                 type="button"
-                onClick={handleBuyNow}
+                onClick={() => void handleBuyNow()}
                 disabled={availableStock <= 0}
                 className="flex-1 px-6 py-3 bg-white hover:bg-gray-100 text-gray-900 font-semibold rounded-xl transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
               >
@@ -1093,7 +1254,7 @@ const ProductDetails = () => {
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={handleAddToWishlist}
+                onClick={() => void handleAddToWishlist()}
                 disabled={isAddingToWishlist || wishlistLoading}
                 className="flex-1 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-gray-900 dark:bg-[#2A2A2A] dark:hover:bg-[#333] dark:text-gray-400 dark:hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
               >
@@ -1110,7 +1271,7 @@ const ProductDetails = () => {
 
               <button
                 type="button"
-                onClick={handleShare}
+                onClick={() => void handleShare()}
                 disabled={isSharing}
                 className="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 hover:text-gray-900 dark:bg-[#2A2A2A] dark:hover:bg-[#333] dark:text-gray-400 dark:hover:text-white rounded-lg transition-all duration-300 flex items-center justify-center gap-2 disabled:opacity-50"
               >
@@ -1122,6 +1283,7 @@ const ProductDetails = () => {
                 {t("Share")}
               </button>
             </div>
+
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -1147,7 +1309,9 @@ const ProductDetails = () => {
                   <Truck className="w-5 h-5 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium">{t("Delivery")}</p>
-                    <p className="text-xs text-gray-600 dark:text-gray-500">{t("Fee calculated at checkout")}</p>
+                    <p className="text-xs text-gray-600 dark:text-gray-500">
+                      {t("Fee calculated at checkout")}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
@@ -1156,7 +1320,8 @@ const ProductDetails = () => {
                     <p className="text-sm font-medium">{t("Warranty")}</p>
                     <p className="text-xs text-gray-600 dark:text-gray-500">
                       {product.warrantyMonths
-                        ? `${product.warrantyMonths} month${product.warrantyMonths === 1 ? "" : "s"}`
+                        ? `${product.warrantyMonths} month${product.warrantyMonths === 1 ? "" : "s"
+                        }`
                         : t("Not specified")}
                     </p>
                   </div>
@@ -1165,14 +1330,20 @@ const ProductDetails = () => {
                   <RefreshCw className="w-5 h-5 flex-shrink-0" />
                   <div>
                     <p className="text-sm font-medium">{t("Returns")}</p>
-                    <p className="text-xs text-gray-600 dark:text-gray-500">{t("See our return policy")}</p>
+                    <p className="text-xs text-gray-600 dark:text-gray-500">
+                      {t("See our return policy")}
+                    </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
                   <Check className="w-5 h-5 flex-shrink-0 text-green-500" />
                   <div>
-                    <p className="text-sm font-medium">{t("Secure Checkout")}</p>
-                    <p className="text-xs text-gray-600 dark:text-gray-500">100% secure payment</p>
+                    <p className="text-sm font-medium">
+                      {t("Secure Checkout")}
+                    </p>
+                    <p className="text-xs text-gray-600 dark:text-gray-500">
+                      100% secure payment
+                    </p>
                   </div>
                 </div>
               </div>
@@ -1238,7 +1409,9 @@ const ProductDetails = () => {
                   <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                     Category:
                   </span>
-                  <span className="text-gray-900 dark:text-white">{categoryName}</span>
+                  <span className="text-gray-900 dark:text-white">
+                    {categoryName}
+                  </span>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
                   <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
@@ -1256,26 +1429,39 @@ const ProductDetails = () => {
                 </div>
                 {product.warrantyMonths ? (
                   <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
-                    <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">Warranty:</span>
-                    <span className="text-gray-900 dark:text-white">{product.warrantyMonths} months</span>
-                  </div>
-                ) : null}
-                {Object.entries(product.specifications || {}).map(([key, value]) => (
-                  <div key={key} className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
-                    <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">{key}:</span>
+                    <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
+                      Warranty:
+                    </span>
                     <span className="text-gray-900 dark:text-white">
-                      {typeof value === "string" || typeof value === "number"
-                        ? value
-                        : JSON.stringify(value)}
+                      {product.warrantyMonths} months
                     </span>
                   </div>
-                ))}
+                ) : null}
+                {Object.entries(product.specifications || {}).map(
+                  ([key, value]) => (
+                    <div
+                      key={key}
+                      className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800"
+                    >
+                      <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
+                        {key}:
+                      </span>
+                      <span className="text-gray-900 dark:text-white">
+                        {typeof value === "string" || typeof value === "number"
+                          ? value
+                          : JSON.stringify(value)}
+                      </span>
+                    </div>
+                  )
+                )}
                 {brandName && (
                   <div className="flex flex-col sm:flex-row gap-4 py-3 border-b border-gray-200 dark:border-gray-800">
                     <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                       Brand:
                     </span>
-                    <span className="text-gray-900 dark:text-white">{brandName}</span>
+                    <span className="text-gray-900 dark:text-white">
+                      {brandName}
+                    </span>
                   </div>
                 )}
                 {product.sku && (
@@ -1283,7 +1469,9 @@ const ProductDetails = () => {
                     <span className="sm:w-32 text-gray-600 dark:text-gray-400 font-medium">
                       SKU:
                     </span>
-                    <span className="text-gray-900 dark:text-white">{product.sku}</span>
+                    <span className="text-gray-900 dark:text-white">
+                      {product.sku}
+                    </span>
                   </div>
                 )}
               </div>
@@ -1298,7 +1486,9 @@ const ProductDetails = () => {
                 ) : !reviews || reviews.length === 0 ? (
                   <div className="text-center py-12 bg-white border border-gray-200 dark:bg-[#2A2A2A] dark:border-gray-700 rounded-xl">
                     <AlertCircle className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-                    <p className="text-gray-600 dark:text-gray-400 mb-4">No reviews yet.</p>
+                    <p className="text-gray-600 dark:text-gray-400 mb-4">
+                      No reviews yet.
+                    </p>
                     <Link
                       href={`/product/${productId}/review`}
                       className="inline-flex items-center gap-2 px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg transition"
@@ -1377,7 +1567,9 @@ const ProductDetails = () => {
                               </h4>
                             )}
 
-                            <p className="text-gray-700 dark:text-gray-300 mt-2">{review.comment}</p>
+                            <p className="text-gray-700 dark:text-gray-300 mt-2">
+                              {review.comment}
+                            </p>
 
                             {validReviewImgs.length > 0 && (
                               <div className="flex gap-2 mt-3 overflow-x-auto pb-2">
@@ -1392,7 +1584,9 @@ const ProductDetails = () => {
                                       e.currentTarget.style.display = "none";
                                     }}
                                     className="w-20 h-20 rounded-lg object-cover cursor-pointer hover:opacity-80 transition border border-gray-300 dark:border-gray-600"
-                                    onClick={() => window.open(imgSrc, "_blank")}
+                                    onClick={() =>
+                                      window.open(imgSrc, "_blank")
+                                    }
                                   />
                                 ))}
                               </div>
@@ -1402,7 +1596,9 @@ const ProductDetails = () => {
                               <button
                                 type="button"
                                 disabled={helpfulLoadingId === review._id}
-                                onClick={() => handleMarkHelpful(review._id)}
+                                onClick={() =>
+                                  void handleMarkHelpful(review._id)
+                                }
                                 className="text-xs text-gray-600 hover:text-purple-500 dark:text-gray-400 dark:hover:text-purple-400 transition disabled:opacity-50"
                               >
                                 Helpful ({review.helpful?.count || 0})
@@ -1482,7 +1678,9 @@ const ProductDetails = () => {
                       )}
                       <RecentlyViewedProducts
                         currentProductId={product._id}
-                        categorySlug={getTrackingCategorySlug(product.category)}
+                        categorySlug={getTrackingCategorySlug(
+                          product.category
+                        )}
                       />
                     </div>
                     <div className="p-3 md:p-4">

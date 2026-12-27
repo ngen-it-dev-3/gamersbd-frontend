@@ -27,6 +27,7 @@ import {
   PackageX,
   Boxes,
 } from "lucide-react";
+import Link from "next/link";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -615,14 +616,14 @@ const TrackOrder: React.FC = () => {
                     <Row label="Number" value={order.trackingNumber} mono />
                     <Row label="Carrier" value={order.carrier || "—"} />
                     {order.trackingUrl && (
-                      <a
+                      <Link
                         href={order.trackingUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300"
                       >
                         Track package <ArrowRight className="h-3.5 w-3.5" />
-                      </a>
+                      </Link>
                     )}
                   </div>
                 ) : (
@@ -813,18 +814,18 @@ const TrackOrder: React.FC = () => {
                 purchase.
               </p>
               <div className="mt-4 flex flex-col justify-center gap-2 sm:flex-row">
-                <a
+                <Link
                   href="/contact"
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-medium text-orange-700 transition hover:bg-orange-50 dark:border-slate-700 dark:bg-slate-900 dark:text-orange-300 dark:hover:bg-slate-800"
                 >
                   <Mail className="h-4 w-4" /> Contact support
-                </a>
-                <a
+                </Link>
+                <Link
                   href="/faq"
                   className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <AlertCircle className="h-4 w-4" /> View FAQ
-                </a>
+                </Link>
               </div>
             </div>
           </div>

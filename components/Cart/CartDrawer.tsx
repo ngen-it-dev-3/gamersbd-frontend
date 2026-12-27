@@ -238,14 +238,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                                         >
                                           {item.name}
                                         </h3>
-                                        <p
+                                        {/* <p
                                           style={{
                                             color: isDark ? "#ffffff" : "#0f172a",
                                           }}
                                           className="ml-2 shrink-0 font-semibold"
                                         >
                                           {formatPrice(item.price)}
-                                        </p>
+                                        </p> */}
                                       </div>
                                       <p
                                         style={{

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { FaFacebook } from "react-icons/fa";
 import { BsInstagram, BsLinkedin, BsTwitter } from "react-icons/bs";
+import Link from "next/link";
 
 interface UserMetaCardProps {
   profile: UserProfile;
@@ -200,7 +201,7 @@ export default function UserMetaCard({ profile, onUpdate }: UserMetaCardProps) {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2">
                 {socials.map((s) => s.url && (
-                  <a
+                  <Link
                     key={s.id}
                     href={s.url}
                     target="_blank"
@@ -209,7 +210,7 @@ export default function UserMetaCard({ profile, onUpdate }: UserMetaCardProps) {
                     title={s.id}
                   >
                     <s.icon className="h-4 w-4" />
-                  </a>
+                  </Link>
                 ))}
               </div>
               <button

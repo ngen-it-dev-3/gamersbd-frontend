@@ -3,7 +3,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 interface SliderSlide {
@@ -267,13 +266,22 @@ export default function HeroSection() {
     [currentSlide, slideCount]
   );
 
-  const goToOffer = useCallback(
-    (index: number) => {
-      if (index < 0 || index >= activeOffers.length) return;
-      setActiveOfferIndex(index);
-      if (index < slideCount) goToSlide(index);
+  // Directly navigate to the offer's linkUrl — never changes slider/slide
+  const handleOfferNavigate = useCallback(
+    (offer: HeroOffer) => {
+      const targetUrl = offer.linkUrl?.trim();
+      if (!targetUrl) return;
+
+      if (
+        targetUrl.startsWith("http://") ||
+        targetUrl.startsWith("https://")
+      ) {
+        window.location.assign(targetUrl);
+      } else {
+        router.push(targetUrl);
+      }
     },
-    [goToSlide, activeOffers.length, slideCount]
+    [router]
   );
 
   useEffect(() => {
@@ -295,7 +303,7 @@ export default function HeroSection() {
             data.hero.slider.settings?.autoplaySpeed ?? 5000
           ),
           showArrows: data.hero.slider.settings?.showArrows ?? true,
-          height: data.hero.slider.settings?.height ?? "580px",
+          height: data.hero.slider.settings?.height ?? "590px",
         });
       }
 
@@ -516,18 +524,20 @@ export default function HeroSection() {
                 return (
                   <div
                     key={slide._id ?? slide.id ?? index}
-                    className={`absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${isCurrent
+                    className={`absolute inset-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${
+                      isCurrent
                         ? "opacity-100 pointer-events-auto"
                         : "opacity-0 pointer-events-none"
-                      }`}
+                    }`}
                     style={{ transform: `translate3d(${offset}%, 0, 0)` }}
                   >
                     {isNear && slideSrc ? (
                       <img
                         src={slideSrc}
                         alt={slide.alt || "Hero banner"}
-                        className={`w-full h-full object-cover transition-transform duration-700 ease-out ${isCurrent ? "scale-100" : "scale-105"
-                          }`}
+                        className={`w-full h-full object-cover transition-transform duration-700 ease-out ${
+                          isCurrent ? "scale-100" : "scale-105"
+                        }`}
                         loading={isCurrent ? "eager" : "lazy"}
                         decoding="async"
                         onError={() => markImageUnavailable(slideSrc)}
@@ -581,14 +591,16 @@ export default function HeroSection() {
                         key={slide._id ?? slide.id ?? `dot-${idx}`}
                         type="button"
                         onClick={(e) => {
+                          e.preventDefault();
                           e.stopPropagation();
                           goToSlide(idx);
                         }}
                         aria-label={`Go to slide ${idx + 1}`}
-                        className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${isDotActive
+                        className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                          isDotActive
                             ? "w-6 bg-orange-500"
                             : "w-2 bg-white/55 hover:bg-white/85"
-                          }`}
+                        }`}
                       />
                     );
                   })}
@@ -597,13 +609,16 @@ export default function HeroSection() {
             </div>
           </div>
 
-          {/* Right Offer Cards */}
+          {/* Right Offer Cards — Entire card is clickable and navigates */}
           <div className="lg:col-span-1 flex min-w-0 flex-col justify-between gap-4">
             {activeOffers.map((offer, index) => {
               const isActive = index === activeOfferIndex;
               const fallbackOfferUrl =
                 FALLBACK_OFFERS[index % FALLBACK_OFFERS.length]?.image;
               const offerSrc = resolveImageSrc(offer.image, fallbackOfferUrl);
+              const hasLink = Boolean(
+                offer.linkUrl && offer.linkUrl.trim() !== ""
+              );
 
               const cardBg = isDark
                 ? isActive
@@ -622,9 +637,28 @@ export default function HeroSection() {
               return (
                 <div
                   key={offer._id ?? offer.id ?? index}
-                  onClick={() => goToOffer(index)}
-                  className={`group/offer relative rounded-xl overflow-hidden border transition-all duration-300 cursor-pointer ${isActive ? "shadow-sm translate-x-0.5" : "hover:shadow-sm"
-                    }`}
+                  role={hasLink ? "link" : undefined}
+                  tabIndex={hasLink ? 0 : undefined}
+                  aria-label={hasLink ? offer.title : undefined}
+                  onMouseEnter={() => setActiveOfferIndex(index)}
+                  onClick={() => {
+                    if (hasLink) handleOfferNavigate(offer);
+                  }}
+                  onKeyDown={(e) => {
+                    if (
+                      hasLink &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleOfferNavigate(offer);
+                    }
+                  }}
+                  className={`group/offer relative rounded-xl overflow-hidden border transition-all duration-300 select-none ${
+                    hasLink ? "cursor-pointer" : "cursor-default"
+                  } ${
+                    isActive ? "shadow-sm translate-x-0.5" : "hover:shadow-sm"
+                  }`}
                   style={{
                     backgroundColor: cardBg,
                     borderColor: cardBorder,
@@ -632,7 +666,7 @@ export default function HeroSection() {
                 >
                   {isActive && settings.autoplay && activeOffers.length > 0 && (
                     <div
-                      className="absolute bottom-0 left-0 right-0 h-1 z-10 overflow-hidden"
+                      className="absolute bottom-0 left-0 right-0 h-1 z-10 overflow-hidden pointer-events-none"
                       style={{
                         backgroundColor: isDark
                           ? "rgba(255,255,255,0.1)"
@@ -647,7 +681,7 @@ export default function HeroSection() {
                     </div>
                   )}
 
-                  <div className="flex items-center">
+                  <div className="flex items-center w-full h-full pointer-events-none">
                     <div
                       className="shrink-0 w-24 h-[130px] overflow-hidden mr-3.5"
                       style={{
@@ -657,7 +691,7 @@ export default function HeroSection() {
                       {offerSrc ? (
                         <img
                           src={offerSrc}
-                          alt={offer.title}
+                          alt={offer.title || "Offer"}
                           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/offer:scale-105"
                           loading="lazy"
                           decoding="async"
@@ -687,9 +721,7 @@ export default function HeroSection() {
                       >
                         {offer.description}
                       </p>
-                      <Link
-                        href={offer.linkUrl}
-                        onClick={(e) => e.stopPropagation()}
+                      <span
                         className="inline-flex items-center gap-1 mt-2 text-xs font-bold transition-colors"
                         style={{ color: isDark ? "#fb923c" : "#ea580c" }}
                       >
@@ -697,7 +729,7 @@ export default function HeroSection() {
                         <span className="transition-transform duration-200 group-hover/offer:translate-x-1">
                           →
                         </span>
-                      </Link>
+                      </span>
                     </div>
                   </div>
                 </div>

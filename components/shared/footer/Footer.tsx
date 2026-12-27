@@ -394,17 +394,18 @@ const Footer = () => {
                   {renderLogo()}
                 </Link>
                 <p
-                  className={`text-sm ${
+                  className={`whitespace-pre-line text-sm ${
                     routeThemed ? "text-current" : "text-slate-600 dark:text-slate-400"
                   }`}
                 >
-                  Gamers BD is your ultimate destination for gaming enthusiasts, offering a wide range of products, special offers, and engaging content to enhance your gaming experience.
+                  {settings?.footerAboutText?.trim() ||
+                    "Gamers BD is your ultimate destination for gaming enthusiasts, offering a wide range of products, special offers, and engaging content to enhance your gaming experience."}
                 </p>
 
                 {socialLinks.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {socialLinks.map((social) => (
-                      <a
+                      <Link
                         key={social.label}
                         href={social.href}
                         target="_blank"
@@ -413,7 +414,7 @@ const Footer = () => {
                         aria-label={social.label}
                       >
                         <social.icon className="h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110" />
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 )}
@@ -431,18 +432,22 @@ const Footer = () => {
                 routeThemed ? "text-current" : "text-slate-600 dark:text-slate-400"
               }`}
             >
-              Copyright © {new Date().getFullYear()}{" "}
-              <Link
-                href="/"
-                className={`font-semibold ${
-                  routeThemed
-                    ? "text-current"
-                    : "text-slate-900 transition-colors hover:text-[var(--storefront-accent)] dark:text-white"
-                }`}
-              >
-                Gamers BD
-              </Link>
-              . All rights reserved.
+              {settings?.footerCopyright?.trim() || (
+                <>
+                  Copyright © {new Date().getFullYear()}{" "}
+                  <Link
+                    href="/"
+                    className={`font-semibold ${
+                      routeThemed
+                        ? "text-current"
+                        : "text-slate-900 transition-colors hover:text-[var(--storefront-accent)] dark:text-white"
+                    }`}
+                  >
+                    Gamers BD
+                  </Link>
+                  . All rights reserved.
+                </>
+              )}
             </p>
 
             {!paymentImgError && (

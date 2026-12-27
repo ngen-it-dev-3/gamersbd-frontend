@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  ArrowPathIcon,
   CheckIcon,
   ExclamationTriangleIcon,
   InformationCircleIcon,
@@ -12,7 +11,6 @@ const HomePageSaveBar: React.FC = () => {
   const {
     activeSidebarTab,
     error,
-    fetchHomeSettings,
     hasChanges,
     saving,
     sidebarItems,
@@ -25,7 +23,6 @@ const HomePageSaveBar: React.FC = () => {
   const activeSection = sidebarItems.find((i) => i.id === activeSidebarTab);
   const busy = saving || !!uploadingImage;
   const disabledSave = busy || !hasChanges;
-  const disabledReset = busy;
 
   const textCls = theme?.text || "text-slate-900 dark:text-white";
   const subtextCls =
@@ -96,19 +93,6 @@ const HomePageSaveBar: React.FC = () => {
 
         {/* Right: actions */}
         <div className="flex items-center gap-2.5 sm:flex-none">
-          <button
-            type="button"
-            onClick={fetchHomeSettings}
-            disabled={disabledReset}
-            title="Discard changes and reload"
-            className={`inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs transition-all hover:border-cyan-500/50 hover:bg-cyan-50/50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/80 sm:text-sm disabled:cursor-not-allowed disabled:opacity-50`}
-          >
-            <ArrowPathIcon
-              className={`h-4 w-4 text-cyan-600 dark:text-cyan-400 ${busy ? "animate-spin" : ""
-                }`}
-            />
-            <span className="hidden sm:inline">Reset</span>
-          </button>
 
           <button
             type="button"
@@ -116,8 +100,8 @@ const HomePageSaveBar: React.FC = () => {
             disabled={disabledSave}
             title={!hasChanges ? "No changes to save" : "Save changes"}
             className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-extrabold transition-all sm:px-5 sm:text-sm ${disabledSave
-                ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500"
-                : "bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 text-white shadow-md shadow-orange-500/25 hover:brightness-105 hover:shadow-lg active:scale-[0.99]"
+              ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500"
+              : "bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 text-white shadow-md shadow-orange-500/25 hover:brightness-105 hover:shadow-lg active:scale-[0.99]"
               }`}
           >
             {saving ? (

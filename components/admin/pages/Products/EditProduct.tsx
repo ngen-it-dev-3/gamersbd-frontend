@@ -27,6 +27,7 @@ import { useParams, useRouter } from "next/navigation";
 import ProductVariantsEditor, {
   type ProductVariantForm,
 } from "./ProductVariantsEditor";
+import Link from "next/link";
 
 // Category interface
 interface Category {
@@ -966,13 +967,13 @@ export default function EditProduct() {
         >
           <ol className="flex items-center flex-wrap gap-2">
             <li>
-              <a
+              <Link
                 href="/dashboard"
                 className="flex items-center gap-1 text-admin-gray-500 dark:text-admin-gray-400 hover:text-admin-gray-700 dark:hover:text-admin-gray-300 transition-colors"
               >
                 <HomeIcon className="w-4 h-4" />
                 <span className="hidden sm:inline">Dashboard</span>
-              </a>
+              </Link>
             </li>
             <li className="flex items-center">
               <svg
@@ -986,12 +987,12 @@ export default function EditProduct() {
                   clipRule="evenodd"
                 />
               </svg>
-              <a
+              <Link
                 href="/products"
                 className="ml-2 text-admin-gray-500 dark:text-admin-gray-400 hover:text-admin-gray-700 dark:hover:text-admin-gray-300 transition-colors"
               >
                 Products
-              </a>
+              </Link>
             </li>
             <li className="flex items-center">
               <svg
@@ -1682,9 +1683,9 @@ export default function EditProduct() {
                     </div>
                     {formData.videos.map((url, index) => (
                       <div key={url} className="flex items-center justify-between gap-3 rounded-lg border border-admin-gray-200 p-3 dark:border-admin-gray-700">
-                        <a href={url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-600 dark:text-blue-400">
+                        <Link href={url} target="_blank" rel="noreferrer" className="truncate text-sm text-blue-600 dark:text-blue-400">
                           {url}
-                        </a>
+                        </Link>
                         <button
                           type="button"
                           onClick={() => setFormData((previous) => ({

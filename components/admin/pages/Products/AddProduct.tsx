@@ -25,6 +25,7 @@ import {
   TrashIcon,
 } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -1245,14 +1246,14 @@ export default function AddProduct() {
                               key={url}
                               className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-800"
                             >
-                              <a
+                              <Link
                                 href={url}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="truncate text-blue-600 dark:text-blue-400"
                               >
                                 {url}
-                              </a>
+                              </Link>
                               <button
                                 type="button"
                                 onClick={() =>

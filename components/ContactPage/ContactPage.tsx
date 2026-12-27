@@ -2,6 +2,7 @@
 "use client";
 import React, { useState } from "react";
 import { API_ROOT_URL } from "@/services/apiBase";
+import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
 import {
   MapPin,
   Mail,
@@ -11,8 +12,10 @@ import {
   AlertCircle,
   Loader2,
 } from "lucide-react";
+import Link from "next/link";
 
 const ContactPage = () => {
+  const { settings } = usePublicSiteSettings();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -24,6 +27,12 @@ const ContactPage = () => {
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const contactEmail = settings?.contactEmail?.trim() || "";
+  const contactPhone = settings?.contactPhone?.trim() || "";
+  const contactAddress = settings?.contactAddress?.trim() || "";
+  const directionsUrl = contactAddress
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(contactAddress)}`
+    : null;
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -61,11 +70,13 @@ const ContactPage = () => {
       } else {
         throw new Error(data.message || "Failed to send message");
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error("Error sending message:", error);
       setFormStatus("error");
       setErrorMessage(
-        error.message || "Failed to send message. Please try again.",
+        error instanceof Error
+          ? error.message
+          : "Failed to send message. Please try again.",
       );
 
       setTimeout(() => {
@@ -96,34 +107,34 @@ const ContactPage = () => {
                   <h3 className="text-xl font-semibold text-white mb-3">
                     Our Location
                   </h3>
-                  <p className="text-gray-300 leading-relaxed">
-                    123 Business Avenue
-                    <br />
-                    Tech District, CA 94103
-                    <br />
-                    United States
+                  <p className="whitespace-pre-line text-gray-300 leading-relaxed">
+                    {contactAddress || "Contact address is not available."}
                   </p>
-                  <div className="mt-4 pt-4 border-t border-white/10">
-                    <a
-                      href="#"
-                      className="text-sm text-purple-400 hover:text-purple-300 transition-colors inline-flex items-center gap-2"
-                    >
-                      Get Directions
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
+                  {directionsUrl && (
+                    <div className="mt-4 pt-4 border-t border-white/10">
+                      <Link
+                        href={directionsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-purple-400 hover:text-purple-300 transition-colors inline-flex items-center gap-2"
                       >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M9 5l7 7-7 7"
-                        />
-                      </svg>
-                    </a>
-                  </div>
+                        Get Directions
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M9 5l7 7-7 7"
+                          />
+                        </svg>
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -140,28 +151,21 @@ const ContactPage = () => {
                   <h3 className="text-xl font-semibold text-white mb-3">
                     Email Us
                   </h3>
-                  <p className="text-gray-300 mb-2">
-                    <a
-                      href="mailto:support@example.com"
-                      className="hover:text-purple-400 transition-colors inline-flex items-center gap-2 group/email"
-                    >
-                      support@example.com
-                      <span className="opacity-0 group-hover/email:opacity-100 transition-opacity">
-                        →
-                      </span>
-                    </a>
-                  </p>
-                  <p className="text-gray-300">
-                    <a
-                      href="mailto:info@example.com"
-                      className="hover:text-purple-400 transition-colors inline-flex items-center gap-2 group/email"
-                    >
-                      info@example.com
-                      <span className="opacity-0 group-hover/email:opacity-100 transition-opacity">
-                        →
-                      </span>
-                    </a>
-                  </p>
+                  {contactEmail ? (
+                    <p className="text-gray-300">
+                      <Link
+                        href={`mailto:${contactEmail}`}
+                        className="hover:text-purple-400 transition-colors inline-flex items-center gap-2 group/email"
+                      >
+                        {contactEmail}
+                        <span className="opacity-0 group-hover/email:opacity-100 transition-opacity">
+                          →
+                        </span>
+                      </Link>
+                    </p>
+                  ) : (
+                    <p className="text-gray-300">Email is not available.</p>
+                  )}
                   <div className="mt-4 pt-4 border-t border-white/10">
                     <p className="text-sm text-gray-400">
                       We usually respond within 24 hours
@@ -183,33 +187,21 @@ const ContactPage = () => {
                   <h3 className="text-xl font-semibold text-white mb-3">
                     Call Us
                   </h3>
-                  <p className="text-gray-300 mb-2">
-                    <a
-                      href="tel:+1234567890"
-                      className="hover:text-purple-400 transition-colors inline-flex items-center gap-2 group/phone"
-                    >
-                      +1 (234) 567-890
-                      <span className="opacity-0 group-hover/phone:opacity-100 transition-opacity">
-                        →
-                      </span>
-                    </a>
-                  </p>
-                  <p className="text-gray-300">
-                    <a
-                      href="tel:+0987654321"
-                      className="hover:text-purple-400 transition-colors inline-flex items-center gap-2 group/phone"
-                    >
-                      +1 (098) 765-4321
-                      <span className="opacity-0 group-hover/phone:opacity-100 transition-opacity">
-                        →
-                      </span>
-                    </a>
-                  </p>
-                  <div className="mt-4 pt-4 border-t border-white/10">
-                    <p className="text-sm text-gray-400">
-                      Mon-Fri, 9am to 6pm EST
+                  {contactPhone ? (
+                    <p className="text-gray-300">
+                      <Link
+                        href={`tel:${contactPhone.replace(/[^\d+]/g, "")}`}
+                        className="hover:text-purple-400 transition-colors inline-flex items-center gap-2 group/phone"
+                      >
+                        {contactPhone}
+                        <span className="opacity-0 group-hover/phone:opacity-100 transition-opacity">
+                          →
+                        </span>
+                      </Link>
                     </p>
-                  </div>
+                  ) : (
+                    <p className="text-gray-300">Phone is not available.</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -334,7 +326,7 @@ const ContactPage = () => {
         </div>
 
         {/* Map Section */}
-        <div>
+        {/* <div>
           <div className="bg-white/5 backdrop-blur-sm p-4 rounded-3xl border border-white/10">
             <div className="flex items-center justify-between mb-6 px-4">
               <h2 className="text-2xl font-bold text-white">
@@ -352,7 +344,7 @@ const ContactPage = () => {
               ></iframe>
             </div>
           </div>
-        </div>
+        </div> */}
       </div>
     </div>
   );

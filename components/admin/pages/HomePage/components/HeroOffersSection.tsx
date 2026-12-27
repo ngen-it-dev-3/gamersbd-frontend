@@ -3,8 +3,8 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useHomePageContext } from "./HomePageContext";
 
 interface SliderSlide {
   _id?: string;
@@ -32,6 +32,16 @@ interface HeroSettings {
   autoplaySpeed: number;
   showArrows: boolean;
   height: string;
+}
+
+interface HomeSettingsPayload {
+  hero?: {
+    slider?: {
+      slides?: SliderSlide[];
+      settings?: Partial<HeroSettings>;
+    };
+    offers?: HeroOffer[];
+  };
 }
 
 const DEFAULT_SETTINGS: HeroSettings = {
@@ -158,7 +168,15 @@ const SkeletonLoader = ({ height = "580px" }: { height?: string }) => (
   </div>
 );
 
-export default function HeroSection() {
+const HeroOffersSection: React.FC = () => {
+  const { activeSidebarTab } = useHomePageContext();
+
+  if (activeSidebarTab !== "offers") return null;
+
+  return <HeroOffersPreview />;
+};
+
+function HeroOffersPreview() {
   const router = useRouter();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [sliderImages, setSliderImages] = useState<SliderSlide[]>([]);
@@ -267,20 +285,33 @@ export default function HeroSection() {
     [currentSlide, slideCount]
   );
 
-  const goToOffer = useCallback(
-    (index: number) => {
-      if (index < 0 || index >= activeOffers.length) return;
-      setActiveOfferIndex(index);
-      if (index < slideCount) goToSlide(index);
+  // Navigate directly to offer.linkUrl without changing the main slider slide
+  const handleOfferNavigate = useCallback(
+    (e: React.MouseEvent | React.KeyboardEvent, offer: HeroOffer) => {
+      // Always stop the event from bubbling to any parent (slider etc.)
+      e.preventDefault();
+      e.stopPropagation();
+
+      const targetUrl = offer.linkUrl?.trim();
+      if (!targetUrl) return;
+
+      if (
+        targetUrl.startsWith("http://") ||
+        targetUrl.startsWith("https://")
+      ) {
+        window.location.assign(targetUrl);
+      } else {
+        router.push(targetUrl);
+      }
     },
-    [goToSlide, activeOffers.length, slideCount]
+    [router]
   );
 
   useEffect(() => {
     let active = true;
     const controller = new AbortController();
 
-    const applyData = (data: any) => {
+    const applyData = (data: HomeSettingsPayload) => {
       if (!active || !data) return;
 
       if (
@@ -328,8 +359,8 @@ export default function HeroSection() {
         }
 
         await fetchFromApi(controller.signal);
-      } catch (err: any) {
-        if (err?.name !== "AbortError") {
+      } catch (err: unknown) {
+        if (!(err instanceof Error && err.name === "AbortError")) {
           console.error("Error loading hero section:", err);
         }
       } finally {
@@ -468,7 +499,8 @@ export default function HeroSection() {
   const handleSliderClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement;
-      if (target.closest("button, a")) return;
+      // Ignore clicks on interactive elements (buttons, links, offer cards)
+      if (target.closest("button, a, [role='link']")) return;
 
       const activeSlide = activeSlides[currentSlide];
       if (activeSlide?.link) {
@@ -579,6 +611,7 @@ export default function HeroSection() {
                         key={slide._id ?? slide.id ?? `dot-${idx}`}
                         type="button"
                         onClick={(e) => {
+                          e.preventDefault();
                           e.stopPropagation();
                           goToSlide(idx);
                         }}
@@ -596,13 +629,14 @@ export default function HeroSection() {
             </div>
           </div>
 
-          {/* Right Offer Cards */}
+          {/* Right Offer Cards — Full card click navigates */}
           <div className="lg:col-span-1 flex flex-col justify-between gap-4">
             {activeOffers.map((offer, index) => {
               const isActive = index === activeOfferIndex;
               const fallbackOfferUrl =
                 FALLBACK_OFFERS[index % FALLBACK_OFFERS.length]?.image;
               const offerSrc = resolveImageSrc(offer.image, fallbackOfferUrl);
+              const hasLink = Boolean(offer.linkUrl && offer.linkUrl.trim() !== "");
 
               const cardBg = isDark
                 ? isActive
@@ -621,8 +655,20 @@ export default function HeroSection() {
               return (
                 <div
                   key={offer._id ?? offer.id ?? index}
-                  onClick={() => goToOffer(index)}
-                  className={`group/offer relative rounded-xl overflow-hidden border transition-all duration-300 cursor-pointer ${
+                  role={hasLink ? "link" : undefined}
+                  tabIndex={hasLink ? 0 : undefined}
+                  onMouseEnter={() => setActiveOfferIndex(index)}
+                  onClick={(e) => handleOfferNavigate(e, offer)}
+                  onKeyDown={(e) => {
+                    if (hasLink && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      handleOfferNavigate(e, offer);
+                    }
+                  }}
+                  className={`group/offer relative rounded-xl overflow-hidden border transition-all duration-300 select-none ${
+                    hasLink ? "cursor-pointer" : "cursor-default"
+                  } ${
                     isActive ? "shadow-sm translate-x-0.5" : "hover:shadow-sm"
                   }`}
                   style={{
@@ -632,7 +678,7 @@ export default function HeroSection() {
                 >
                   {isActive && settings.autoplay && activeOffers.length > 0 && (
                     <div
-                      className="absolute bottom-0 left-0 right-0 h-1 z-10 overflow-hidden"
+                      className="absolute bottom-0 left-0 right-0 h-1 z-10 overflow-hidden pointer-events-none"
                       style={{
                         backgroundColor: isDark
                           ? "rgba(255,255,255,0.1)"
@@ -647,7 +693,7 @@ export default function HeroSection() {
                     </div>
                   )}
 
-                  <div className="flex items-center">
+                  <div className="flex items-center w-full h-full pointer-events-none">
                     <div
                       className="shrink-0 w-24 h-[130px] overflow-hidden mr-3.5"
                       style={{
@@ -657,7 +703,7 @@ export default function HeroSection() {
                       {offerSrc ? (
                         <img
                           src={offerSrc}
-                          alt={offer.title}
+                          alt={offer.title || "Offer"}
                           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/offer:scale-105"
                           loading="lazy"
                           decoding="async"
@@ -676,7 +722,7 @@ export default function HeroSection() {
                       <h3
                         className="text-xs sm:text-[13px] font-extrabold uppercase tracking-wider font-lato leading-snug line-clamp-1"
                         style={{
-                          color: isDark ? "#ffffff" : "text-red-400",
+                          color: isDark ? "#ffffff" : "#111827",
                         }}
                       >
                         {offer.title}
@@ -687,9 +733,7 @@ export default function HeroSection() {
                       >
                         {offer.description}
                       </p>
-                      <Link
-                        href={offer.linkUrl}
-                        onClick={(e) => e.stopPropagation()}
+                      <span
                         className="inline-flex items-center gap-1 mt-2 text-xs font-bold transition-colors"
                         style={{ color: isDark ? "#fb923c" : "#ea580c" }}
                       >
@@ -697,7 +741,7 @@ export default function HeroSection() {
                         <span className="transition-transform duration-200 group-hover/offer:translate-x-1">
                           →
                         </span>
-                      </Link>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -709,3 +753,5 @@ export default function HeroSection() {
     </section>
   );
 }
+
+export default HeroOffersSection;

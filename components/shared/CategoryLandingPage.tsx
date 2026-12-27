@@ -456,14 +456,14 @@ export default function CategoryLandingPage({
               {data.description}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
+              <Link
                 href="#landing-products"
                 className="group inline-flex items-center gap-2 rounded-full px-5 py-3 text-sm font-bold transition hover:-translate-y-0.5 hover:brightness-110"
                 style={{ backgroundColor: "#ffff", color: "#111" }}
               >
                 Explore
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </a>
+              </Link>
               {activeHeroProduct && (
                 <button
                   type="button"

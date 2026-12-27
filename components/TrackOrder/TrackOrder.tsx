@@ -34,6 +34,7 @@ import {
   TruckIcon,
   Eye,
 } from "lucide-react";
+import Link from "next/link";
 
 const FALLBACK_ITEM_IMAGE = "/images/fallback/fallback-product.jpeg";
 
@@ -882,7 +883,7 @@ const OrderDetails = ({
                     </button>
                   </div>
                 </div>
-                <a
+                <Link
                   href={order.carrierUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -890,7 +891,7 @@ const OrderDetails = ({
                 >
                   Track on Carrier Site
                   <ArrowRight className="h-4 w-4" />
-                </a>
+                </Link>
               </div>
             </div>
           </div>
@@ -908,7 +909,7 @@ const OrderDetails = ({
           Need Help With Your Order?
         </h3>
         <div className="grid gap-4 sm:grid-cols-2">
-          <a
+          <Link
             href="/contact"
             style={subtleBoxStyle}
             className="group flex items-center gap-3 rounded-xl border p-4 transition-all hover:border-purple-500/50"
@@ -928,8 +929,8 @@ const OrderDetails = ({
                 24/7 customer service
               </p>
             </div>
-          </a>
-          <a
+          </Link>
+          <Link
             href="/contact"
             style={subtleBoxStyle}
             className="group flex items-center gap-3 rounded-xl border p-4 transition-all hover:border-purple-500/50"
@@ -949,8 +950,8 @@ const OrderDetails = ({
                 Instant messaging
               </p>
             </div>
-          </a>
-          <a
+          </Link>
+          <Link
             href="/about"
             style={subtleBoxStyle}
             className="group flex items-center gap-3 rounded-xl border p-4 transition-all hover:border-purple-500/50"
@@ -970,8 +971,8 @@ const OrderDetails = ({
                 30-day returns
               </p>
             </div>
-          </a>
-          <a
+          </Link>
+          <Link
             href="/about"
             style={subtleBoxStyle}
             className="group flex items-center gap-3 rounded-xl border p-4 transition-all hover:border-purple-500/50"
@@ -991,7 +992,7 @@ const OrderDetails = ({
                 1-year warranty
               </p>
             </div>
-          </a>
+          </Link>
         </div>
       </div>
     </div>

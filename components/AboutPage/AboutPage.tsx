@@ -272,24 +272,24 @@ const TeamMemberCard = ({ member, index }: { member: any; index: number }) => {
             isHovered ? "translate-y-0 opacity-100" : "translate-y-10 opacity-0"
           }`}
         >
-          <a
+          <Link
             href={member.social.github}
             className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center hover:bg-purple-600 transition-all duration-300 border border-white/20"
           >
             <Github className="w-4 h-4 text-white" />
-          </a>
-          <a
+          </Link>
+          <Link
             href={member.social.twitter}
             className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center hover:bg-blue-400 transition-all duration-300 border border-white/20"
           >
             <Twitter className="w-4 h-4 text-white" />
-          </a>
-          <a
+          </Link>
+          <Link
             href={member.social.linkedin}
             className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center hover:bg-orange-600 transition-all duration-300 border border-white/20"
           >
             <Linkedin className="w-4 h-4 text-white" />
-          </a>
+          </Link>
         </div>
 
         {/* Quote Button */}
