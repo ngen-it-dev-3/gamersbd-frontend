@@ -30,6 +30,13 @@ requests use this shared base. The Express API allows the local web origin
 `http://localhost:3000`; add the deployed web origin to its CORS allowlist before
 release.
 
+To enable Google sign-in and the optional One Tap prompt, configure the same OAuth
+2.0 Web client ID as `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in `web/.env.local` and
+`GOOGLE_CLIENT_ID` in `gamersbd-server/.env` (and the API hosting environment).
+Allow the storefront origins in Google Cloud's authorized JavaScript origins.
+Google still requires user consent; One Tap cannot authenticate users silently
+without Google's approval.
+
 ## Checks
 
 ```powershell

@@ -18,6 +18,7 @@ import GoogleTranslator from "@/components/ui/GoogleTranslator";
 import MarketingAutomationDrawer from "@/components/shared/MarketingAutomationDrawer";
 import HomeRecommendationToast from "@/components/HomePage/HomeRecommendationToast";
 import TrackingPageView from "@/components/shared/TrackingPageView";
+import { GoogleIdentitySignIn } from "@/components/shared/GoogleIdentitySignIn";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -57,6 +58,7 @@ export default function MainLayout({
                   <PublicSiteSettingsProvider>
                     <MaintenanceModeGate>
                       <Header />
+                      <GoogleIdentitySignIn />
                       <TrackingPageView />
                       <MarketingAutomationDrawer />
                       {children}

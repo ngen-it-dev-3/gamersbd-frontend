@@ -3,6 +3,12 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+declare global {
+  interface Window {
+    gamersbdGoogleDisableAutoSelect?: () => void;
+  }
+}
+
 export interface User {
   _id: string;
   name: string;
@@ -79,12 +85,12 @@ interface AuthResponse {
 }
 
 interface RegisterData {
-  name: string;
+  firstName: string;
+  lastName: string;
   email: string;
   password: string;
-  phone?: string;
-  dateOfBirth?: string;
-  gender?: "male" | "female" | "other" | "prefer_not_to_say";
+  phone: string;
+  confirmPassword: string;
 }
 
 interface UpdateProfileData {
@@ -140,6 +146,7 @@ interface UserAuthContextType {
   token: string | null;
   isLoading: boolean;
   login: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
+  googleLogin: (credential: string) => Promise<void>;
   establishSession: (authToken: string, userData: User) => void;
   register: (userData: RegisterData) => Promise<void>;
   logout: () => void;
@@ -288,6 +295,7 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const { token: authToken, ...userData } = data.data;
 
       // Store based on rememberMe preference
+      sessionStorage.removeItem('gamersbd_google_signed_out');
       if (rememberMe) {
         sessionStorage.removeItem('userToken');
         sessionStorage.removeItem('userData');
@@ -315,6 +323,35 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
+  const googleLogin = async (credential: string) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential }),
+      });
+      const data: AuthResponse = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || 'Google sign-in failed');
+      }
+
+      const { token: authToken, ...userData } = data.data;
+      sessionStorage.removeItem('gamersbd_google_signed_out');
+      sessionStorage.removeItem('userToken');
+      sessionStorage.removeItem('userData');
+      sessionStorage.removeItem('gamersbd_user_id');
+      localStorage.setItem('userToken', authToken);
+      localStorage.setItem('userData', JSON.stringify(userData));
+      localStorage.setItem('gamersbd_user_id', String(userData._id || ''));
+      setToken(authToken);
+      setUser(userData as User);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const establishSession = (authToken: string, userData: User) => {
     localStorage.removeItem('userToken');
     localStorage.removeItem('userData');
@@ -330,12 +367,20 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setIsLoading(true);
 
     try {
+      const { firstName, lastName, email, password, phone } = userData;
       const response = await fetch(`${API_URL}/api/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(userData),
+        body: JSON.stringify({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          name: `${firstName.trim()} ${lastName.trim()}`,
+          email,
+          password,
+          phone,
+        }),
       });
 
       const data = await response.json();
@@ -497,6 +542,9 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   const logout = () => {
+    sessionStorage.setItem('gamersbd_google_signed_out', '1');
+    window.gamersbdGoogleDisableAutoSelect?.();
+
     // Clear all user storage
     localStorage.removeItem('userToken');
     localStorage.removeItem('userData');
@@ -531,6 +579,7 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       token, 
       isLoading,
       login, 
+      googleLogin,
       establishSession,
       register, 
       logout, 

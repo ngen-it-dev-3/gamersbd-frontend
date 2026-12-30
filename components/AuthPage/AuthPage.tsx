@@ -17,10 +17,10 @@ import {
   Key,
   Sparkles,
   Phone,
-  Calendar,
 } from "lucide-react";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useCart } from "../../app/contexts/CartContext";
+import { GoogleSignInButton } from "../shared/GoogleIdentitySignIn";
 
 // --- Sub-components ---
 
@@ -255,6 +255,18 @@ const LoginForm = ({ onSwitch, onSuccess, onForgotPassword }: any) => {
         )}
       </button>
 
+      <div className="relative py-1">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <div className="w-full border-t border-slate-200 dark:border-white/10" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="bg-white px-3 text-xs text-slate-500 dark:bg-[#111113] dark:text-gray-400">
+            OR
+          </span>
+        </div>
+      </div>
+      <GoogleSignInButton />
+
       <p className="text-center text-slate-500 dark:text-gray-500 text-sm mt-6">
         New here?{" "}
         <button
@@ -272,21 +284,22 @@ const LoginForm = ({ onSwitch, onSuccess, onForgotPassword }: any) => {
 // --- Register Form ---
 const RegisterForm = ({ onSwitch, onSuccess }: any) => {
   const [formData, setFormData] = useState({
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
     password: "",
+    confirmPassword: "",
     phone: "",
-    dateOfBirth: "",
-    gender: "prefer_not_to_say" as "male" | "female" | "other" | "prefer_not_to_say",
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const { register } = useUserAuth();
 
   const validateForm = () => {
-    if (!formData.name.trim()) {
-      setError("Full name is required");
+    if (!formData.firstName.trim() || !formData.lastName.trim()) {
+      setError("First name and last name are required");
       return false;
     }
     if (!formData.email.trim()) {
@@ -304,6 +317,10 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
     }
     if (formData.password.length < 8) {
       setError("Password must be at least 8 characters");
+      return false;
+    }
+    if (formData.password !== formData.confirmPassword) {
+      setError("Passwords do not match");
       return false;
     }
     return true;
@@ -347,11 +364,23 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
 
       <InputField
         type="text"
-        placeholder="Full Name"
+        placeholder="First Name"
         icon={User}
-        value={formData.name}
-        autoComplete="name"
-        onChange={(e: any) => setFormData({ ...formData, name: e.target.value })}
+        value={formData.firstName}
+        autoComplete="given-name"
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          setFormData({ ...formData, firstName: e.target.value })
+        }
+      />
+      <InputField
+        type="text"
+        placeholder="Last Name"
+        icon={User}
+        value={formData.lastName}
+        autoComplete="family-name"
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          setFormData({ ...formData, lastName: e.target.value })
+        }
       />
       <InputField
         type="email"
@@ -369,31 +398,6 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
         autoComplete="tel"
         onChange={(e: any) => setFormData({ ...formData, phone: e.target.value })}
       />
-      <InputField
-        type="date"
-        placeholder="Date of birth"
-        icon={Calendar}
-        value={formData.dateOfBirth}
-        autoComplete="bday"
-        onChange={(e: any) =>
-          setFormData({ ...formData, dateOfBirth: e.target.value })
-        }
-      />
-      <select
-        value={formData.gender}
-        onChange={(e) =>
-          setFormData({
-            ...formData,
-            gender: e.target.value as typeof formData.gender,
-          })
-        }
-        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none dark:border-white/10 dark:bg-[#121212]/85 dark:text-white"
-      >
-        <option value="prefer_not_to_say">Prefer not to say</option>
-        <option value="male">Male</option>
-        <option value="female">Female</option>
-        <option value="other">Other</option>
-      </select>
       <div>
         <InputField
           isPassword
@@ -407,6 +411,18 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
         />
         <PasswordStrength password={formData.password} />
       </div>
+      <InputField
+        isPassword
+        placeholder="Confirm Password"
+        icon={Lock}
+        showToggle={showConfirmPassword}
+        onToggle={() => setShowConfirmPassword(!showConfirmPassword)}
+        value={formData.confirmPassword}
+        autoComplete="new-password"
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+          setFormData({ ...formData, confirmPassword: e.target.value })
+        }
+      />
 
       <button
         type="submit"
