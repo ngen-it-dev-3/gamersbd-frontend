@@ -1,6 +1,7 @@
 import CatalougeSection from "../../components/HomePage/CatalougeSection";
 import EditorsPicks from "../../components/HomePage/EditorsPicks";
 import FeaturedGamesSection from "../../components/HomePage/FeaturedGamesSection";
+import FreeResourcesSection from "../../components/HomePage/FreeResourcesSection";
 import GamesAchivement from "../../components/HomePage/GamesAchivement";
 import GamingCtaBanner from "../../components/HomePage/GamingCtaBanner";
 import GiftCardInfoBanner from "../../components/HomePage/GiftCardInfoBanner";
@@ -19,6 +20,7 @@ export default function Home() {
       <RecentUploads />
       <GamingCtaBanner />
       <FeaturedGamesSection />
+      <FreeResourcesSection />
       <PromotionalSection />
       <ProductSlider />
       <PromotionalSectionTwo />

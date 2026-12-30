@@ -8,7 +8,6 @@ import {
   Loader2,
   Mail,
   Phone,
-  User,
   AlignLeft,
   AlertCircle,
 } from "lucide-react";

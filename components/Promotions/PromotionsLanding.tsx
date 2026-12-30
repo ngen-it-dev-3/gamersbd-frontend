@@ -44,6 +44,7 @@ const toOffer = (promotion: StorePromotion) => ({
   endsIn: promotion.endsAt
     ? `${Math.max(0, Math.ceil((new Date(promotion.endsAt).getTime() - Date.now()) / 3600000))}h`
     : undefined,
+  endsAt: promotion.endsAt,
   stockLeft: promotion.stockLeft ?? undefined,
   featured: promotion.featured,
 });
@@ -148,9 +149,17 @@ export default function PromotionsLanding({
     } else if (sort === "discount") {
       result = [...result].sort((left, right) => parseInt(right.big, 10) - parseInt(left.big, 10));
     } else if (sort === "ending") {
-      result = [...result].sort(
-        (left, right) => Number(Boolean(right.endsIn)) - Number(Boolean(left.endsIn))
-      );
+      const now = Date.now();
+      const getEndTime = (value?: string) => {
+        const endTime = value ? Date.parse(value) : Number.NaN;
+        return Number.isFinite(endTime) && endTime >= now
+          ? endTime
+          : Number.POSITIVE_INFINITY;
+      };
+      result = [...result].sort((left, right) => {
+        const difference = getEndTime(left.endsAt) - getEndTime(right.endsAt);
+        return difference || left.title.localeCompare(right.title);
+      });
     }
     return result;
   }, [offerType, offers, query, sort, view, zone]);

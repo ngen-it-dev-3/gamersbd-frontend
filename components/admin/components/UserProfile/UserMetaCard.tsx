@@ -9,7 +9,6 @@ import {
   X,
   Loader2,
   UploadCloud,
-  Image as ImageIcon,
   AlertCircle,
   MapPin,
   ShieldCheck,
@@ -296,19 +295,19 @@ export default function UserMetaCard({ profile, onUpdate }: UserMetaCardProps) {
               <div>
                 <h5 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">Social Links</h5>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {[
+                  {([
                     { label: "Facebook", key: "facebook", icon: FaFacebook, placeholder: "https://facebook.com/..." },
                     { label: "X (Twitter)", key: "twitter", icon: BsTwitter, placeholder: "https://twitter.com/..." },
                     { label: "LinkedIn", key: "linkedin", icon: BsLinkedin, placeholder: "https://linkedin.com/in/..." },
                     { label: "Instagram", key: "instagram", icon: BsInstagram, placeholder: "https://instagram.com/..." },
-                  ].map((field) => (
+                  ] as const).map((field) => (
                     <div key={field.key}>
                       <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
                         <field.icon className="h-3.5 w-3.5" /> {field.label}
                       </label>
                       <input
                         type="text"
-                        value={(formData.social as any)[field.key]}
+                        value={formData.social[field.key]}
                         onChange={(e) => setFormData({ ...formData, social: { ...formData.social, [field.key]: e.target.value } })}
                         className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 transition focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                         placeholder={field.placeholder}

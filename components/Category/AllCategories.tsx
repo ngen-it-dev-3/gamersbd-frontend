@@ -162,19 +162,14 @@ const getCategoryImage = (
   return "/images/fallback/fallback-product.jpeg";
 };
 
-// Get product count
-const getProductCount = (categoryId: string): number => {
-  return 0;
-};
-
 // Category Card Component
 const CategoryCard = ({ category }: { category: Category }) => {
   const Icon = getCategoryIcon(category.name);
   const colorGradient = getCategoryColor(category.name);
   const categoryImage = getCategoryImage(category.name, category.image);
-  const productCount = category.productCount || getProductCount(category._id);
-
-  const slug = category.name.toLowerCase().replace(/ /g, "-");
+  const productCount = category.productCount ?? 0;
+  const slug =
+    category.slug || category.name.toLowerCase().trim().replace(/\s+/g, "-");
 
   return (
     <Link
@@ -239,7 +234,7 @@ const SubCategoryCard = ({ category }: { category: Category }) => {
 
   return (
     <Link
-      href={`/${category.name.toLowerCase().replace(/\s+/g, "")}/${category._id}`}
+      href={`/category/${category.slug || category.name.toLowerCase().trim().replace(/\s+/g, "-")}`}
       className="group rounded-xl border border-slate-200 bg-white p-4 text-center shadow-2xs transition-all duration-300 hover:-translate-y-0.5 hover:border-purple-400 hover:bg-purple-50/60 hover:shadow-md dark:border-gray-800/70 dark:bg-[#1a1a1a] dark:hover:border-purple-500/50 dark:hover:bg-purple-600/10"
     >
       <div

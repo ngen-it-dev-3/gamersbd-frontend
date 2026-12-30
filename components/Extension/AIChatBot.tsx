@@ -33,6 +33,7 @@ import { useLanguage } from "@/app/contexts/languageContext";
 import {
   getAssistantAutocomplete,
   getAssistantResponse,
+  isCouponRequest,
   type AssistantPreferredLanguage,
   type AssistantActionLink,
   type AssistantReply,
@@ -870,12 +871,69 @@ export function AIChatBot({
       timestamp: new Date().toISOString(),
     };
     const normalizedQuery = query.toLowerCase();
-    if (
-      /\b(coupons?|vouchers?|promo codes?|discount codes?)\b/.test(normalizedQuery) ||
-      /কুপন|ভাউচার/.test(query)
-    ) {
+    if (isCouponRequest(query)) {
       setCouponOffersVisible(true);
-      void loadAvailableCoupons().catch(() => undefined);
+      setMessages((current) => [...current, userMessage]);
+      setInput("");
+      setIsTyping(true);
+      void recordTrackingEvent({
+        eventType: "ai_chat",
+        pathname,
+        metadata: { prompt: query, language, intent: "offer", unmatched: false },
+      });
+      void loadAvailableCoupons()
+        .then((offers) => {
+          if (!mountedRef.current) return;
+          setMessages((current) => [
+            ...current,
+            {
+              id: createMessageId(),
+              role: "assistant",
+              content:
+                offers.length > 0
+                  ? language === "bn"
+                    ? `${offers.length}টি সক্রিয় কুপন ও ভাউচার পেয়েছি। কোড ও অফার লিংক নিচে দেখুন।`
+                    : `I found ${offers.length} active coupons and vouchers. Their codes and offer links are shown below.`
+                  : language === "bn"
+                    ? "এই মুহূর্তে কোনো সক্রিয় কুপন বা ভাউচার নেই।"
+                    : "There are no active coupons or vouchers right now.",
+              timestamp: new Date().toISOString(),
+              links:
+                offers.length > 0
+                  ? [
+                      {
+                        label: language === "bn" ? "সব অফার দেখুন" : "Browse offers",
+                        to: "/promotions",
+                        variant: "primary",
+                      },
+                    ]
+                  : undefined,
+              intent: "offer",
+              unmatched: false,
+            },
+          ]);
+        })
+        .catch(() => {
+          if (!mountedRef.current) return;
+          setMessages((current) => [
+            ...current,
+            {
+              id: createMessageId(),
+              role: "assistant",
+              content:
+                language === "bn"
+                  ? "কুপন ও ভাউচার এখন লোড করা যায়নি। আবার চেষ্টা করুন।"
+                  : "Coupons and vouchers could not be loaded. Please try again.",
+              timestamp: new Date().toISOString(),
+              intent: "offer",
+              unmatched: false,
+            },
+          ]);
+        })
+        .finally(() => {
+          if (mountedRef.current) setIsTyping(false);
+        });
+      return;
     }
     const asksForHuman =
       normalizedQuery.includes("human") ||

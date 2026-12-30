@@ -36,16 +36,16 @@ const Input: FC<InputProps> = ({
   error = false,
   hint,
 }) => {
-  let inputClasses = ` h-11 w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-admin-gray-400 focus:outline-hidden focus:ring-3 dark:bg-admin-gray-900 dark:text-admin-white/90 dark:placeholder:text-admin-white/30 ${className}`;
+  let inputClasses = ` h-11 w-full rounded-lg border appearance-none px-4 py-2.5 text-sm shadow-theme-xs placeholder:text-admin-gray-400 focus:outline-hidden focus:ring-3 dark:bg-admin-gray-900 dark:text-white dark:placeholder:text-slate-400 ${className}`;
 
   if (disabled) {
-    inputClasses += ` text-admin-gray-500 border-admin-gray-300 opacity-40 bg-admin-gray-100 cursor-not-allowed dark:bg-admin-gray-800 dark:text-admin-gray-400 dark:border-admin-gray-700`;
+    inputClasses += ` text-admin-gray-500 border-admin-gray-300 opacity-40 bg-admin-gray-100 cursor-not-allowed dark:bg-admin-gray-800 dark:text-slate-300 dark:border-admin-gray-700`;
   } else if (error) {
     inputClasses += ` border-error-500 focus:border-error-300 focus:ring-error-500/20 dark:text-error-400 dark:border-error-500 dark:focus:border-error-800`;
   } else if (success) {
     inputClasses += ` border-success-500 focus:border-success-300 focus:ring-success-500/20 dark:text-success-400 dark:border-success-500 dark:focus:border-success-800`;
   } else {
-    inputClasses += ` bg-transparent text-admin-gray-800 border-admin-gray-300 focus:border-brand-300 focus:ring-brand-500/20 dark:border-admin-gray-700 dark:text-admin-white/90 dark:focus:border-brand-800`;
+    inputClasses += ` bg-transparent text-admin-gray-800 border-admin-gray-300 focus:border-brand-300 focus:ring-brand-500/20 dark:border-admin-gray-700 dark:text-white dark:focus:border-brand-800`;
   }
 
   return (

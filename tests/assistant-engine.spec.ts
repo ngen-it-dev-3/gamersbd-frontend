@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   getAssistantAutocomplete,
   getAssistantResponse,
+  isCouponRequest,
   mapAssistantProduct,
 } from "../lib/assistantEngine";
 import type { AssistantProduct } from "../data/assistantKnowledge";
@@ -10,6 +11,12 @@ import type { AssistantProduct } from "../data/assistantKnowledge";
 test("returns a helpful greeting and handles blank input", () => {
   assert.equal(getAssistantResponse("   ").intent, "fallback");
   assert.equal(getAssistantResponse("assalamualaikum").intent, "greeting");
+});
+
+test("recognizes coupon requests without sending them through catalog fallback", () => {
+  assert.equal(isCouponRequest("show me some coupons"), true);
+  assert.equal(isCouponRequest("কুপন দেখাও"), true);
+  assert.equal(isCouponRequest("find a gaming controller"), false);
 });
 
 test("local policy and navigation answers use verified routes and terms", () => {

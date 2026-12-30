@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { API_ROOT_URL } from "@/services/apiBase";
 import { useAuth } from "@/components/admin/context/AuthContext";
 
-type Tab = "Overview" | "Site Movement" | "Module Usage" | "Seen Products" | "Wishlist" | "Cart" | "AI Chats";
+type Tab = "Overview" | "Site Movement" | "Seen Products" | "Wishlist" | "Cart" | "AI Chats";
 
 interface CustomerJourneyEvent {
   eventType: string;
@@ -76,7 +76,7 @@ export default function Customer360Page() {
         </p>
 
         <div className="mt-6 flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
-          {(["Overview", "Site Movement", "Module Usage", "Seen Products", "Wishlist", "Cart", "AI Chats"] as Tab[]).map((item) => (
+          {(["Overview", "Site Movement", "Seen Products", "Wishlist", "Cart", "AI Chats"] as Tab[]).map((item) => (
             <button
               key={item}
               type="button"
@@ -109,7 +109,18 @@ export default function Customer360Page() {
                 .filter((event) => event.pathname)
                 .map((event, index) => (
                   <div key={`${event.occurredAt}-${index}`} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                    <span className="font-semibold dark:text-white">{event.pathname}</span>
+                    <div className="min-w-0">
+                      <span className="block truncate font-semibold dark:text-white">
+                        {event.eventType === "product_view"
+                          ? getProductName(event, event.pathname || "Product visit")
+                          : event.pathname}
+                      </span>
+                      {event.eventType === "product_view" && (
+                        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                          {event.pathname}
+                        </span>
+                      )}
+                    </div>
                     <span className="text-xs text-slate-500">{new Date(event.occurredAt).toLocaleString()}</span>
                   </div>
                 ))}
@@ -124,19 +135,6 @@ export default function Customer360Page() {
                   <p className="text-xs text-slate-500">{new Date(event.occurredAt).toLocaleString()}</p>
                 </div>
               ))}
-            </div>
-          ) : tab === "Module Usage" ? (
-            <div className="space-y-2">
-              {events
-                .filter((event) =>
-                  ["module_click", "filter", "search", "coupon_copy", "coupon_apply", "drawer_save", "drawer_dismiss", "checkout_dropoff"].includes(event.eventType),
-                )
-                .map((event, index) => (
-                  <div key={`${event.occurredAt}-${index}`} className="flex items-center justify-between gap-4 rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                    <span className="font-semibold dark:text-white">{event.eventType.replaceAll("_", " ")}</span>
-                    <span className="max-w-lg truncate text-xs text-slate-500">{JSON.stringify(event.metadata || {})}</span>
-                  </div>
-                ))}
             </div>
           ) : tab === "Wishlist" ? (
             <div className="space-y-2">
@@ -157,7 +155,6 @@ export default function Customer360Page() {
                 .filter((event) => ["cart_add", "checkout_dropoff"].includes(event.eventType))
                 .map((event, index) => (
                   <div key={`${event.occurredAt}-${index}`} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800">
-                    <p className="font-semibold dark:text-white">{event.eventType.replaceAll("_", " ")}</p>
                     <p className="text-xs text-slate-500">
                       {getProductName(event, "Cart activity")}
                       {" · "}{new Date(event.occurredAt).toLocaleString()}

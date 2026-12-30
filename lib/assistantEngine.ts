@@ -216,6 +216,14 @@ function normalize(input: string): string {
     .trim();
 }
 
+export function isCouponRequest(input: string): boolean {
+  const normalized = normalize(input);
+  return (
+    /\b(?:coupons?|vouchers?|promo codes?|discount codes?)\b/u.test(normalized) ||
+    /কুপন|ভাউচার/u.test(input)
+  );
+}
+
 function tokenize(input: string): string[] {
   return normalize(input)
     .split(" ")

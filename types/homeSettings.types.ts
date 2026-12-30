@@ -92,6 +92,24 @@ export interface CatalogueSection {
   };
 }
 
+export interface FreeResourceItem {
+  kind: "game" | "resource";
+  title: string;
+  description: string;
+  imageUrl: string;
+  linkUrl: string;
+  linkText: string;
+  order: number;
+  _id?: string;
+}
+
+export interface FreeResourcesSection {
+  enabled: boolean;
+  title: string;
+  description: string;
+  items: FreeResourceItem[];
+}
+
 // ==================== MAIN HOME SETTINGS ====================
 export interface HomeSettings {
   _id?: string;
@@ -140,6 +158,7 @@ export interface HomeSettings {
       url: string;
     };
   };
+  freeResources?: FreeResourcesSection;
   createdAt?: string;
   updatedAt?: string;
 }

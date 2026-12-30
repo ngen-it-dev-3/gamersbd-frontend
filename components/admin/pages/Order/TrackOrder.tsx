@@ -15,7 +15,6 @@ import {
   Phone,
   MapPin,
   ShoppingBag,
-  ChevronRight,
   Mail,
   CalendarDays,
   Copy,
@@ -28,6 +27,7 @@ import {
   Boxes,
 } from "lucide-react";
 import Link from "next/link";
+import { useAuth } from "../../context/AuthContext";
 
 /* ---------------------------------------------------------------- */
 /* Types                                                             */
@@ -43,7 +43,7 @@ interface OrderItem {
 interface Order {
   _id: string;
   orderNumber: string;
-  user: { _id: string; name: string; email: string; phone: string };
+  user: { _id: string; name: string; phone: string };
   items: OrderItem[];
   subtotal: number;
   shippingCost: number;
@@ -233,7 +233,7 @@ const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
 };
 
 const ProgressTracker: React.FC<{ status: string }> = ({ status }) => {
-  const currentIdx = STEPS.indexOf(status as any);
+  const currentIdx = STEPS.indexOf(status as (typeof STEPS)[number]);
   const isTerminal = ["cancelled", "refunded"].includes(status);
   const pct = currentIdx >= 0 ? ((currentIdx + 1) / STEPS.length) * 100 : 0;
 
@@ -333,8 +333,8 @@ const ProgressTracker: React.FC<{ status: string }> = ({ status }) => {
 /* ---------------------------------------------------------------- */
 
 const TrackOrder: React.FC = () => {
+  const { token } = useAuth();
   const [orderNumber, setOrderNumber] = useState("");
-  const [email, setEmail] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -346,20 +346,17 @@ const TrackOrder: React.FC = () => {
     setError(null);
 
     if (!orderNumber.trim()) return setError("Please enter an order number.");
-    if (!email.trim()) return setError("Please enter your email address.");
-    if (!/^\S+@\S+\.\S+$/.test(email))
-      return setError("Please enter a valid email address.");
+    if (!token) return setError("Your admin session has expired. Please sign in again.");
 
     setLoading(true);
     setOrder(null);
     setSearched(true);
 
     try {
-      const params = new URLSearchParams({
-        orderNumber: orderNumber.trim().toUpperCase(),
-        email: email.trim().toLowerCase(),
-      });
-      const res = await fetch(`${API_ROOT_URL}/orders/track?${params}`);
+      const res = await fetch(
+        `${API_ROOT_URL}/orders/admin/track/${encodeURIComponent(orderNumber.trim().toUpperCase())}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
       const data = await res.json();
       if (res.ok && data.success && data.order) {
         setOrder(data.order);
@@ -374,7 +371,7 @@ const TrackOrder: React.FC = () => {
       } else {
         setError(
           data.message ||
-          "Order not found. Please check your order number and email."
+          "Order not found. Please check the order number."
         );
       }
     } catch (err) {
@@ -405,15 +402,14 @@ const TrackOrder: React.FC = () => {
         <div className="relative mx-auto max-w-4xl px-4 pb-16 pt-16 text-center sm:px-6 sm:pt-20 lg:px-8">
           <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-xs font-medium text-slate-600 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            Secure order lookup — no account needed
+            Authorized admin order lookup
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl dark:text-white">
             Track your order
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm text-slate-600 dark:text-slate-400 sm:text-base">
-            Enter your order number and the email used at checkout to get
-            real-time delivery status.
+            Enter an order number to view its delivery status and timeline.
           </p>
         </div>
       </section>
@@ -424,7 +420,7 @@ const TrackOrder: React.FC = () => {
           onSubmit={trackOrder}
           className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/50 dark:border-slate-800 dark:bg-slate-900 dark:shadow-none sm:p-8"
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <div>
               <label
                 htmlFor="orderNumber"
@@ -447,26 +443,6 @@ const TrackOrder: React.FC = () => {
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="email"
-                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300"
-              >
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-3 pl-10 pr-3 text-sm text-slate-900 transition placeholder:text-slate-400 focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-800"
-                />
-              </div>
-            </div>
           </div>
 
           <button
@@ -487,7 +463,7 @@ const TrackOrder: React.FC = () => {
 
           <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <AlertCircle className="h-3.5 w-3.5" />
-            You'll find your order number in the confirmation email.
+            Use the exact order number shown on the order record.
           </p>
 
           {error && (
@@ -639,10 +615,6 @@ const TrackOrder: React.FC = () => {
               <InfoCard icon={<User className="h-4 w-4" />} title="Customer">
                 <p className="font-medium text-slate-900 dark:text-white">
                   {order.user?.name}
-                </p>
-                <p className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
-                  <Mail className="h-3.5 w-3.5" />
-                  {order.user?.email}
                 </p>
                 <p className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
                   <Phone className="h-3.5 w-3.5" />
@@ -841,9 +813,8 @@ const TrackOrder: React.FC = () => {
             </h3>
             <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-slate-400">
               We couldn't find an order matching{" "}
-              <span className="font-medium">{orderNumber}</span> and{" "}
-              <span className="font-medium">{email}</span>. Please double-check
-              and try again.
+              <span className="font-medium">{orderNumber}</span>. Please
+              double-check and try again.
             </p>
           </div>
         )}

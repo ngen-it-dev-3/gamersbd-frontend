@@ -3,7 +3,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   Gamepad2,
   Monitor,
@@ -123,25 +122,25 @@ const CategoryCard = ({ category }: { category: Category }) => {
   return (
     <Link
       href={`/category/${category.slug}`}
-      className="group relative bg-[#1a1a1a] rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-500 border border-gray-800/50 hover:border-purple-500/50"
+      className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all duration-500 hover:border-purple-500/50 hover:shadow-2xl dark:border-gray-800/50 dark:bg-[#1a1a1a]"
     >
       <div className="relative p-6 z-10">
         <div className={`w-16 h-16 rounded-2xl bg-gradient-to-r ${colorGradient} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300`}>
           <Icon className="w-8 h-8 text-white" />
         </div>
         
-        <h3 className="text-xl font-bold text-white mb-2 group-hover:text-purple-400 transition-colors">
+        <h3 className="mb-2 text-xl font-bold text-slate-900 transition-colors group-hover:text-purple-600 dark:text-white dark:group-hover:text-purple-400">
           {category.name}
         </h3>
-        <p className="text-gray-400 text-sm mb-3 line-clamp-2">
+        <p className="mb-3 line-clamp-2 text-sm text-slate-600 dark:text-gray-400">
           {category.description || `Explore our collection of ${category.name.toLowerCase()} products.`}
         </p>
         
         <div className="flex items-center justify-between">
-          <span className="text-xs text-purple-400">
+          <span className="text-xs text-purple-700 dark:text-purple-400">
             {hasSubcategories ? `${category.subcategories?.length} Subcategories` : 'View Products'}
           </span>
-          <ArrowRight className="w-4 h-4 text-gray-500 group-hover:text-purple-400 group-hover:translate-x-1 transition-all duration-300" />
+          <ArrowRight className="h-4 w-4 text-slate-400 transition-all duration-300 group-hover:translate-x-1 group-hover:text-purple-600 dark:text-gray-500 dark:group-hover:text-purple-400" />
         </div>
       </div>
       
@@ -152,16 +151,16 @@ const CategoryCard = ({ category }: { category: Category }) => {
 
 // Loading Skeleton
 const LoadingSkeleton = () => (
-  <div className="min-h-screen bg-[#0A0A0B] py-12 px-4">
+  <div className="min-h-screen bg-slate-50 px-4 py-12 dark:bg-[#0A0A0B]">
     <div className="max-w-7xl mx-auto">
       <div className="text-center mb-12">
-        <div className="h-8 w-32 bg-[#1a1a1a] rounded mx-auto mb-4 animate-pulse"></div>
-        <div className="h-12 w-64 bg-[#1a1a1a] rounded mx-auto mb-4 animate-pulse"></div>
-        <div className="h-6 w-96 bg-[#1a1a1a] rounded mx-auto animate-pulse"></div>
+        <div className="mx-auto mb-4 h-8 w-32 animate-pulse rounded bg-slate-200 dark:bg-[#1a1a1a]"></div>
+        <div className="mx-auto mb-4 h-12 w-64 animate-pulse rounded bg-slate-200 dark:bg-[#1a1a1a]"></div>
+        <div className="mx-auto h-6 w-96 animate-pulse rounded bg-slate-200 dark:bg-[#1a1a1a]"></div>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {[...Array(8)].map((_, i) => (
-          <div key={i} className="bg-[#1a1a1a] rounded-2xl h-64 animate-pulse"></div>
+          <div key={i} className="h-64 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-gray-800/50 dark:bg-[#1a1a1a]"></div>
         ))}
       </div>
     </div>
@@ -206,7 +205,7 @@ const AllCategories = () => {
   const topLevelCategories = categories.filter(cat => cat.level === 0);
 
   return (
-    <div className="min-h-screen bg-[#0A0A0B] py-12 px-4">
+    <div className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900 transition-colors duration-300 dark:bg-[#0A0A0B] dark:text-white">
       <Toaster 
         position="bottom-right"
         toastOptions={{
@@ -222,19 +221,19 @@ const AllCategories = () => {
       <div className="max-w-7xl mx-auto">
         {/* Breadcrumb */}
         <div className="flex items-center gap-2 text-sm mb-6">
-          <Link href="/" className="text-gray-500 hover:text-purple-400 transition-colors">
+          <Link href="/" className="text-slate-600 transition-colors hover:text-purple-600 dark:text-gray-400 dark:hover:text-purple-400">
             Home
           </Link>
-          <ChevronRight className="w-4 h-4 text-gray-600" />
-          <span className="text-purple-400">Categories</span>
+          <ChevronRight className="h-4 w-4 text-slate-400 dark:text-gray-600" />
+          <span className="text-purple-700 dark:text-purple-400">Categories</span>
         </div>
 
         {/* Header */}
         <div className="text-center mb-12">
-          <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">
+          <h1 className="mb-4 text-4xl font-bold text-slate-900 md:text-5xl dark:text-white">
             Shop by Category
           </h1>
-          <p className="text-gray-400 text-lg max-w-2xl mx-auto">
+          <p className="mx-auto max-w-2xl text-lg text-slate-600 dark:text-gray-400">
             Explore our wide range of products across different categories.
             Find exactly what you're looking for.
           </p>
@@ -249,32 +248,32 @@ const AllCategories = () => {
           </div>
         ) : (
           <div className="text-center py-12">
-            <Package className="w-16 h-16 text-gray-600 mx-auto mb-4" />
-            <h3 className="text-xl font-semibold text-white mb-2">No Categories Found</h3>
-            <p className="text-gray-400">Categories will appear here once added.</p>
+            <Package className="mx-auto mb-4 h-16 w-16 text-slate-400 dark:text-gray-600" />
+            <h3 className="mb-2 text-xl font-semibold text-slate-900 dark:text-white">No Categories Found</h3>
+            <p className="text-slate-600 dark:text-gray-400">Categories will appear here once added.</p>
           </div>
         )}
 
         {/* Stats Section */}
         {topLevelCategories.length > 0 && (
           <div className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-6">
-            <div className="text-center p-6 bg-[#1a1a1a] rounded-xl border border-gray-800/50">
+            <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-gray-800/50 dark:bg-[#1a1a1a]">
               <p className="text-3xl font-bold text-purple-400">{topLevelCategories.length}</p>
-              <p className="text-gray-400 mt-1">Main Categories</p>
+              <p className="mt-1 text-slate-600 dark:text-gray-400">Main Categories</p>
             </div>
-            <div className="text-center p-6 bg-[#1a1a1a] rounded-xl border border-gray-800/50">
+            <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-gray-800/50 dark:bg-[#1a1a1a]">
               <p className="text-3xl font-bold text-purple-400">
                 {categories.reduce((acc, cat) => acc + (cat.subcategories?.length || 0), 0)}
               </p>
-              <p className="text-gray-400 mt-1">Subcategories</p>
+              <p className="mt-1 text-slate-600 dark:text-gray-400">Subcategories</p>
             </div>
-            <div className="text-center p-6 bg-[#1a1a1a] rounded-xl border border-gray-800/50">
+            <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-gray-800/50 dark:bg-[#1a1a1a]">
               <p className="text-3xl font-bold text-purple-400">24/7</p>
-              <p className="text-gray-400 mt-1">Support</p>
+              <p className="mt-1 text-slate-600 dark:text-gray-400">Support</p>
             </div>
-            <div className="text-center p-6 bg-[#1a1a1a] rounded-xl border border-gray-800/50">
+            <div className="rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-gray-800/50 dark:bg-[#1a1a1a]">
               <p className="text-3xl font-bold text-purple-400">100%</p>
-              <p className="text-gray-400 mt-1">Secure</p>
+              <p className="mt-1 text-slate-600 dark:text-gray-400">Secure</p>
             </div>
           </div>
         )}

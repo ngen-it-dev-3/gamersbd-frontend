@@ -552,7 +552,18 @@ const AllBrands: React.FC = () => {
                               </div>
                             )}
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                              <p className="flex items-center gap-1.5 truncate text-sm font-medium text-slate-900 dark:text-white">
+                                {brand.isPopular ? (
+                                  <StarSolidIcon
+                                    aria-hidden="true"
+                                    className="h-3.5 w-3.5 flex-none fill-current text-amber-500"
+                                  />
+                                ) : (
+                                  <StarIcon
+                                    aria-hidden="true"
+                                    className="h-3.5 w-3.5 flex-none text-slate-400"
+                                  />
+                                )}
                                 {brand.name}
                               </p>
                               <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">

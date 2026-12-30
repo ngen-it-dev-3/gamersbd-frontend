@@ -624,7 +624,7 @@ const NewsPage = () => {
               <div
                 className={
                   viewMode === "grid"
-                    ? "grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
+                    ? "grid grid-cols-1 gap-6 md:grid-cols-2"
                     : "space-y-6"
                 }
               >

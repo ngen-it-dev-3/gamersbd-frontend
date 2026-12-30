@@ -4,10 +4,14 @@ import {
   SliderSlide,
   HeroOffer,
   PromoCard,
+  FreeResourceItem,
 } from "@/types/admin/homeSettings.types";
 import { homeSettingsService } from "@/services/admin/homeSettings.service";
 import { uploadImage } from "@/services/imageUpload.service";
 import { useTheme } from "../../context/ThemeContext";
+
+const isSafeResourceUrl = (value: string): boolean =>
+  (value.startsWith("/") && !value.startsWith("//")) || /^https:\/\//i.test(value);
 
 export const useHomePageController = () => {
   const { theme: currentTheme, mounted: themeMounted, toggleTheme } = useTheme();
@@ -17,7 +21,13 @@ export const useHomePageController = () => {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [activeSidebarTab, setActiveSidebarTab] = useState<
-    "slider" | "offers" | "partners" | "promo1" | "promo2" | "catalogue"
+    | "slider"
+    | "offers"
+    | "partners"
+    | "promo1"
+    | "promo2"
+    | "catalogue"
+    | "free-resources"
   >("slider");
   const [initialData, setInitialData] = useState<HomeSettings | null>(null);
   const [hasChanges, setHasChanges] = useState<boolean>(false);
@@ -87,6 +97,12 @@ export const useHomePageController = () => {
       },
       primaryBtn: { text: "", url: "" },
       secondaryBtn: { text: "", url: "" },
+    },
+    freeResources: {
+      enabled: true,
+      title: "Free Games & Resources",
+      description: "",
+      items: [],
     },
   });
 
@@ -181,8 +197,17 @@ export const useHomePageController = () => {
     try {
       setLoading(true);
       const data = await homeSettingsService.getSettings();
-      setFormData(data);
-      setInitialData(data);
+      const normalizedData: HomeSettings = {
+        ...data,
+        freeResources: {
+          enabled: data.freeResources?.enabled ?? true,
+          title: data.freeResources?.title ?? "Free Games & Resources",
+          description: data.freeResources?.description ?? "",
+          items: data.freeResources?.items ?? [],
+        },
+      };
+      setFormData(normalizedData);
+      setInitialData(normalizedData);
       setError(null);
     } catch (err) {
       const errorMessage =
@@ -467,6 +492,20 @@ export const useHomePageController = () => {
           url: data.ctaBanner?.secondaryBtn?.url || "",
         },
       },
+      freeResources: {
+        enabled: data.freeResources.enabled,
+        title: data.freeResources.title.trim(),
+        description: data.freeResources.description.trim(),
+        items: data.freeResources.items.map((item: FreeResourceItem, index: number) => ({
+          kind: item.kind,
+          title: item.title.trim(),
+          description: item.description.trim(),
+          imageUrl: item.imageUrl.trim(),
+          linkUrl: item.linkUrl.trim(),
+          linkText: item.linkText.trim() || (item.kind === "game" ? "Play now" : "Open"),
+          order: index,
+        })),
+      },
     };
   };
 
@@ -481,6 +520,19 @@ export const useHomePageController = () => {
     if (!hasChanges) {
       setError("No changes to save");
       setTimeout(() => setError(null), 3000);
+      return;
+    }
+
+    const invalidResource = formData.freeResources.items.find(
+      (item) =>
+        !item.title.trim() ||
+        !isSafeResourceUrl(item.linkUrl.trim()) ||
+        (item.imageUrl.trim() && !isSafeResourceUrl(item.imageUrl.trim())),
+    );
+    if (invalidResource) {
+      setError(
+        "Each free resource needs a title and an HTTPS or same-site destination URL. Image URLs must also be HTTPS or same-site paths.",
+      );
       return;
     }
 
@@ -986,6 +1038,12 @@ export const useHomePageController = () => {
       count: formData.promotionalSectionTwo.cards.length,
     },
     { id: "catalogue", label: "Catalogue & CTA", icon: "📚", count: 0 },
+    {
+      id: "free-resources",
+      label: "Free Resources",
+      icon: "🎮",
+      count: formData.freeResources.items.length,
+    },
   ];
 
   return {

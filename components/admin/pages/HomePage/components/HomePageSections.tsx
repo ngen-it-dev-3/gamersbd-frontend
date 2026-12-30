@@ -1,6 +1,7 @@
 import React from "react";
 import { useHomePageContext } from "./HomePageContext";
 import CatalogueSection from "./CatalogueSection";
+import FreeResourcesSection from "./FreeResourcesSection";
 import HeroOffersSection from "./HeroOffersSection";
 import HeroSliderSection from "./HeroSliderSection";
 import PartnerLogosSection from "./PartnerLogosSection";
@@ -18,6 +19,7 @@ const HomePageSections: React.FC = () => {
       <PromoSectionOne />
       <PromoSectionTwo />
       <CatalogueSection />
+      <FreeResourcesSection />
     </div>
   );
 };
