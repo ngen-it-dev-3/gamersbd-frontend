@@ -15,7 +15,6 @@ import {
   Gift,
   AlertCircle,
   ChevronRight,
-  PackageCheck,
   PackageOpen,
   PackageX,
   ArrowRight,
@@ -30,7 +29,6 @@ import {
   Heart,
   RefreshCw,
   Shield,
-  Award,
   TruckIcon,
   Eye,
 } from "lucide-react";
@@ -38,104 +36,44 @@ import Link from "next/link";
 
 const FALLBACK_ITEM_IMAGE = "/images/fallback/fallback-product.jpeg";
 
-const sampleOrder = {
-  orderNumber: "GC-2026-12345",
-  orderDate: "March 15, 2026",
-  estimatedDelivery: "March 20, 2026",
-  status: "shipped",
-  paymentMethod: "Credit Card (VISA ending in 4242)",
-  totalAmount: 299.97,
+interface OrderTimelineItem {
+  status: string;
+  date: string;
+  time: string;
+  description: string;
+  completed: boolean;
+  icon: typeof Package;
+}
+
+interface TrackedOrder {
+  statusOnly: boolean;
+  orderNumber: string;
+  orderDate: string;
+  estimatedDelivery: string;
+  status: string;
+  paymentMethod: string;
+  totalAmount: number;
   shippingAddress: {
-    name: "John Doe",
-    street: "123 Gaming Avenue",
-    city: "San Francisco",
-    state: "CA",
-    zipCode: "94103",
-    country: "United States",
-  },
-  items: [
-    {
-      id: 1,
-      name: "Cyberpunk 2077",
-      image:
-        "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=200&auto=format&fit=crop",
-      quantity: 1,
-      price: 59.99,
-      category: "Game",
-    },
-    {
-      id: 2,
-      name: "PlayStation 5 Controller",
-      image:
-        "https://images.unsplash.com/photo-1600083469459-8e4c5e1b1f5a?w=200&auto=format&fit=crop",
-      quantity: 2,
-      price: 69.99,
-      category: "Accessory",
-    },
-    {
-      id: 3,
-      name: "Gaming Headset",
-      image:
-        "https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?w=200&auto=format&fit=crop",
-      quantity: 1,
-      price: 99.99,
-      category: "Accessory",
-    },
-  ],
-  timeline: [
-    {
-      status: "Order Placed",
-      date: "Mar 15, 2026",
-      time: "10:30 AM",
-      description: "Your order has been placed successfully",
-      completed: true,
-      icon: Package,
-    },
-    {
-      status: "Order Confirmed",
-      date: "Mar 15, 2026",
-      time: "11:45 AM",
-      description: "Your order has been confirmed and is being processed",
-      completed: true,
-      icon: CheckCircle,
-    },
-    {
-      status: "Processing",
-      date: "Mar 16, 2026",
-      time: "09:20 AM",
-      description: "Your items are being packed",
-      completed: true,
-      icon: PackageOpen,
-    },
-    {
-      status: "Shipped",
-      date: "Mar 17, 2026",
-      time: "02:15 PM",
-      description: "Your order has been shipped via FastExpress",
-      completed: true,
-      icon: Truck,
-    },
-    {
-      status: "Out for Delivery",
-      date: "Mar 19, 2026",
-      time: "08:30 AM",
-      description: "Your package is out for delivery",
-      completed: false,
-      icon: PackageCheck,
-    },
-    {
-      status: "Delivered",
-      date: "Mar 20, 2026",
-      time: "Expected",
-      description: "Your package will be delivered today",
-      completed: false,
-      icon: CheckCircle,
-    },
-  ],
-  trackingNumber: "1Z999AA10123456784",
-  carrier: "FastExpress",
-  carrierUrl: "#",
-};
+    name: string;
+    street: string;
+    city: string;
+    state: string;
+    zipCode: string;
+    country: string;
+  };
+  items: Array<{
+    id: string | number;
+    name: string;
+    image: string;
+    quantity: number;
+    price: number;
+    category: string;
+  }>;
+  timeline: OrderTimelineItem[];
+  trackingNumber: string;
+  carrier: string;
+  carrierUrl: string;
+}
 
 interface OrderTimelineHistoryEntry {
   status?: unknown;
@@ -165,7 +103,7 @@ const toTimelineDate = (value: unknown): Date | null => {
 
 const createOrderTimeline = (
   order: OrderTimelineSource,
-): typeof sampleOrder.timeline => {
+): OrderTimelineItem[] => {
   const history: OrderTimelineHistoryEntry[] = Array.isArray(order.statusHistory)
     ? order.statusHistory.filter(isTimelineHistoryEntry)
     : [];
@@ -210,14 +148,11 @@ const createOrderTimeline = (
         status: statusLabel(status),
         date: timestamp.date,
         time: timestamp.time,
-        description:
-          typeof entry.note === "string" && entry.note.trim()
-            ? entry.note
-            : `Order status updated to ${statusLabel(status)}.`,
+        description: `Order status updated to ${statusLabel(status)}.`,
         completed: true,
         icon: statusIcon(status),
       };
-    }) as typeof sampleOrder.timeline;
+    });
   }
 
   const created = formatTimestamp(order.createdAt);
@@ -352,7 +287,7 @@ const Timeline = ({
   timeline,
   isDark,
 }: {
-  timeline: any[];
+  timeline: OrderTimelineItem[];
   isDark: boolean;
 }) => {
   return (
@@ -421,7 +356,13 @@ const Timeline = ({
   );
 };
 
-const OrderItem = ({ item, isDark }: { item: any; isDark: boolean }) => {
+const OrderItem = ({
+  item,
+  isDark,
+}: {
+  item: TrackedOrder["items"][number];
+  isDark: boolean;
+}) => {
   const [isHovered, setIsHovered] = useState(false);
   const [imgSrc, setImgSrc] = useState<string>(
     item.image || FALLBACK_ITEM_IMAGE,
@@ -606,7 +547,7 @@ const TrackOrderForm = ({
             type="text"
             value={orderNumber}
             onChange={(e) => setOrderNumber(e.target.value)}
-            placeholder="e.g., GC-2026-12345"
+            placeholder="e.g., ORD-261230-1234"
             style={inputStyle}
             className={`w-full rounded-xl border px-4 py-3 outline-none transition-colors focus:border-purple-500 focus:ring-1 focus:ring-purple-500 ${errors.orderNumber
                 ? "border-rose-500"
@@ -647,7 +588,7 @@ const OrderDetails = ({
   onBack,
   isDark,
 }: {
-  order: typeof sampleOrder;
+  order: TrackedOrder;
   onBack: () => void;
   isDark: boolean;
 }) => {
@@ -672,6 +613,47 @@ const OrderDetails = ({
     backgroundColor: isDark ? "#16181e" : "#f8fafc",
     borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)",
   };
+
+  if (order.statusOnly) {
+    return (
+      <div className="space-y-6">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex items-center gap-2 text-slate-500 transition-colors hover:text-purple-600 dark:text-gray-400 dark:hover:text-purple-400"
+        >
+          <ChevronRight className="h-5 w-5 rotate-180" />
+          Track Another Order
+        </button>
+
+        <section
+          style={cardStyle}
+          className="rounded-2xl border p-6 shadow-sm sm:p-8"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Order number
+              </p>
+              <h2 className="mt-1 text-xl font-extrabold">{order.orderNumber}</h2>
+            </div>
+            <OrderStatus status={order.status} isDark={isDark} />
+          </div>
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+            Public tracking shows order status and its timeline only.
+          </p>
+        </section>
+
+        <section
+          style={cardStyle}
+          className="rounded-2xl border p-6 shadow-sm sm:p-8"
+        >
+          <h3 className="mb-6 text-lg font-semibold">Order Timeline</h3>
+          <Timeline timeline={order.timeline} isDark={isDark} />
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -1068,12 +1050,7 @@ const OrderDetails = ({
 
 const TrackOrder = () => {
   const isDark = useResolvedDarkMode();
-  const [orderData, setOrderData] = useState<typeof sampleOrder | null>(null);
-  const [recentOrders] = useState([
-    { number: "GC-2026-12345", date: "Mar 15, 2026", total: "$299.97" },
-    { number: "GC-2026-12340", date: "Mar 10, 2026", total: "$159.98" },
-    { number: "GC-2026-12338", date: "Mar 5, 2026", total: "$89.99" },
-  ]);
+  const [orderData, setOrderData] = useState<TrackedOrder | null>(null);
 
   const handleTrack = useCallback(async (orderNumber: string) => {
     const response = await fetch(
@@ -1085,8 +1062,8 @@ const TrackOrder = () => {
       throw new Error(data.message || "Order not found");
     }
     const order = data.order;
-    const shipping = order.shippingAddress || {};
     setOrderData({
+      statusOnly: true,
       orderNumber: order.orderNumber,
       orderDate: order.createdAt
         ? new Date(order.createdAt).toLocaleDateString("en-US", {
@@ -1095,51 +1072,29 @@ const TrackOrder = () => {
             day: "numeric",
           })
         : "",
-      estimatedDelivery: order.estimatedDelivery || "",
-      status: order.orderStatus || order.status || "pending",
-      paymentMethod: order.payment?.method || order.paymentMethod || "",
-      totalAmount: Number(order.totalAmount || order.total || 0),
+      estimatedDelivery: "",
+      status: order.status || "pending",
+      paymentMethod: "",
+      totalAmount: 0,
       shippingAddress: {
-        name: shipping.fullName || shipping.name || "",
-        street: shipping.addressLine1 || shipping.street || "",
-        city: shipping.city || "",
-        state: shipping.state || "",
-        zipCode: shipping.postalCode || shipping.zipCode || "",
-        country: shipping.country || "",
+        name: "",
+        street: "",
+        city: "",
+        state: "",
+        zipCode: "",
+        country: "",
       },
-      items: (order.items || []).map((item: any, index: number) => ({
-        id: item._id || item.product?._id || index,
-        name: item.product?.name || item.name || "Product",
-        image:
-          item.product?.mainImage ||
-          item.product?.images?.[0] ||
-          item.image ||
-          FALLBACK_ITEM_IMAGE,
-        quantity: Number(item.quantity || 1),
-        price: Number(item.priceAtTime || item.price || 0),
-        category: item.product?.category?.name || item.category || "",
-      })),
+      items: [],
       timeline: createOrderTimeline(order),
-      carrier: order.trackingCarrier || order.carrier || "",
-      trackingNumber: order.trackingNumber || "",
-      carrierUrl: order.trackingUrl || order.carrierUrl || "",
-    } as typeof sampleOrder);
+      carrier: "",
+      trackingNumber: "",
+      carrierUrl: "",
+    });
   }, []);
 
   const pageStyle: React.CSSProperties = {
     backgroundColor: isDark ? "#121318" : "#f8fafc",
     color: isDark ? "#f8fafc" : "#0f172a",
-  };
-
-  const cardStyle: React.CSSProperties = {
-    backgroundColor: isDark ? "#24262e" : "#ffffff",
-    borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)",
-    color: isDark ? "#f8fafc" : "#0f172a",
-  };
-
-  const recentRowStyle: React.CSSProperties = {
-    backgroundColor: isDark ? "#16181e" : "#f8fafc",
-    borderColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)",
   };
 
   return (
