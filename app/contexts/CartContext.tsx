@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { resolveImageSource } from "../../services/imageFallback";
+import { recordTrackingEvent } from "@/services/trackingClient";
 
 export interface CartItem {
   _id: string;
@@ -254,6 +255,7 @@ export const CartProvider = ({
   // Save guest cart to localStorage
   const saveGuestCart = useCallback((cartItems: CartItem[]) => {
     localStorage.setItem('guest_cart', JSON.stringify(cartItems));
+    localStorage.setItem("gamersbd_cart_updated_at", String(Date.now()));
   }, []);
 
   // Add to cart
@@ -328,6 +330,12 @@ export const CartProvider = ({
           } else {
             updatedItems = [...prevItems, newItem];
           }
+          void recordTrackingEvent({
+            eventType: "cart_add",
+            pathname: typeof window === "undefined" ? "/" : window.location.pathname,
+            productId: String(product._id || product.id || ""),
+            metadata: { quantity, source: "cart" },
+          });
 
           saveGuestCart(updatedItems);
           return updatedItems;
@@ -348,6 +356,12 @@ export const CartProvider = ({
       if (response.data?.success && response.data?.cart) {
         const transformed = transformCartItems(response.data.cart);
         setItems(transformed);
+        void recordTrackingEvent({
+          eventType: "cart_add",
+          pathname: typeof window === "undefined" ? "/" : window.location.pathname,
+          productId: String(productId || ""),
+          metadata: { quantity, source: "cart" },
+        });
         toast.success(`${product.name} added to cart!`);
         return true;
       } else {

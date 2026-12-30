@@ -19,7 +19,7 @@ const FALLBACK_PROMO_CARDS: PromoCard[] = [
       "Upgrade your battlestation with high-DPI mice, mechanical keyboards, and surround headsets.",
     image: FALLBACK_PRODUCT_IMAGE,
     linkText: "Shop Bundles",
-    linkUrl: "/offers/bundles",
+    linkUrl: "/promotions",
     order: 1,
   },
   {
@@ -45,7 +45,7 @@ const FALLBACK_PROMO_CARDS: PromoCard[] = [
       "Fun indoor games, kids' activity sets, and everyday sports equipment for all ages.",
     image: FALLBACK_PRODUCT_IMAGE,
     linkText: "View Deals",
-    linkUrl: "/offers/todays-deals",
+    linkUrl: "/promotions",
     order: 3,
   },
 ];

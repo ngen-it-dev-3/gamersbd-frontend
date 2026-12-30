@@ -298,27 +298,6 @@ const HomePageModals: React.FC = () => {
                 />
               </div>
 
-              <div>
-                <label
-                  className={`block text-sm font-medium mb-2 ${theme.text}`}
-                >
-                  Link URL
-                </label>
-                <input
-                  type="text"
-                  value={editingHeroOffer.data.linkUrl}
-                  onChange={(e) =>
-                    setEditingHeroOffer({
-                      ...editingHeroOffer,
-                      data: {
-                        ...editingHeroOffer.data,
-                        linkUrl: e.target.value,
-                      },
-                    })
-                  }
-                  className={`w-full px-3 py-2 border rounded-lg ${theme.input}`}
-                />
-              </div>
 
               <div>
                 <label

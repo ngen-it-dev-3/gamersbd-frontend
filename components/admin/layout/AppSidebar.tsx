@@ -67,6 +67,7 @@ const navItems: NavItem[] = [
     subItems: [
       { name: "Coupons / Vouchers", path: "/admin/coupons", pro: false },
       { name: "Offer Campaigns", path: "/admin/promotions", pro: false, new: true },
+      { name: "Marketing Automation", path: "/admin/marketing-automation", pro: false, new: true },
     ],
   },
   {

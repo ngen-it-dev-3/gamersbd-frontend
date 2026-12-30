@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
+import { recordTrackingEvent } from "@/services/trackingClient";
 import { getStorefrontTheme } from "@/config/storefrontThemes";
 import {
   ArrowRight,
@@ -116,6 +117,11 @@ const CategoriesDropdown = ({
     if (onCloseDropdown) {
       onCloseDropdown();
     }
+    void recordTrackingEvent({
+      eventType: "module_click",
+      pathname,
+      metadata: { module: "categories" },
+    });
   };
 
   const hasCategories = categories.length > 0;
@@ -231,16 +237,6 @@ const CategoriesDropdown = ({
               </span>
             </div>
 
-            <button
-              type="button"
-              onClick={refreshRandomCategories}
-              className="group flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200/80 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 transition-all duration-200 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 active:scale-95 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/[0.09] dark:hover:text-white"
-              title="Shuffle categories"
-              aria-label="Shuffle categories"
-            >
-              <RefreshCw className="h-3 w-3 transition-transform duration-300 group-hover:rotate-180" />
-              <span>Shuffle</span>
-            </button>
           </div>
 
           <div className="space-y-1">
@@ -300,7 +296,7 @@ const CategoriesDropdown = ({
               onClick={handleLinkClick}
               className="group flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 transition-all duration-200 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200 dark:hover:bg-white/[0.07] dark:hover:text-white"
             >
-              <span>View All Categories</span>
+              <span>View All</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
             </Link>
           </div>

@@ -15,6 +15,9 @@ import TrackingConsentManager from "../../components/shared/TrackingConsentManag
 import MaintenanceModeGate from "../../components/shared/MaintenanceModeGate";
 import { PublicSiteSettingsProvider } from "../contexts/PublicSiteSettingsProvider";
 import GoogleTranslator from "@/components/ui/GoogleTranslator";
+import MarketingAutomationDrawer from "@/components/shared/MarketingAutomationDrawer";
+import HomeRecommendationToast from "@/components/HomePage/HomeRecommendationToast";
+import TrackingPageView from "@/components/shared/TrackingPageView";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -54,8 +57,11 @@ export default function MainLayout({
                   <PublicSiteSettingsProvider>
                     <MaintenanceModeGate>
                       <Header />
+                      <TrackingPageView />
+                      <MarketingAutomationDrawer />
                       {children}
                       <BackToTopButton />
+                      <HomeRecommendationToast />
                       <AIChatBot
                         position="bottom-right"
                         welcomeMessage="Hello! I'm your gaming assistant. Ask me anything about our products, deals, or gaming recommendations!"

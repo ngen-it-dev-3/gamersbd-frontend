@@ -32,8 +32,8 @@ const CartPage = () => {
           <ShoppingBag size={48} className="text-gray-500" />
         </div>
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-white mb-2">{t("Your cart is empty")}</h2>
-          <p className="text-gray-400">Looks like you haven't added anything to your cart yet.</p>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">{t("Your cart is empty")}</h2>
+          <p className="text-slate-500 dark:text-gray-400">Looks like you haven't added anything to your cart yet.</p>
         </div>
         <Link 
           href="/shop" 
@@ -47,7 +47,7 @@ const CartPage = () => {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-bold text-white mb-8">{t("Shopping Cart")} ({items.length})</h1>
+      <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-8">{t("Shopping Cart")} ({items.length})</h1>
       
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
         {/* Main Cart Items List */}
@@ -55,12 +55,12 @@ const CartPage = () => {
           {items.map((item) => (
             <div 
               key={item._id} 
-              className="flex flex-col sm:flex-row items-center gap-6 p-5 bg-[#1a1a1a] rounded-xl border border-gray-800 group hover:border-gray-700 transition-all"
+              className="flex flex-col sm:flex-row items-center gap-6 p-5 bg-white dark:bg-[#1a1a1a] rounded-xl border border-slate-200 dark:border-gray-800 group hover:border-slate-300 dark:hover:border-gray-700 transition-all"
             >
               {/* Product Image */}
               <div className="w-full sm:w-24 h-24 flex-shrink-0 bg-gray-900 rounded-lg overflow-hidden">
-                <img 
-                  src={item.image} 
+                <img
+                  src={item.image || "/images/fallback/fallback-product.jpeg"}
                   alt={item.name} 
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
                 />
@@ -68,9 +68,9 @@ const CartPage = () => {
               
               {/* Product Details */}
               <div className="flex-1 text-center sm:text-left">
-                <h3 className="text-lg font-semibold text-white mb-1">{item.name}</h3>
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-1">{item.name}</h3>
                 {item.variantLabel && (
-                  <p className="text-sm text-gray-400">{item.variantLabel}</p>
+                  <p className="text-sm text-slate-500 dark:text-gray-400">{item.variantLabel}</p>
                 )}
                 {item.unavailableReason && (
                   <p className="mt-1 text-sm text-red-400">{item.unavailableReason}</p>
@@ -83,15 +83,15 @@ const CartPage = () => {
                 <button 
                   onClick={() => updateQuantity(item._id, Math.max(1, item.quantity - 1))}
                   disabled={item.quantity <= 1}
-                  className="p-1.5 text-gray-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
                   <Minus size={18} />
                 </button>
-                <span className="w-8 text-center font-medium text-white">{item.quantity}</span>
+                <span className="w-8 text-center font-medium text-slate-900 dark:text-white">{item.quantity}</span>
                 <button 
                   onClick={() => updateQuantity(item._id, item.quantity + 1)}
                   disabled={item.availableStock != null && item.quantity >= item.availableStock}
-                  className="p-1.5 text-gray-400 hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                  className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-gray-400 dark:hover:text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Plus size={18} />
                 </button>
@@ -111,25 +111,25 @@ const CartPage = () => {
 
         {/* Order Summary Sidebar */}
         <div className="lg:col-span-1">
-          <div className="bg-[#1a1a1a] p-8 rounded-xl border border-gray-800 sticky top-24">
-            <h2 className="text-xl font-bold text-white mb-6">{t("Order Summary")}</h2>
+          <div className="bg-white p-8 rounded-xl border border-slate-200 dark:bg-[#1a1a1a] dark:border-gray-800 sticky top-24">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6">{t("Order Summary")}</h2>
             
-            <div className="space-y-4 mb-8 border-b border-gray-800 pb-6">
-              <div className="flex justify-between text-gray-400">
+            <div className="space-y-4 mb-8 border-b border-slate-200 dark:border-gray-800 pb-6">
+              <div className="flex justify-between text-slate-500 dark:text-gray-400">
                 <span>Subtotal</span>
-                <span className="text-white">{formatPrice(subtotal)}</span>
+                <span className="text-slate-900 dark:text-white">{formatPrice(subtotal)}</span>
               </div>
-              <div className="flex justify-between text-gray-400">
+              <div className="flex justify-between text-slate-500 dark:text-gray-400">
                 <span>{t("Delivery")}</span>
-                <span className="text-white">{t("Calculated at checkout")}</span>
+                <span className="text-slate-900 dark:text-white">{t("Calculated at checkout")}</span>
               </div>
-              <div className="flex justify-between text-gray-400 text-sm">
+              <div className="flex justify-between text-slate-500 dark:text-gray-400 text-sm">
                 <span>Taxes</span>
                 <span>Calculated at checkout</span>
               </div>
             </div>
 
-            <div className="flex justify-between text-xl font-bold text-white mb-8">
+            <div className="flex justify-between text-xl font-bold text-slate-900 dark:text-white mb-8">
               <span>Total</span>
               <span className="text-amber-500">{formatPrice(subtotal)}</span>
             </div>

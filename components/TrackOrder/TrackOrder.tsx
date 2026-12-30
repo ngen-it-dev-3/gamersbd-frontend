@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useTheme } from "next-themes";
+import { API_ROOT_URL } from "@/services/apiBase";
 import {
   Package,
   Search,
@@ -418,26 +419,18 @@ const TrackOrderForm = ({
   onTrack,
   isDark,
 }: {
-  onTrack: (orderNumber: string, email: string) => void;
+  onTrack: (orderNumber: string) => void | Promise<void>;
   isDark: boolean;
 }) => {
   const [orderNumber, setOrderNumber] = useState("");
-  const [email, setEmail] = useState("");
-  const [errors, setErrors] = useState({ orderNumber: "", email: "" });
+  const [errors, setErrors] = useState({ orderNumber: "" });
 
   const validate = () => {
-    const newErrors = { orderNumber: "", email: "" };
+    const newErrors = { orderNumber: "" };
     let isValid = true;
 
     if (!orderNumber.trim()) {
       newErrors.orderNumber = "Order number is required";
-      isValid = false;
-    }
-    if (!email.trim()) {
-      newErrors.email = "Email is required";
-      isValid = false;
-    } else if (!/\S+@\S+\.\S+/.test(email)) {
-      newErrors.email = "Invalid email format";
       isValid = false;
     }
 
@@ -448,7 +441,15 @@ const TrackOrderForm = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (validate()) {
-      onTrack(orderNumber, email);
+      const trackingResult = onTrack(orderNumber);
+      if (trackingResult instanceof Promise) {
+        void trackingResult.catch((error: unknown) => {
+          setErrors({
+            orderNumber:
+              error instanceof Error ? error.message : "Order not found",
+          });
+        });
+      }
     }
   };
 
@@ -508,31 +509,6 @@ const TrackOrderForm = ({
           )}
         </div>
 
-        <div>
-          <label
-            className="mb-2 block text-sm font-medium"
-            style={{ color: isDark ? "#cbd5e1" : "#334155" }}
-          >
-            Email Address <span className="text-rose-500">*</span>
-          </label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="john@example.com"
-            style={inputStyle}
-            className={`w-full rounded-xl border px-4 py-3 outline-none transition-colors focus:border-purple-500 focus:ring-1 focus:ring-purple-500 ${errors.email
-                ? "border-rose-500"
-                : "border-slate-300 dark:border-gray-700"
-              }`}
-          />
-          {errors.email && (
-            <p className="mt-1 flex items-center gap-1 text-sm text-rose-500">
-              <AlertCircle className="h-4 w-4" />
-              {errors.email}
-            </p>
-          )}
-        </div>
 
         <button
           type="submit"
@@ -547,7 +523,7 @@ const TrackOrderForm = ({
           style={{ color: isDark ? "#94a3b8" : "#64748b" }}
         >
           You can also track your order without an account using the order
-          number and email.
+          number.
         </p>
       </div>
     </form>
@@ -1008,9 +984,55 @@ const TrackOrder = () => {
     { number: "GC-2026-12338", date: "Mar 5, 2026", total: "$89.99" },
   ]);
 
-  const handleTrack = useCallback((orderNumber: string, email: string) => {
-    console.log("Tracking:", { orderNumber, email });
-    setOrderData(sampleOrder);
+  const handleTrack = useCallback(async (orderNumber: string) => {
+    const response = await fetch(
+      `${API_ROOT_URL}/orders/track?orderNumber=${encodeURIComponent(orderNumber)}`,
+      { cache: "no-store" },
+    );
+    const data = await response.json();
+    if (!response.ok || !data.order) {
+      throw new Error(data.message || "Order not found");
+    }
+    const order = data.order;
+    const shipping = order.shippingAddress || {};
+    setOrderData({
+      orderNumber: order.orderNumber,
+      orderDate: order.createdAt
+        ? new Date(order.createdAt).toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          })
+        : "",
+      estimatedDelivery: order.estimatedDelivery || "",
+      status: order.orderStatus || order.status || "pending",
+      paymentMethod: order.payment?.method || order.paymentMethod || "",
+      totalAmount: Number(order.totalAmount || order.total || 0),
+      shippingAddress: {
+        name: shipping.fullName || shipping.name || "",
+        street: shipping.addressLine1 || shipping.street || "",
+        city: shipping.city || "",
+        state: shipping.state || "",
+        zipCode: shipping.postalCode || shipping.zipCode || "",
+        country: shipping.country || "",
+      },
+      items: (order.items || []).map((item: any, index: number) => ({
+        id: item._id || item.product?._id || index,
+        name: item.product?.name || item.name || "Product",
+        image:
+          item.product?.mainImage ||
+          item.product?.images?.[0] ||
+          item.image ||
+          FALLBACK_ITEM_IMAGE,
+        quantity: Number(item.quantity || 1),
+        price: Number(item.priceAtTime || item.price || 0),
+        category: item.product?.category?.name || item.category || "",
+      })),
+      timeline: order.timeline || [],
+      carrier: order.trackingCarrier || order.carrier || "",
+      trackingNumber: order.trackingNumber || "",
+      carrierUrl: order.trackingUrl || order.carrierUrl || "",
+    } as typeof sampleOrder);
   }, []);
 
   const pageStyle: React.CSSProperties = {

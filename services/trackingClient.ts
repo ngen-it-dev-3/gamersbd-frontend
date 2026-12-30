@@ -148,11 +148,28 @@ export async function recordTrackingEvent({
   pathname,
   categorySlug,
   productId,
+  metadata,
 }: {
-  eventType: "product_view" | "category_visit" | "compare" | "wishlist" | "cart_add" | "search";
+  eventType:
+    | "product_view"
+    | "category_visit"
+    | "compare"
+    | "wishlist"
+    | "cart_add"
+    | "search"
+    | "page_view"
+    | "module_click"
+    | "filter"
+    | "drawer_dismiss"
+    | "drawer_save"
+    | "coupon_copy"
+    | "coupon_apply"
+    | "checkout_dropoff"
+    | "ai_chat";
   pathname: string;
   categorySlug?: string;
   productId?: string;
+  metadata?: Record<string, unknown>;
 }): Promise<void> {
   if (
     typeof window === "undefined" ||
@@ -183,6 +200,13 @@ export async function recordTrackingEvent({
       categorySlug,
       productId,
       pathname,
+      metadata,
+      userId:
+        typeof window === "undefined"
+          ? undefined
+          : window.localStorage.getItem("gamersbd_user_id") ||
+            window.sessionStorage.getItem("gamersbd_user_id") ||
+            undefined,
     }),
   });
   await assertSuccessful(response, "Could not record browsing activity");

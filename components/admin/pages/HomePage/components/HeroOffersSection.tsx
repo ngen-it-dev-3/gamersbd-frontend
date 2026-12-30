@@ -79,7 +79,7 @@ const FALLBACK_SLIDES: SliderSlide[] = [
     id: "fallback-slide-4",
     url: "/images/fallback/kids-banner-fallback.jpeg",
     alt: "Latest Tech & Deals",
-    link: "/offers/todays-deals",
+    link: "/promotions",
     order: 4,
   },
 ];
@@ -92,7 +92,7 @@ const FALLBACK_OFFERS: HeroOffer[] = [
     title: "Today's Deals",
     description: "Daily hardware & gear discounts",
     linkText: "Shop deals",
-    linkUrl: "/offers/todays-deals",
+    linkUrl: "/promotions",
     order: 1,
   },
   {
@@ -112,7 +112,7 @@ const FALLBACK_OFFERS: HeroOffer[] = [
     title: "Bundle Offers",
     description: "Save extra on combo setups",
     linkText: "View bundles",
-    linkUrl: "/offers/bundles",
+    linkUrl: "/promotions",
     order: 3,
   },
   {
@@ -122,7 +122,7 @@ const FALLBACK_OFFERS: HeroOffer[] = [
     title: "Flash Sales",
     description: "Limited-time tech drops",
     linkText: "See flash sale",
-    linkUrl: "/offers/flash-sales",
+    linkUrl: "/promotions",
     order: 4,
   },
 ];

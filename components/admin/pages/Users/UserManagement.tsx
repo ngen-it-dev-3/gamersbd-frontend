@@ -507,7 +507,18 @@ export default function UserManagement() {
                             {formatDate(user.createdAt)}
                           </td>
                           <td className="whitespace-nowrap px-6 py-4 text-right">
-                            <div className="inline-flex items-center gap-1">
+                            <div className="admin-row-actions inline-flex items-center gap-1.5">
+                              <button
+                                onClick={() =>
+                                  window.location.assign(
+                                    `/admin/customer-360/${user._id}`,
+                                  )
+                                }
+                                className="rounded-lg p-2 text-slate-400 transition hover:bg-violet-50 hover:text-violet-600 dark:hover:bg-violet-500/10"
+                                title="Open Customer 360"
+                              >
+                                <UsersIcon className="h-4 w-4" />
+                              </button>
                               <button
                                 onClick={() => openPasswordModal(user)}
                                 className="rounded-lg p-2 text-slate-400 transition hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-500/10"

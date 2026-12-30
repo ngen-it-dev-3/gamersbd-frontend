@@ -24,7 +24,21 @@ interface PromotionProduct {
   discountPrice?: number;
   mainImage?: string;
   stock?: number;
-  category?: string | { name?: string };
+  category?: string | { _id?: string; name?: string };
+}
+
+interface PromotionCategory {
+  _id: string;
+  name: string;
+  slug?: string;
+  level?: number;
+  parent?: string | { _id?: string; name?: string };
+}
+
+interface ProductDiscountOverride {
+  productId: string;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
 }
 
 interface Promotion {
@@ -34,9 +48,22 @@ interface Promotion {
   summary: string;
   description: string;
   bannerImage: string;
-  discountType: "percentage" | "fixed";
+  template: "classic" | "hero" | "countdown" | "minimal";
+  zone: "Sports" | "Gym" | "Kids" | "Gaming" | "All";
+  offerType: "Promo" | "Coupon" | "Buy & get free" | "Stock clearance" | "Festival" | "Flash deal" | "Bundle";
+  discountType: "percentage" | "fixed" | "bogo" | "bundle";
   discountValue: number;
+  bigBadge: string;
+  couponCode: string;
+  startsAt: string;
+  endsAt: string | null;
+  stockLeft: number | null;
+  featured: boolean;
+  isCouponOfTheDay: boolean;
+  isFlashDeal: boolean;
+  categories: (PromotionCategory | string)[];
   products: (PromotionProduct | string)[];
+  productDiscounts: ProductDiscountOverride[];
   isActive: boolean;
 }
 
@@ -46,9 +73,22 @@ interface PromotionForm {
   summary: string;
   description: string;
   bannerImage: string;
-  discountType: "percentage" | "fixed";
+  template: Promotion["template"];
+  zone: Promotion["zone"];
+  offerType: Promotion["offerType"];
+  discountType: Promotion["discountType"];
   discountValue: string;
+  bigBadge: string;
+  couponCode: string;
+  startsAt: string;
+  endsAt: string;
+  stockLeft: string;
+  featured: boolean;
+  isCouponOfTheDay: boolean;
+  isFlashDeal: boolean;
+  categories: string[];
   products: string[];
+  productDiscounts: ProductDiscountOverride[];
 }
 
 const emptyForm = (): PromotionForm => ({
@@ -57,9 +97,22 @@ const emptyForm = (): PromotionForm => ({
   summary: "",
   description: "",
   bannerImage: "",
+  template: "classic",
+  zone: "All",
+  offerType: "Promo",
   discountType: "percentage",
   discountValue: "",
+  bigBadge: "",
+  couponCode: "",
+  startsAt: new Date().toISOString().slice(0, 16),
+  endsAt: "",
+  stockLeft: "",
+  featured: false,
+  isCouponOfTheDay: false,
+  isFlashDeal: false,
+  categories: [],
   products: [],
+  productDiscounts: [],
 });
 
 const slugify = (value: string) =>
@@ -82,6 +135,7 @@ export default function Promotions() {
   const { token } = useAuth();
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [products, setProducts] = useState<PromotionProduct[]>([]);
+  const [categories, setCategories] = useState<PromotionCategory[]>([]);
   const [form, setForm] = useState<PromotionForm>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState("");
@@ -94,13 +148,15 @@ export default function Promotions() {
   const [slugWasEdited, setSlugWasEdited] = useState(false);
   const [promotionToDelete, setPromotionToDelete] = useState<Promotion | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [viewTab, setViewTab] = useState<"builder" | "templates" | "active" | "drafts">("builder");
+  const [builderStep, setBuilderStep] = useState<1 | 2 | 3 | 4>(1);
 
   const loadData = useCallback(async () => {
     if (!token) return;
     setIsLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      const [promotionResponse, productResponse] = await Promise.all([
+      const [promotionResponse, productResponse, categoryResponse] = await Promise.all([
         fetch(`${API_ROOT_URL}/promotions/admin`, {
           headers,
           cache: "no-store",
@@ -109,10 +165,15 @@ export default function Promotions() {
           headers,
           cache: "no-store",
         }),
+        fetch(`${API_ROOT_URL}/categories`, {
+          headers,
+          cache: "no-store",
+        }),
       ]);
-      const [promotionPayload, productPayload] = await Promise.all([
+      const [promotionPayload, productPayload, categoryPayload] = await Promise.all([
         promotionResponse.json(),
         productResponse.json(),
+        categoryResponse.json(),
       ]);
       if (!promotionResponse.ok || !promotionPayload.success) {
         throw new Error(promotionPayload.message || "Could not load promotions");
@@ -120,8 +181,12 @@ export default function Promotions() {
       if (!productResponse.ok || !productPayload.success) {
         throw new Error(productPayload.message || "Could not load products");
       }
+      if (!categoryResponse.ok || !categoryPayload.success) {
+        throw new Error(categoryPayload.message || "Could not load categories");
+      }
       setPromotions(promotionPayload.promotions || []);
       setProducts(extractProducts(productPayload));
+      setCategories(Array.isArray(categoryPayload.data) ? categoryPayload.data : []);
     } catch (error) {
       setNotice({
         text: error instanceof Error ? error.message : "Could not load promotions",
@@ -157,6 +222,74 @@ export default function Promotions() {
     );
   }, [productSearch, products]);
 
+  const topLevelCategories = useMemo(
+    () =>
+      categories.filter(
+        (category) =>
+          category.level === 0 ||
+          category.parent == null ||
+          category.parent === "",
+      ),
+    [categories],
+  );
+
+  const mainCategories = useMemo(() => {
+    const allowed = new Set(["Fitness", "Gaming", "Sports", "Kids-Zone"]);
+    return topLevelCategories.filter(
+      (category) =>
+        allowed.has(category.name) ||
+        allowed.has(category.slug || ""),
+    );
+  }, [topLevelCategories]);
+
+  const subCategories = useMemo(
+    () =>
+      categories.filter(
+        (category) =>
+          category.level != null &&
+          category.level > 0 &&
+          category.parent != null &&
+          category.parent !== "",
+      ),
+    [categories],
+  );
+
+  const selectedMainCategoryIds = useMemo(
+    () =>
+      form.categories.filter((categoryId) =>
+        mainCategories.some((category) => category._id === categoryId),
+      ),
+    [form.categories, mainCategories],
+  );
+
+  const visibleSubCategories = useMemo(
+    () =>
+      subCategories.filter((category) => {
+        const parentId =
+          typeof category.parent === "string"
+            ? category.parent
+            : category.parent?._id;
+        return selectedMainCategoryIds.includes(parentId || "");
+      }),
+    [selectedMainCategoryIds, subCategories],
+  );
+
+  const selectableProducts = useMemo(() => {
+    const selectedCategoryIds = form.categories;
+    if (selectedCategoryIds.length === 0) return filteredProducts;
+    return filteredProducts.filter((product) => {
+      const productCategoryId =
+        typeof product.category === "string"
+          ? product.category
+          : product.category && "_id" in product.category
+            ? product.category._id
+            : undefined;
+      return productCategoryId
+        ? selectedCategoryIds.includes(productCategoryId)
+        : false;
+    });
+  }, [filteredProducts, form.categories]);
+
   const updateForm = <K extends keyof PromotionForm>(
     key: K,
     value: PromotionForm[K],
@@ -169,21 +302,39 @@ export default function Promotions() {
     setEditingId(null);
     setSlugWasEdited(false);
     setProductSearch("");
+    setBuilderStep(1);
   };
 
   const startEditing = (promotion: Promotion) => {
     setEditingId(promotion._id);
+    setViewTab("builder");
+    setBuilderStep(1);
     setForm({
       title: promotion.title,
       slug: promotion.slug,
       summary: promotion.summary || "",
       description: promotion.description || "",
       bannerImage: promotion.bannerImage || "",
+      template: promotion.template || "classic",
+      zone: promotion.zone || "All",
+      offerType: promotion.offerType || "Promo",
       discountType: promotion.discountType,
       discountValue: String(promotion.discountValue),
+      bigBadge: promotion.bigBadge || "",
+      couponCode: promotion.couponCode || "",
+      startsAt: promotion.startsAt ? promotion.startsAt.slice(0, 16) : "",
+      endsAt: promotion.endsAt ? promotion.endsAt.slice(0, 16) : "",
+      stockLeft: promotion.stockLeft == null ? "" : String(promotion.stockLeft),
+      featured: promotion.featured === true,
+      isCouponOfTheDay: promotion.isCouponOfTheDay === true,
+      isFlashDeal: promotion.isFlashDeal === true,
+      categories: (promotion.categories || []).map((category) =>
+        typeof category === "string" ? category : category._id,
+      ),
       products: promotion.products
         .map((product) => (typeof product === "string" ? product : product._id))
         .filter(Boolean),
+      productDiscounts: promotion.productDiscounts || [],
     });
     setSlugWasEdited(true);
     setNotice(null);
@@ -196,6 +347,9 @@ export default function Promotions() {
       products: current.products.includes(productId)
         ? current.products.filter((id) => id !== productId)
         : [...current.products, productId],
+      productDiscounts: current.products.includes(productId)
+        ? current.productDiscounts.filter((item) => item.productId !== productId)
+        : current.productDiscounts,
     }));
   };
 
@@ -219,6 +373,9 @@ export default function Promotions() {
             ...form,
             slug: slugify(form.slug || form.title),
             discountValue: Number(form.discountValue),
+            stockLeft: form.stockLeft === "" ? null : Number(form.stockLeft),
+            startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : undefined,
+            endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
           }),
         },
       );
@@ -365,10 +522,88 @@ export default function Promotions() {
             </div>
           )}
 
+          <div className="mb-6 flex w-full max-w-xl items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            {([
+              ["builder", "Campaign builder"],
+              ["templates", "Templates"],
+              ["active", "Active"],
+              ["drafts", "Drafts"],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setViewTab(key)}
+                className={`flex-1 rounded-xl px-4 py-2.5 text-sm font-bold transition ${
+                  viewTab === key
+                    ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
+                    : "text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800"
+                }`}
+              >
+                {label}
+                {key === "active" &&
+                  ` (${promotions.filter((item) => item.isActive).length})`}
+                {key === "drafts" &&
+                  ` (${promotions.filter((item) => !item.isActive).length})`}
+              </button>
+            ))}
+          </div>
+
+          {viewTab === "templates" && (
+            <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+              <div className="mb-5">
+                <h2 className="text-lg font-bold">Campaign landing templates</h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Select a template, then set the campaign URL and products in the builder.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {([
+                  ["classic", "Classic", "Balanced campaign page with product grid"],
+                  ["hero", "Hero", "Large promotional hero and bold offer"],
+                  ["countdown", "Countdown", "Time-sensitive deal with urgency"],
+                  ["minimal", "Minimal", "Clean, focused landing page"],
+                ] as const).map(([value, label, description]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => {
+                      updateForm("template", value);
+                      setViewTab("builder");
+                      setBuilderStep(3);
+                    }}
+                    className={`rounded-2xl border p-4 text-left transition ${
+                      form.template === value
+                        ? "border-orange-500 ring-2 ring-orange-500/20"
+                        : "border-slate-200 hover:-translate-y-0.5 hover:border-slate-400 dark:border-slate-700"
+                    }`}
+                  >
+                    <div
+                      className={`h-28 rounded-xl ${
+                        value === "hero"
+                          ? "bg-gradient-to-br from-slate-950 via-purple-900 to-orange-500"
+                          : value === "countdown"
+                            ? "bg-gradient-to-r from-amber-300 via-orange-500 to-red-600"
+                            : value === "minimal"
+                              ? "bg-slate-100 dark:bg-slate-800"
+                              : "bg-gradient-to-r from-violet-700 to-fuchsia-500"
+                      }`}
+                    />
+                    <h3 className="mt-3 font-bold">{label}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {description}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(420px,0.95fr)]">
             <form
               onSubmit={savePromotion}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6"
+              className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6 ${
+                viewTab === "builder" ? "" : "hidden"
+              }`}
             >
               <div className="mb-5 flex items-center justify-between gap-3">
                 <div>
@@ -391,7 +626,31 @@ export default function Promotions() {
                 )}
               </div>
 
+              <div className="mb-6 grid grid-cols-4 gap-2">
+                {[
+                  ["1", "Details"],
+                  ["2", "Offer"],
+                  ["3", "Template"],
+                  ["4", "Products"],
+                ].map(([step, label]) => (
+                  <button
+                    key={step}
+                    type="button"
+                    onClick={() => setBuilderStep(Number(step) as 1 | 2 | 3 | 4)}
+                    className={`rounded-xl px-2 py-2 text-xs font-bold transition ${
+                      builderStep === Number(step)
+                        ? "bg-slate-950 text-white dark:bg-white dark:text-slate-950"
+                        : "border border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400"
+                    }`}
+                  >
+                    <span className="block">{step}</span>
+                    {label}
+                  </button>
+                ))}
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
+                <div className={builderStep === 1 ? "contents" : "hidden"}>
                 <label className="sm:col-span-2">
                   <span className="mb-1.5 block text-sm font-semibold">Campaign name *</span>
                   <input
@@ -448,6 +707,99 @@ export default function Promotions() {
                     placeholder="Tell customers what this offer includes."
                   />
                 </label>
+                </div>
+                <div className={builderStep === 2 ? "contents" : "hidden"}>
+                <label>
+                  <span className="mb-1.5 block text-sm font-semibold">Zone *</span>
+                  <select
+                    value={form.zone}
+                    onChange={(event) => updateForm("zone", event.target.value as PromotionForm["zone"])}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  >
+                    {["All", "Sports", "Gym", "Kids", "Gaming"].map((zone) => (
+                      <option key={zone} value={zone}>{zone}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-sm font-semibold">Offer type *</span>
+                  <select
+                    value={form.offerType}
+                    onChange={(event) => updateForm("offerType", event.target.value as PromotionForm["offerType"])}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  >
+                    {["Promo", "Coupon", "Buy & get free", "Stock clearance", "Festival", "Flash deal", "Bundle"].map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-sm font-semibold">Badge text</span>
+                  <input
+                    maxLength={40}
+                    value={form.bigBadge}
+                    onChange={(event) => updateForm("bigBadge", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    placeholder="20%"
+                  />
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-sm font-semibold">Coupon code</span>
+                  <input
+                    maxLength={32}
+                    value={form.couponCode}
+                    onChange={(event) => updateForm("couponCode", event.target.value.toUpperCase())}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    placeholder="PLAY12"
+                  />
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-sm font-semibold">Starts at</span>
+                  <input
+                    type="datetime-local"
+                    value={form.startsAt}
+                    onChange={(event) => updateForm("startsAt", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  />
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-sm font-semibold">Ends at</span>
+                  <input
+                    type="datetime-local"
+                    value={form.endsAt}
+                    onChange={(event) => updateForm("endsAt", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  />
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-sm font-semibold">Stock left (%)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={form.stockLeft}
+                    onChange={(event) => updateForm("stockLeft", event.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                  />
+                </label>
+                <div className="flex flex-wrap items-end gap-4 sm:col-span-2">
+                  {([
+                    ["featured", "Ending soon"],
+                    ["isCouponOfTheDay", "Coupon of the day"],
+                    ["isFlashDeal", "Flash deal"],
+                  ] as const).map(([key, label]) => (
+                    <label key={key} className="inline-flex items-center gap-2 text-sm font-semibold">
+                      <input
+                        type="checkbox"
+                        checked={form[key]}
+                        onChange={(event) => updateForm(key, event.target.checked)}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                </div>
+                <div className={builderStep === 3 ? "contents" : "hidden"}>
                 <label>
                   <span className="mb-1.5 block text-sm font-semibold">Discount type *</span>
                   <select
@@ -459,17 +811,31 @@ export default function Promotions() {
                   >
                     <option value="percentage">Percent off</option>
                     <option value="fixed">৳ amount off</option>
+                    <option value="bogo">Buy & get free</option>
+                    <option value="bundle">Bundle</option>
                   </select>
                 </label>
                 <label>
                   <span className="mb-1.5 block text-sm font-semibold">
-                    {form.discountType === "percentage" ? "Percent off *" : "৳ off per item *"}
+                    {form.discountType === "percentage"
+                      ? "Percent off *"
+                      : form.discountType === "fixed"
+                        ? "৳ off per item *"
+                        : form.discountType === "bogo"
+                          ? "Buy quantity"
+                          : "Bundle saving"}
                   </span>
                   <input
                     required
                     type="number"
                     min="0.01"
-                    max={form.discountType === "percentage" ? "99.99" : undefined}
+                    max={
+                      form.discountType === "percentage"
+                        ? "99.99"
+                        : form.discountType === "bogo"
+                          ? "99"
+                          : undefined
+                    }
                     step="0.01"
                     value={form.discountValue}
                     onChange={(event) => updateForm("discountValue", event.target.value)}
@@ -515,6 +881,72 @@ export default function Promotions() {
                     </div>
                   )}
                 </div>
+                </div>
+                <div className={builderStep === 4 ? "contents" : "hidden"}>
+                <div className="sm:col-span-2">
+                  <div className="mb-2 text-sm font-semibold">Select categories</div>
+                  <div className="max-h-44 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                    {mainCategories.length === 0 ? (
+                      <p className="text-xs text-slate-500">No categories available.</p>
+                    ) : (
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {mainCategories.map((category) => (
+                          <label
+                            key={category._id}
+                            className="flex items-center gap-2 text-sm"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={form.categories.includes(category._id)}
+                              onChange={(event) =>
+                                updateForm(
+                                  "categories",
+                                  event.target.checked
+                                    ? [...form.categories, category._id]
+                                    : form.categories.filter((id) => id !== category._id),
+                                )
+                              }
+                            />
+                            <span>{category.name}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {visibleSubCategories.length > 0 && (
+                    <div className="mt-3">
+                      <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Subcategories
+                      </div>
+                      <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {visibleSubCategories.map((category) => (
+                            <label
+                              key={category._id}
+                              className="flex items-center gap-2 text-sm"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={form.categories.includes(category._id)}
+                                onChange={(event) =>
+                                  updateForm(
+                                    "categories",
+                                    event.target.checked
+                                      ? [...form.categories, category._id]
+                                      : form.categories.filter(
+                                          (id) => id !== category._id,
+                                        ),
+                                  )
+                                }
+                              />
+                              <span>{category.name}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
                 <div className="sm:col-span-2">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="promotion-product-search" className="text-sm font-semibold">
@@ -529,10 +961,10 @@ export default function Promotions() {
                     />
                   </div>
                   <div className="max-h-72 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                    {filteredProducts.length === 0 ? (
+                    {selectableProducts.length === 0 ? (
                       <p className="p-4 text-sm text-slate-500">No products match this search.</p>
                     ) : (
-                      filteredProducts.map((product) => (
+                      selectableProducts.map((product) => (
                         <label
                           key={product._id}
                           className="flex cursor-pointer items-center gap-3 border-b border-slate-100 p-3 last:border-0 hover:bg-orange-50/60 dark:border-slate-800 dark:hover:bg-orange-950/20"
@@ -572,17 +1004,111 @@ export default function Promotions() {
                     A product can only be part of one active campaign. Products already on sale return to their previous price when this campaign ends.
                   </p>
                 </div>
+                {form.products.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <div className="mb-2 text-sm font-semibold">Product-level discount overrides</div>
+                    <div className="space-y-2">
+                      {form.products.map((productId) => {
+                        const product = products.find((item) => item._id === productId);
+                        const override = form.productDiscounts.find(
+                          (item) => item.productId === productId,
+                        );
+                        if (!product) return null;
+                        return (
+                          <div
+                            key={productId}
+                            className="grid items-center gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_140px_120px] dark:border-slate-700"
+                          >
+                            <span className="truncate text-sm font-semibold">{product.name}</span>
+                            <select
+                              value={override?.discountType || ""}
+                              onChange={(event) => {
+                                const discountType = event.target.value as "" | "percentage" | "fixed";
+                                updateForm(
+                                  "productDiscounts",
+                                  discountType
+                                    ? [
+                                        ...form.productDiscounts.filter(
+                                          (item) => item.productId !== productId,
+                                        ),
+                                        {
+                                          productId,
+                                          discountType,
+                                          discountValue: override?.discountValue || Number(form.discountValue) || 1,
+                                        },
+                                      ]
+                                    : form.productDiscounts.filter(
+                                        (item) => item.productId !== productId,
+                                      ),
+                                );
+                              }}
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+                            >
+                              <option value="">Campaign default</option>
+                              <option value="percentage">Percentage</option>
+                              <option value="fixed">Fixed amount</option>
+                            </select>
+                            {override && (
+                              <input
+                                type="number"
+                                min="0.01"
+                                value={override.discountValue}
+                                onChange={(event) =>
+                                  updateForm(
+                                    "productDiscounts",
+                                    form.productDiscounts.map((item) =>
+                                      item.productId === productId
+                                        ? {
+                                            ...item,
+                                            discountValue: Number(event.target.value),
+                                          }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+                </div>
               </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
+                {builderStep > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setBuilderStep((builderStep - 1) as 1 | 2 | 3 | 4)}
+                    className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold dark:border-slate-700"
+                  >
+                    Previous
+                  </button>
+                )}
+                {builderStep < 4 ? (
+                  <button
+                    type="button"
+                    onClick={() => setBuilderStep((builderStep + 1) as 1 | 2 | 3 | 4)}
+                    className="rounded-xl bg-slate-950 px-5 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-slate-950"
+                  >
+                    Next step
+                  </button>
+                ) : (
                 <button
                   type="submit"
-                  disabled={isSaving || form.products.length === 0}
+                  disabled={
+                    isSaving ||
+                    (form.products.length === 0 && form.categories.length === 0)
+                  }
                   className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSaving ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : editingId ? <CheckCircleIcon className="h-4 w-4" /> : <PlusIcon className="h-4 w-4" />}
                   {isSaving ? "Saving…" : editingId ? "Save draft" : "Create draft"}
                 </button>
+                )}
                 {editingId && (
                   <button
                     type="button"
@@ -595,7 +1121,89 @@ export default function Promotions() {
               </div>
             </form>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+            {viewTab === "builder" && (
+              <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+                <div className="mb-5">
+                  <h2 className="text-lg font-bold">Page template & preview</h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Choose a storefront campaign page style. The preview updates as you edit.
+                  </p>
+                </div>
+
+                <div className="mb-5 grid grid-cols-2 gap-2">
+                  {([
+                    ["classic", "Classic"],
+                    ["hero", "Hero"],
+                    ["countdown", "Countdown"],
+                    ["minimal", "Minimal"],
+                  ] as const).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => updateForm("template", value)}
+                      className={`rounded-xl border p-3 text-left transition ${
+                        form.template === value
+                          ? "border-orange-500 bg-orange-50 ring-2 ring-orange-500/15 dark:bg-orange-950/20"
+                          : "border-slate-200 hover:border-slate-400 dark:border-slate-700"
+                      }`}
+                    >
+                      <span className="block text-sm font-bold">{label}</span>
+                      <span className="mt-1 block h-12 rounded-lg bg-gradient-to-r from-slate-950 via-violet-900 to-orange-500" />
+                    </button>
+                  ))}
+                </div>
+
+                <div
+                  className={`overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 text-white ${
+                    form.template === "minimal" ? "p-5" : "p-7"
+                  }`}
+                >
+                  {form.template === "countdown" && (
+                    <div className="mb-4 inline-flex rounded-full bg-amber-400 px-3 py-1 text-xs font-black text-slate-950">
+                      ENDS SOON
+                    </div>
+                  )}
+                  <div className="text-xs font-bold uppercase tracking-widest text-orange-300">
+                    {form.offerType || "Promo"} · {form.zone || "All"}
+                  </div>
+                  <h3
+                    className={`mt-3 font-black leading-tight ${
+                      form.template === "hero" ? "text-4xl" : "text-3xl"
+                    }`}
+                  >
+                    {form.title || "Your campaign title"}
+                  </h3>
+                  <p className="mt-3 max-w-lg text-sm text-slate-300">
+                    {form.summary || "Your campaign summary will appear here."}
+                  </p>
+                  <div className="mt-5 flex items-end justify-between gap-4">
+                    <div className="text-4xl font-black text-orange-300">
+                      {form.bigBadge ||
+                        (form.discountType === "percentage"
+                          ? `${form.discountValue || "0"}%`
+                          : form.discountType === "fixed"
+                            ? `৳${form.discountValue || "0"}`
+                            : form.offerType)}
+                    </div>
+                    <span className="rounded-xl bg-white px-4 py-2 text-sm font-bold text-slate-950">
+                      Shop offer →
+                    </span>
+                  </div>
+                </div>
+                {form.bannerImage && (
+                  <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+                    <img
+                      src={form.bannerImage}
+                      alt="Campaign banner preview"
+                      className="h-44 w-full object-cover"
+                    />
+                  </div>
+                )}
+              </section>
+            )}
+
+            {viewTab !== "builder" && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6 xl:col-span-2">
               <div className="mb-5 flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold">Campaign library</h2>
@@ -619,7 +1227,11 @@ export default function Promotions() {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {promotions.map((promotion) => {
+                  {promotions
+                    .filter((promotion) =>
+                      viewTab === "active" ? promotion.isActive : !promotion.isActive,
+                    )
+                    .map((promotion) => {
                     const productCount = promotion.products.length;
                     return (
                       <article
@@ -685,10 +1297,11 @@ export default function Promotions() {
                         )}
                       </article>
                     );
-                  })}
+                    })}
                 </div>
               )}
             </section>
+            )}
           </div>
         </div>
 

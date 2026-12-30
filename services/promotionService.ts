@@ -19,9 +19,39 @@ export interface StorePromotion {
   summary: string;
   description: string;
   bannerImage: string;
-  discountType: "percentage" | "fixed";
+  template?: "classic" | "hero" | "countdown" | "minimal";
+  zone: "Sports" | "Gym" | "Kids" | "Gaming" | "All";
+  offerType: "Promo" | "Coupon" | "Buy & get free" | "Stock clearance" | "Festival" | "Flash deal" | "Bundle";
+  discountType: "percentage" | "fixed" | "bogo" | "bundle";
   discountValue: number;
+  bigBadge: string;
+  couponCode?: string;
+  startsAt?: string;
+  endsAt?: string;
+  stockLeft?: number | null;
+  featured?: boolean;
+  isCouponOfTheDay?: boolean;
+  isFlashDeal?: boolean;
+  categories?: string[];
+  productDiscounts?: Array<{
+    productId: string;
+    discountType: "percentage" | "fixed";
+    discountValue: number;
+  }>;
   products: PromotionProduct[];
+  isActive: boolean;
+}
+
+export interface StoreCoupon {
+  _id: string;
+  code: string;
+  type: "percentage" | "fixed";
+  value: number;
+  title?: string;
+  zone: "Sports" | "Gym" | "Kids" | "Gaming" | "All";
+  startsAt: string;
+  expiresAt: string;
+  isCouponOfTheDay: boolean;
   isActive: boolean;
 }
 
@@ -34,6 +64,12 @@ interface PromotionListResponse {
 interface PromotionResponse {
   success: boolean;
   promotion?: StorePromotion;
+  message?: string;
+}
+
+interface CouponOfTheDayResponse {
+  success: boolean;
+  coupon?: StoreCoupon | null;
   message?: string;
 }
 
@@ -66,12 +102,26 @@ export async function getStorePromotion(
   return result.promotion;
 }
 
+export async function getCouponOfTheDay(
+  signal?: AbortSignal,
+): Promise<StoreCoupon | null> {
+  const response = await fetch(`${API_ROOT_URL}/coupons/of-the-day`, {
+    signal,
+    cache: "no-store",
+  });
+  const result = (await response.json()) as CouponOfTheDayResponse;
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Could not load coupon of the day");
+  }
+  return result.coupon || null;
+}
+
 export function formatPromotionDiscount(
   promotion: Pick<StorePromotion, "discountType" | "discountValue">,
 ): string {
-  return promotion.discountType === "percentage"
-    ? `${promotion.discountValue}% OFF`
-    : `৳${new Intl.NumberFormat("en-BD").format(promotion.discountValue)} OFF`;
+  if (promotion.discountType === "percentage") return `${promotion.discountValue}% OFF`;
+  if (promotion.discountType === "fixed") return `৳${new Intl.NumberFormat("en-BD").format(promotion.discountValue)} OFF`;
+  return promotion.discountType === "bogo" ? "BUY & GET FREE" : "BUNDLE OFFER";
 }
 
 export function formatTaka(value: number): string {

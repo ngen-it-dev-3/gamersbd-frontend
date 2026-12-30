@@ -122,35 +122,35 @@ const getCategoryImage = (
 
   const name = categoryName.toLowerCase();
   const imageMap: { [key: string]: string } = {
-    gaming: "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500",
+    gaming: "/images/fallback/gaming-fallback.jpeg",
     "adventure game":
-      "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     "war game":
-      "https://images.unsplash.com/photo-1542751110-97427fec2fd0?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     electronics:
-      "https://images.unsplash.com/photo-1498049794561-7780e7231661?w=500",
+      "/images/fallback/gaming-banner-fallback.jpeg",
     accessories:
-      "https://images.unsplash.com/photo-1618384887929-16ec33a5efc4?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     components:
-      "https://images.unsplash.com/photo-1591488322449-8f3ce659d3df?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     furniture:
-      "https://images.unsplash.com/photo-1611072529272-b0673b789167?w=500",
+      "/images/fallback/fallback-product.jpeg",
     audio:
-      "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     mobile:
-      "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=500",
+      "/images/fallback/fallback-product.jpeg",
     wearables:
-      "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=500",
+      "/images/fallback/fallback-product.jpeg",
     photography:
-      "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=500",
+      "/images/fallback/fallback-product.jpeg",
     speakers:
-      "https://images.unsplash.com/photo-1545454675-3531b543be5d?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     keyboards:
-      "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     streaming:
-      "https://images.unsplash.com/photo-1587829741301-dc798b83add3?w=500",
+      "/images/fallback/gaming-fallback.jpeg",
     sports:
-      "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?w=500",
+      "/images/fallback/sports-fallback.jpeg",
   };
 
   for (const [key, image] of Object.entries(imageMap)) {
@@ -159,12 +159,12 @@ const getCategoryImage = (
     }
   }
 
-  return "https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=500";
+  return "/images/fallback/fallback-product.jpeg";
 };
 
 // Get product count
 const getProductCount = (categoryId: string): number => {
-  return Math.floor(Math.random() * 45) + 5;
+  return 0;
 };
 
 // Category Card Component

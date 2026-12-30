@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Download } from "lucide-react";
 
 interface InstallPromptEvent extends Event {

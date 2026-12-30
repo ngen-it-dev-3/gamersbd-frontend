@@ -32,7 +32,7 @@ const categoryAliases: Record<AssistantCategory, string[]> = {
 
 const synonymGroups = [
   ["price", "dam", "koto", "দাম", "কত", "precio", "prix", "preis", "fiyat", "कीमत", "दाम", "قیمت", "سعر", "价格", "値段"],
-  ["offer", "offers", "discount", "sale", "deal", "deals", "off", "ছাড়", "অফার", "oferta", "descuento", "rabais", "خصم", "折扣"],
+  ["offer", "offers", "promotion", "promotions", "promo", "promos", "discount", "sale", "deal", "deals", "off", "ছাড়", "অফার", "প্রমোশন", "প্রমো", "oferta", "descuento", "rabais", "خصم", "折扣"],
   ["cheap", "cheapest", "budget", "lowest", "kom", "kom dam", "কম", "কম দাম", "barato", "barata", "más barato", "أرخص", "便宜"],
   ["return", "returns", "refund", "ferot", "ফেরত", "রিফান্ড", "devolución", "reembolso", "retour", "रिटर्न", "वापसी", "استرداد", "退货"],
   ["delivery", "shipping", "ship", "ডেলিভারি", "envío", "entrega", "livraison", "परिवहन", "توصيل", "配送"],

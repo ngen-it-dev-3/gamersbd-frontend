@@ -11,6 +11,8 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { useUserAuth } from "@/app/contexts/UserAuthContext";
+import { recordTrackingEvent } from "@/services/trackingClient";
 import {
   Bot,
   Check,
@@ -576,6 +578,7 @@ export function AIChatBot({
     "Recommend a budget gaming headset",
   ],
 }: AIChatBotProps) {
+  const { user } = useUserAuth();
   const { addToCart, items: cartItems, subtotal } = useCart();
   const { validateCoupon } = useOrder();
   const { wishlist } = useWishlist();
@@ -583,11 +586,19 @@ export function AIChatBot({
   const pathname = usePathname();
   const copy = assistantCopy[language];
   const [isOpen, setIsOpen] = useState(false);
+  const personalizedWelcome =
+    language === "bn"
+      ? user?.name
+        ? `হাই ${user.name}!`
+        : "হাই অতিথি!"
+      : user?.name
+        ? `Hi ${user.name}!`
+        : "Hi Guest!";
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "welcome",
       role: "assistant",
-      content: language === "bn" ? copy.welcome : welcomeMessage,
+      content: personalizedWelcome,
       timestamp: new Date().toISOString(),
     },
   ]);
@@ -790,7 +801,7 @@ export function AIChatBot({
     ) {
       return;
     }
-    const content = language === "bn" ? copy.welcome : welcomeMessage;
+    const content = personalizedWelcome;
     if (messages[0].content === content) return;
     setMessages([
       {
@@ -798,7 +809,7 @@ export function AIChatBot({
         content,
       },
     ]);
-  }, [copy.welcome, historyReady, language, messages, welcomeMessage]);
+  }, [historyReady, language, messages, personalizedWelcome]);
 
   useEffect(() => {
     if (!isOpen || isKidsTrackingContext(pathname)) {
@@ -837,6 +848,42 @@ export function AIChatBot({
       content: query,
       timestamp: new Date().toISOString(),
     };
+    const normalizedQuery = query.toLowerCase();
+    const asksForHuman =
+      normalizedQuery.includes("human") ||
+      normalizedQuery.includes("person") ||
+      normalizedQuery.includes("agent") ||
+      normalizedQuery.includes("employee") ||
+      normalizedQuery.includes("support");
+    if (asksForHuman) {
+      setMessages((current) => [
+        ...current,
+        userMessage,
+        {
+          id: createMessageId(),
+          role: "assistant",
+          content:
+            language === "bn"
+              ? "আপনি কি একজন মানুষের সাথে কথা বলতে চান? হ্যাঁ হলে কন্টাক্ট সাপোর্টে যান।"
+              : "Would you like to talk to a human? If yes, continue to contact support.",
+          links: [
+            {
+              label: language === "bn" ? "হ্যাঁ" : "Yes",
+              to: "/contact",
+              variant: "primary",
+            },
+            {
+              label: language === "bn" ? "না" : "No",
+              to: "/",
+              variant: "secondary",
+            },
+          ],
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      setInput("");
+      return;
+    }
     const previousAssistantMessage = [...messages]
       .reverse()
       .find((message) => message.role === "assistant");
@@ -871,6 +918,16 @@ export function AIChatBot({
       unmatched: reply.unmatched,
       timestamp: new Date().toISOString(),
     };
+    void recordTrackingEvent({
+      eventType: "ai_chat",
+      pathname,
+      metadata: {
+        prompt: query,
+        language,
+        intent: reply.intent,
+        unmatched: Boolean(reply.unmatched),
+      },
+    });
 
     if (reply.unmatched) logUnmatchedQuery(query);
     setMessages((current) => [...current, userMessage]);
@@ -1563,27 +1620,6 @@ export function AIChatBot({
                     ))}
                   </div>
                 </section>
-              )}
-
-              {recentProducts.length > 0 && (
-                <section className="space-y-2">
-                  <h4 className="text-[11px] font-bold">{copy.recent}</h4>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {recentProducts.map((product) => (
-                      <AssistantProductCard
-                        key={`recent-${product.id}`}
-                        product={product}
-                        language={language}
-                        adding={addingActionKey === product.id}
-                        onAdd={handleAction}
-                        onNavigate={() => setIsOpen(false)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )}
-              {isOpen && !isKidsTrackingContext(pathname) && recentProducts.length === 0 && !trackingConsent && (
-                <p className="text-[9px] text-slate-500 dark:text-slate-400">{copy.noRecent}</p>
               )}
 
               <div ref={messagesEndRef} />

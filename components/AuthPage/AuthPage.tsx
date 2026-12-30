@@ -16,6 +16,8 @@ import {
   Send,
   Key,
   Sparkles,
+  Phone,
+  Calendar,
 } from "lucide-react";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useCart } from "../../app/contexts/CartContext";
@@ -174,7 +176,7 @@ const LoginForm = ({ onSwitch, onSuccess, onForgotPassword }: any) => {
   const getButtonText = () => {
     if (isLoading) return "Signing In...";
     if (isSyncing) return "Syncing Cart...";
-    return "Sign In";
+    return "Log In";
   };
 
   return (
@@ -273,6 +275,9 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
     name: "",
     email: "",
     password: "",
+    phone: "",
+    dateOfBirth: "",
+    gender: "prefer_not_to_say" as "male" | "female" | "other" | "prefer_not_to_say",
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -286,6 +291,10 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
     }
     if (!formData.email.trim()) {
       setError("Email is required");
+      return false;
+    }
+    if (!formData.phone.trim()) {
+      setError("Phone number is required");
       return false;
     }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -352,6 +361,39 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
         autoComplete="email"
         onChange={(e: any) => setFormData({ ...formData, email: e.target.value })}
       />
+      <InputField
+        type="tel"
+        placeholder="Phone Number"
+        icon={Phone}
+        value={formData.phone}
+        autoComplete="tel"
+        onChange={(e: any) => setFormData({ ...formData, phone: e.target.value })}
+      />
+      <InputField
+        type="date"
+        placeholder="Date of birth"
+        icon={Calendar}
+        value={formData.dateOfBirth}
+        autoComplete="bday"
+        onChange={(e: any) =>
+          setFormData({ ...formData, dateOfBirth: e.target.value })
+        }
+      />
+      <select
+        value={formData.gender}
+        onChange={(e) =>
+          setFormData({
+            ...formData,
+            gender: e.target.value as typeof formData.gender,
+          })
+        }
+        className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none dark:border-white/10 dark:bg-[#121212]/85 dark:text-white"
+      >
+        <option value="prefer_not_to_say">Prefer not to say</option>
+        <option value="male">Male</option>
+        <option value="female">Female</option>
+        <option value="other">Other</option>
+      </select>
       <div>
         <InputField
           isPassword
@@ -386,7 +428,7 @@ const RegisterForm = ({ onSwitch, onSuccess }: any) => {
           onClick={onSwitch}
           className="text-slate-900 dark:text-white font-medium hover:text-purple-600 dark:hover:text-purple-400 underline underline-offset-4 transition-colors"
         >
-          Sign In
+          Log In
         </button>
       </p>
     </form>

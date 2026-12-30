@@ -19,7 +19,7 @@ const FALLBACK_PROMO_TWO_CARDS: PromoCard[] = [
       "Save on controllers, headsets, desk mats, and accessories for your daily setup.",
     image: FALLBACK_PRODUCT_IMAGE,
     linkText: "Shop Now",
-    linkUrl: "/offers/todays-deals",
+    linkUrl: "/promotions",
     order: 1,
   },
   {
@@ -45,7 +45,7 @@ const FALLBACK_PROMO_TWO_CARDS: PromoCard[] = [
       "Fun indoor games, kids' play favorites, and sports gear for weekend matches.",
     image: FALLBACK_PRODUCT_IMAGE,
     linkText: "View Offers",
-    linkUrl: "/offers/bundles",
+    linkUrl: "/promotions",
     order: 3,
   },
 ];

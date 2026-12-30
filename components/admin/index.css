@@ -193,6 +193,30 @@
   @apply text-admin-gray-700 hover:bg-admin-gray-100 group-hover:text-admin-gray-700 dark:text-admin-gray-300 dark:hover:bg-admin-white/5 dark:hover:text-admin-gray-300;
 }
 
+.admin-row-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 0.625rem;
+  background: rgba(255, 255, 255, 0.72);
+  color: #475569;
+}
+
+.admin-row-actions button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke-width: 2;
+}
+
+.dark .admin-row-actions button {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: rgba(15, 23, 42, 0.72);
+  color: #cbd5e1;
+}
+
 @utility menu-item-icon {
   @apply text-admin-gray-500 group-hover:text-admin-gray-700 dark:text-admin-gray-400;
 }

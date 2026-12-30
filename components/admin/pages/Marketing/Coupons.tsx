@@ -35,6 +35,8 @@ interface Coupon {
   usageLimit: number | null;
   usedCount: number;
   isActive: boolean;
+  firstOrderOnly: boolean;
+  audienceZone: "Sports" | "Gym" | "Kids" | "Gaming" | "All";
 }
 
 interface CouponForm {
@@ -47,6 +49,8 @@ interface CouponForm {
   startsAt: string;
   expiresAt: string;
   isActive: boolean;
+  firstOrderOnly: boolean;
+  audienceZone: Coupon["audienceZone"];
 }
 
 /* ---------------------------------------------------------------- */
@@ -68,6 +72,8 @@ const emptyForm = (): CouponForm => ({
   startsAt: localDateTimeValue(new Date()),
   expiresAt: localDateTimeValue(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)),
   isActive: true,
+  firstOrderOnly: false,
+  audienceZone: "All",
 });
 
 const inputClass =
@@ -137,6 +143,8 @@ export default function Coupons() {
       startsAt: localDateTimeValue(new Date(coupon.startsAt)),
       expiresAt: localDateTimeValue(new Date(coupon.expiresAt)),
       isActive: coupon.isActive,
+      firstOrderOnly: coupon.firstOrderOnly === true,
+      audienceZone: coupon.audienceZone || "All",
     });
     setNotice(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -430,6 +438,31 @@ export default function Coupons() {
                   />
                   Enable immediately
                 </label>
+                <label className="flex cursor-pointer items-center gap-2 pt-2 text-sm text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={form.firstOrderOnly}
+                    onChange={(e) => updateForm("firstOrderOnly", e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                  />
+                  First order only
+                </label>
+                <label>
+                  <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Audience zone
+                  </span>
+                  <select
+                    value={form.audienceZone}
+                    onChange={(e) =>
+                      updateForm("audienceZone", e.target.value as Coupon["audienceZone"])
+                    }
+                    className={inputClass}
+                  >
+                    {["All", "Sports", "Gym", "Kids", "Gaming"].map((zone) => (
+                      <option key={zone} value={zone}>{zone}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
 
               {/* Notice */}
@@ -496,13 +529,6 @@ export default function Coupons() {
                     Disable a code instantly without deleting its history.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => void loadCoupons()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-                >
-                  <ArrowPathIcon className="h-3.5 w-3.5" /> Refresh
-                </button>
               </div>
 
               {isLoading ? (

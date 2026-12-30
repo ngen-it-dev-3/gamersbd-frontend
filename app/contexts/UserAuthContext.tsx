@@ -82,6 +82,9 @@ interface RegisterData {
   name: string;
   email: string;
   password: string;
+  phone?: string;
+  dateOfBirth?: string;
+  gender?: "male" | "female" | "other" | "prefer_not_to_say";
 }
 
 interface UpdateProfileData {
@@ -189,8 +192,14 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         const storedUser = usePersistentStorage ? persistentUser : sessionUser;
 
         if (storedToken && storedUser) {
+          const parsedUser = JSON.parse(storedUser) as User;
           setToken(storedToken);
-          setUser(JSON.parse(storedUser));
+          setUser(parsedUser);
+          if (usePersistentStorage) {
+            localStorage.setItem("gamersbd_user_id", String(parsedUser._id || ""));
+          } else {
+            sessionStorage.setItem("gamersbd_user_id", String(parsedUser._id || ""));
+          }
 
           if (usePersistentStorage) {
             sessionStorage.removeItem('userToken');
@@ -203,14 +212,18 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         } else {
           localStorage.removeItem('userToken');
           localStorage.removeItem('userData');
+          localStorage.removeItem('gamersbd_user_id');
           sessionStorage.removeItem('userToken');
           sessionStorage.removeItem('userData');
+          sessionStorage.removeItem('gamersbd_user_id');
         }
       } catch {
         localStorage.removeItem('userToken');
         localStorage.removeItem('userData');
+        localStorage.removeItem('gamersbd_user_id');
         sessionStorage.removeItem('userToken');
         sessionStorage.removeItem('userData');
+        sessionStorage.removeItem('gamersbd_user_id');
       } finally {
         setIsLoading(false);
       }
@@ -280,11 +293,14 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         sessionStorage.removeItem('userData');
         localStorage.setItem('userToken', authToken);
         localStorage.setItem('userData', JSON.stringify(userData));
+        localStorage.setItem('gamersbd_user_id', String(userData._id || ""));
       } else {
         localStorage.removeItem('userToken');
         localStorage.removeItem('userData');
+        localStorage.removeItem('gamersbd_user_id');
         sessionStorage.setItem('userToken', authToken);
         sessionStorage.setItem('userData', JSON.stringify(userData));
+        sessionStorage.setItem('gamersbd_user_id', String(userData._id || ""));
       }
 
       setToken(authToken);
@@ -302,8 +318,10 @@ export const UserAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const establishSession = (authToken: string, userData: User) => {
     localStorage.removeItem('userToken');
     localStorage.removeItem('userData');
+    localStorage.removeItem('gamersbd_user_id');
     sessionStorage.setItem('userToken', authToken);
     sessionStorage.setItem('userData', JSON.stringify(userData));
+    sessionStorage.setItem('gamersbd_user_id', String(userData._id || ""));
     setToken(authToken);
     setUser(userData);
   };

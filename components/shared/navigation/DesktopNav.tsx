@@ -14,10 +14,7 @@ interface NavLinkProps {
   theme: StorefrontTheme;
 }
 
-const UNDERLINE_CLASSES =
-  "after:absolute after:left-0 after:-bottom-1 after:h-[2px] after:w-full " +
-  "after:bg-current " +
-  "after:origin-center after:transition-transform after:duration-200";
+const UNDERLINE_CLASSES = "";
 
 const NavLink = ({
   href,
@@ -34,9 +31,7 @@ const NavLink = ({
       href={href}
       aria-current={active ? "page" : undefined}
       style={{ color: active ? theme.accent : theme.headerText }}
-      className={`relative inline-flex items-center font-medium font-lato text-sm tracking-wide transition-all duration-200 cursor-pointer rounded-none py-1.5 px-2 hover:opacity-75 focus:outline-none ${
-        active ? "after:scale-x-100" : "after:scale-x-0 hover:after:scale-x-100"
-      } ${UNDERLINE_CLASSES} ${className}`}
+      className={`relative inline-flex items-center font-medium font-lato text-sm tracking-wide transition-all duration-200 cursor-pointer rounded-none py-1.5 px-2 hover:opacity-75 focus:outline-none ${UNDERLINE_CLASSES} ${className}`}
     >
       {children}
     </Link>

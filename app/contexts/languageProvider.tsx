@@ -20,7 +20,7 @@ const translations: Record<StorefrontLanguage, Record<string, string>> = {
     "Track Order": "অর্ডার ট্র্যাক করুন",
     "About GB": "আমাদের সম্পর্কে",
     Contact: "যোগাযোগ",
-    "Sign in": "লগ ইন",
+    "Log in": "লগ ইন",
     Home: "হোম",
     Shop: "শপ",
     "Choose an option": "একটি অপশন বেছে নিন",

@@ -49,7 +49,7 @@ export default function SignInForm() {
         <div>
           <div className="mb-5 sm:mb-8">
             <h1 className="mb-2 font-semibold text-admin-gray-800 text-title-sm dark:text-admin-white/90 sm:text-title-md">
-              Sign In
+              Log In
             </h1>
             <p className="text-sm text-admin-gray-500 dark:text-admin-gray-400">
               Enter your email and password to sign in!
@@ -94,7 +94,7 @@ export default function SignInForm() {
                     fill="#EB4335"
                   />
                 </svg>
-                Sign in with Google
+                Log in with Google
               </button>
               <button
                 onClick={handleXSignIn}
@@ -110,7 +110,7 @@ export default function SignInForm() {
                 >
                   <path d="M15.6705 1.875H18.4272L12.4047 8.75833L19.4897 18.125H13.9422L9.59717 12.4442L4.62554 18.125H1.86721L8.30887 10.7625L1.51221 1.875H7.20054L11.128 7.0675L15.6705 1.875ZM14.703 16.475H16.2305L6.37054 3.43833H4.73137L14.703 16.475Z" />
                 </svg>
-                Sign in with X
+                Log in with X
               </button>
             </div> */}
 
@@ -192,7 +192,7 @@ export default function SignInForm() {
                         <span>Signing in...</span>
                       </div>
                     ) : (
-                      "Sign in"
+                      "Log in"
                     )}
                   </Button>
                 </div>

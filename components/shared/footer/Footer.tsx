@@ -80,7 +80,7 @@ const Footer = () => {
     information: [
       { label: "My Account", href: "/dashboard" },
       { label: "Track Order", href: "/track-order" },
-      { label: "Sign Up", href: "/auth" },
+      { label: "Log In", href: "/auth" },
       { label: "Contact Us", href: "/contact" },
     ],
     help: [

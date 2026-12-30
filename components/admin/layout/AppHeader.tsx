@@ -87,14 +87,14 @@ const AppHeader: React.FC = () => {
           >
             <img
               className="h-8 w-auto dark:hidden"
-              src="/images/logo/logo.svg"
+              src="/images/logo-black.png"
               alt="Logo"
               width={120}
               height={32}
             />
             <img
               className="hidden h-8 w-auto dark:block"
-              src="/images/logo/logo-dark.svg"
+              src="/images/logo-white.png"
               alt="Logo"
               width={120}
               height={32}
