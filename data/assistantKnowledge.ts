@@ -219,7 +219,7 @@ export const assistantRoutes: AssistantRoute[] = [
   { id: "track-order", title: "Track order", to: "/track-order", keywords: ["track", "tracking", "order", "status"] },
   { id: "dashboard", title: "Customer dashboard", to: "/dashboard", keywords: ["account", "dashboard", "profile"] },
   { id: "orders", title: "Your orders", to: "/dashboard/orders", keywords: ["orders", "history"] },
-  { id: "returns", title: "Return policy", to: "/return-policy", keywords: ["return", "returns", "refund", "exchange"] },
+  { id: "returns", title: "Return policy", to: "/info/returns", keywords: ["return", "returns", "refund", "exchange"] },
   { id: "contact", title: "Contact support", to: "/contact", keywords: ["support", "contact", "help"] },
 ];
 
@@ -230,7 +230,7 @@ export const assistantFaqs: AssistantFaq[] = [
     answer:
       "Eligible physical items may be returned within 7 calendar days; report damage or wrong items within 24 hours. Revealed digital codes, unsealed software, opened hygiene seals, and marked final-sale items are generally non-returnable. Refunds take 3–7 business days after approval; delivery fees are usually non-refundable unless the store made an error or the item was defective, and applicable shipping charges may be deducted.",
     keywords: ["return", "returns", "refund", "exchange", "damage", "broken", "non-returnable", "partial"],
-    actionLink: { label: "Read the return policy", to: "/return-policy", variant: "primary" },
+    actionLink: { label: "Read the return policy", to: "/info/returns", variant: "primary" },
   },
   {
     id: "warranty",

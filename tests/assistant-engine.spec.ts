@@ -17,7 +17,7 @@ test("local policy and navigation answers use verified routes and terms", () => 
   assert.equal(returnReply.intent, "faq");
   assert.match(returnReply.text, /7 calendar days/);
   assert.match(returnReply.text, /24 hours/);
-  assert.equal(returnReply.links?.[0]?.to, "/return-policy");
+  assert.equal(returnReply.links?.[0]?.to, "/info/returns");
 
   const trackingReply = getAssistantResponse("track my order");
   assert.equal(trackingReply.intent, "navigation");

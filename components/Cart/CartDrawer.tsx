@@ -9,10 +9,7 @@ import { useCart } from "../../app/contexts/CartContext";
 import Link from "next/link";
 import { useCurrency } from "../../app/contact/CurrencyContext";
 import { useLanguage } from "../../app/contexts/languageContext";
-import {
-  NO_IMAGE_FALLBACK,
-  resolveImageSource,
-} from "@/services/imageFallback";
+import CartProductImage from "./CartProductImage";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -53,57 +50,6 @@ function useResolvedDarkMode(): boolean {
     (resolvedTheme !== "light" && domDark)
   );
 }
-
-const CartItemThumbnail = ({
-  src,
-  alt,
-  isDark,
-}: {
-  src: unknown;
-  alt: string;
-  isDark: boolean;
-}) => {
-  const fallbackSrc = NO_IMAGE_FALLBACK || "/images/fallback/fallback-product.jpeg";
-  const initialSrc = resolveImageSource(src) || fallbackSrc;
-  const [imgSrc, setImgSrc] = useState<string>(initialSrc);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setImgSrc(initialSrc);
-    setFailed(false);
-  }, [initialSrc]);
-
-  const handleError = () => {
-    if (imgSrc !== fallbackSrc && !failed) {
-      setImgSrc(fallbackSrc);
-    } else {
-      setFailed(true);
-    }
-  };
-
-  return (
-    <div
-      style={{
-        backgroundColor: isDark ? "#252730" : "#f1f5f9",
-        borderColor: isDark ? "rgba(255,255,255,0.10)" : "rgba(15,23,42,0.10)",
-      }}
-      className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-md border"
-    >
-      {!failed ? (
-        <img
-          src={imgSrc}
-          alt={alt}
-          onError={handleError}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center">
-          <ShoppingBag className="h-8 w-8 text-slate-400 dark:text-gray-600" />
-        </div>
-      )}
-    </div>
-  );
-};
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
   const isDark = useResolvedDarkMode();
@@ -221,11 +167,17 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose }) => {
                             <ul className="-my-6 divide-y divide-slate-200 dark:divide-gray-800">
                               {items.map((item) => (
                                 <li key={item._id} className="flex py-6">
-                                  <CartItemThumbnail
-                                    src={item.image}
-                                    alt={item.name}
-                                    isDark={isDark}
-                                  />
+                                  <div
+                                    style={{
+                                      backgroundColor: isDark ? "#252730" : "#f1f5f9",
+                                      borderColor: isDark
+                                        ? "rgba(255,255,255,0.10)"
+                                        : "rgba(15,23,42,0.10)",
+                                    }}
+                                    className="h-24 w-24 flex-shrink-0 overflow-hidden rounded-md border"
+                                  >
+                                    <CartProductImage src={item.image} alt={item.name} />
+                                  </div>
 
                                   <div className="ml-4 flex min-w-0 flex-1 flex-col">
                                     <div>

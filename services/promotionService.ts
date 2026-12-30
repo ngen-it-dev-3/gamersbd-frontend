@@ -53,6 +53,8 @@ export interface StoreCoupon {
   expiresAt: string;
   isCouponOfTheDay: boolean;
   isActive: boolean;
+  firstOrderOnly?: boolean;
+  audienceZone?: "Sports" | "Gym" | "Kids" | "Gaming" | "All";
 }
 
 interface PromotionListResponse {
@@ -73,18 +75,104 @@ interface CouponOfTheDayResponse {
   message?: string;
 }
 
-export async function getStorePromotions(
+const PROMOTIONS_CACHE_TTL_MS = 60_000;
+let promotionsCache:
+  | { promotions: StorePromotion[]; cachedAt: number }
+  | undefined;
+let promotionsRequest: Promise<StorePromotion[]> | undefined;
+
+function createAbortError(): Error {
+  const error = new Error("The operation was aborted");
+  error.name = "AbortError";
+  return error;
+}
+
+function waitForRequest(
+  request: Promise<StorePromotion[]>,
   signal?: AbortSignal,
 ): Promise<StorePromotion[]> {
-  const response = await fetch(`${API_ROOT_URL}/promotions`, {
-    signal,
-    cache: "no-store",
+  if (!signal) return request;
+  if (signal.aborted) return Promise.reject(createAbortError());
+
+  return new Promise((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener("abort", onAbort);
+    const onAbort = () => {
+      cleanup();
+      reject(createAbortError());
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    request.then(
+      (promotions) => {
+        cleanup();
+        resolve(promotions);
+      },
+      (error: unknown) => {
+        cleanup();
+        reject(error);
+      },
+    );
   });
-  const result = (await response.json()) as PromotionListResponse;
-  if (!response.ok || !result.success || !Array.isArray(result.promotions)) {
-    throw new Error(result.message || "Could not load current offers");
+}
+
+export function getCachedStorePromotions(): StorePromotion[] {
+  return promotionsCache?.promotions ?? [];
+}
+
+export function getStorePromotions(
+  signal?: AbortSignal,
+): Promise<StorePromotion[]> {
+  if (
+    promotionsCache &&
+    Date.now() - promotionsCache.cachedAt < PROMOTIONS_CACHE_TTL_MS
+  ) {
+    return waitForRequest(Promise.resolve(promotionsCache.promotions), signal);
   }
-  return result.promotions;
+
+  if (!promotionsRequest) {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 45_000);
+
+    const request = fetch(`${API_ROOT_URL}/promotions`, {
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const result = (await response.json()) as PromotionListResponse;
+        if (!response.ok || !result.success || !Array.isArray(result.promotions)) {
+          throw new Error(result.message || "Could not load current offers");
+        }
+        const promotions = result.promotions;
+        promotionsCache = { promotions, cachedAt: Date.now() };
+        return promotions;
+      })
+      .catch((error: unknown) => {
+        if (timedOut) throw new Error("Could not load current offers in time");
+        throw error;
+      })
+      .finally(() => clearTimeout(timeoutId));
+
+    promotionsRequest = request;
+    void request.then(
+      () => {
+        if (promotionsRequest === request) promotionsRequest = undefined;
+      },
+      () => {
+        if (promotionsRequest === request) promotionsRequest = undefined;
+      },
+    );
+  }
+
+  return waitForRequest(promotionsRequest, signal);
+}
+
+export function prefetchStorePromotions(): void {
+  void getStorePromotions().catch((error: unknown) => {
+    console.warn("Could not prefetch current promotions:", error);
+  });
 }
 
 export async function getStorePromotion(

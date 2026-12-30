@@ -6,6 +6,7 @@ import { Trash2, Plus, Minus, ShoppingBag, ArrowRight, Loader2 } from "lucide-re
 import { useCart } from "../../contexts/CartContext";
 import { useCurrency } from "../../contact/CurrencyContext";
 import { useLanguage } from "../../contexts/languageContext";
+import CartProductImage from "../../../components/Cart/CartProductImage";
 
 const CartPage = () => {
   const { formatPrice } = useCurrency();
@@ -59,11 +60,7 @@ const CartPage = () => {
             >
               {/* Product Image */}
               <div className="w-full sm:w-24 h-24 flex-shrink-0 bg-gray-900 rounded-lg overflow-hidden">
-                <img
-                  src={item.image || "/images/fallback/fallback-product.jpeg"}
-                  alt={item.name} 
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 
-                />
+                <CartProductImage src={item.image} alt={item.name} />
               </div>
               
               {/* Product Details */}

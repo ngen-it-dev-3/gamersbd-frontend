@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Sparkles } from "lucide-react";
 import {
+  getCachedStorePromotions,
   formatPromotionDiscount,
   getStorePromotions,
   type StorePromotion,
@@ -23,24 +24,53 @@ export default function OffersDropdown({
   onCloseDropdown,
   isSticky = false,
 }: OffersDropdownProps) {
-  const [promotions, setPromotions] = useState<StorePromotion[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [promotions, setPromotions] = useState<StorePromotion[]>(getCachedStorePromotions);
+  const [loading, setLoading] = useState(() => getCachedStorePromotions().length === 0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    getStorePromotions(controller.signal)
-      .then(setPromotions)
+    let active = true;
+    let timedOut = false;
+    let timeoutId = 0;
+    setLoading(getCachedStorePromotions().length === 0);
+    const timeout = new Promise<never>((_, reject) => {
+      timeoutId = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+        reject(new Error("Offers are taking too long to load"));
+      }, 12_000);
+    });
+
+    Promise.race([getStorePromotions(controller.signal), timeout])
+      .then((result) => {
+        if (active) setPromotions(result);
+      })
       .catch((error: unknown) => {
-        if (error instanceof Error && error.name === "AbortError") return;
+        if (!active || (error instanceof Error && error.name === "AbortError" && !timedOut)) {
+          return;
+        }
         setLoadError(
-          error instanceof Error ? error.message : "Could not load current offers",
+          timedOut
+            ? "Offers are taking too long to load"
+            : error instanceof Error
+              ? error.message
+              : "Could not load current offers",
         );
       })
-      .finally(() => setLoading(false));
-    return () => controller.abort();
-  }, []);
+      .finally(() => {
+        window.clearTimeout(timeoutId);
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [retryCount]);
 
   const containerPositionClass = isSticky
     ? "fixed left-0 right-0 mx-auto"
@@ -92,12 +122,23 @@ export default function OffersDropdown({
               />
             ))}
           </div>
-        ) : loadError ? (
+        ) : loadError && promotions.length === 0 ? (
           <div
             role="status"
             className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-5 text-sm text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200"
           >
-            {loadError}. You can still browse current product markdowns.
+            <p>{loadError}. You can still browse current product markdowns.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(promotions.length === 0);
+                setLoadError(null);
+                setRetryCount((count) => count + 1);
+              }}
+              className="mt-3 rounded-lg border border-current/20 px-3 py-1.5 font-semibold hover:bg-black/5 dark:hover:bg-white/5"
+            >
+              Try again
+            </button>
           </div>
         ) : promotions.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center dark:border-slate-700">
@@ -113,7 +154,13 @@ export default function OffersDropdown({
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            {loadError && (
+              <p role="status" className="mb-3 text-xs text-amber-700 dark:text-amber-300">
+                Showing last loaded offers while live campaigns refresh.
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {promotions.slice(0, 4).map((promotion) => {
               const productImage = promotion.products.find(
                 (product) => product.mainImage,
@@ -182,6 +229,7 @@ export default function OffersDropdown({
                 </Link>
               );
             })}
+            </div>
           </div>
         )}
       </div>

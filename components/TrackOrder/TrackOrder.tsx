@@ -21,7 +21,6 @@ import {
   ArrowRight,
   Copy,
   Check,
-  MessageCircle,
   Headphones,
   FileText,
   Download,
@@ -136,6 +135,119 @@ const sampleOrder = {
   trackingNumber: "1Z999AA10123456784",
   carrier: "FastExpress",
   carrierUrl: "#",
+};
+
+interface OrderTimelineHistoryEntry {
+  status?: unknown;
+  note?: unknown;
+  updatedAt?: unknown;
+}
+
+interface OrderTimelineSource {
+  statusHistory?: unknown;
+  orderStatus?: unknown;
+  status?: unknown;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+const isTimelineHistoryEntry = (
+  value: unknown,
+): value is OrderTimelineHistoryEntry =>
+  typeof value === "object" && value !== null;
+
+const toTimelineDate = (value: unknown): Date | null => {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null;
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const timestamp = new Date(value);
+  return Number.isFinite(timestamp.getTime()) ? timestamp : null;
+};
+
+const createOrderTimeline = (
+  order: OrderTimelineSource,
+): typeof sampleOrder.timeline => {
+  const history: OrderTimelineHistoryEntry[] = Array.isArray(order.statusHistory)
+    ? order.statusHistory.filter(isTimelineHistoryEntry)
+    : [];
+  history.sort(
+    (left, right) =>
+      (toTimelineDate(left.updatedAt)?.getTime() ?? 0) -
+      (toTimelineDate(right.updatedAt)?.getTime() ?? 0),
+  );
+  const formatTimestamp = (value: unknown) => {
+    const timestamp = toTimelineDate(value);
+    if (!timestamp || !Number.isFinite(timestamp.getTime())) {
+      return { date: "Date unavailable", time: "—" };
+    }
+    return {
+      date: timestamp.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+      time: timestamp.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    };
+  };
+  const statusLabel = (status: string) =>
+    status.replace(/[-_]/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const statusIcon = (status: string) => {
+    if (status.includes("cancel")) return PackageX;
+    if (status.includes("deliver")) return CheckCircle;
+    if (status.includes("ship") || status.includes("transit")) return Truck;
+    if (status.includes("process") || status.includes("pack")) return PackageOpen;
+    if (status.includes("confirm")) return CheckCircle;
+    return status.includes("pending") ? Clock : Package;
+  };
+
+  if (history.length > 0) {
+    return history.map((entry) => {
+      const status = String(entry.status || "updated").toLowerCase();
+      const timestamp = formatTimestamp(entry.updatedAt);
+      return {
+        status: statusLabel(status),
+        date: timestamp.date,
+        time: timestamp.time,
+        description:
+          typeof entry.note === "string" && entry.note.trim()
+            ? entry.note
+            : `Order status updated to ${statusLabel(status)}.`,
+        completed: true,
+        icon: statusIcon(status),
+      };
+    }) as typeof sampleOrder.timeline;
+  }
+
+  const created = formatTimestamp(order.createdAt);
+  const currentStatus = String(order.orderStatus || order.status || "pending")
+    .toLowerCase()
+    .replace(/[-_]/g, " ");
+  const placed = {
+    status: "Order Placed",
+    date: created.date,
+    time: created.time,
+    description: "The order was placed.",
+    completed: true,
+    icon: Package,
+  };
+  if (currentStatus === "pending" || currentStatus === "order placed") {
+    return [placed];
+  }
+
+  const latest = formatTimestamp(order.updatedAt || order.createdAt);
+  return [
+    placed,
+    {
+      status: statusLabel(currentStatus),
+      date: latest.date,
+      time: latest.time,
+      description: `Current order status: ${statusLabel(currentStatus)}.`,
+      completed: true,
+      icon: statusIcon(currentStatus),
+    },
+  ];
 };
 
 function useResolvedDarkMode(): boolean {
@@ -907,28 +1019,7 @@ const OrderDetails = ({
             </div>
           </Link>
           <Link
-            href="/contact"
-            style={subtleBoxStyle}
-            className="group flex items-center gap-3 rounded-xl border p-4 transition-all hover:border-purple-500/50"
-          >
-            <MessageCircle className="h-6 w-6 text-purple-600 transition-transform group-hover:scale-110 dark:text-purple-400" />
-            <div>
-              <p
-                className="font-medium"
-                style={{ color: isDark ? "#ffffff" : "#0f172a" }}
-              >
-                Live Chat
-              </p>
-              <p
-                className="text-sm"
-                style={{ color: isDark ? "#94a3b8" : "#64748b" }}
-              >
-                Instant messaging
-              </p>
-            </div>
-          </Link>
-          <Link
-            href="/about"
+            href="/info/returns"
             style={subtleBoxStyle}
             className="group flex items-center gap-3 rounded-xl border p-4 transition-all hover:border-purple-500/50"
           >
@@ -944,7 +1035,7 @@ const OrderDetails = ({
                 className="text-sm"
                 style={{ color: isDark ? "#94a3b8" : "#64748b" }}
               >
-                30-day returns
+                7-day return policy
               </p>
             </div>
           </Link>
@@ -1028,7 +1119,7 @@ const TrackOrder = () => {
         price: Number(item.priceAtTime || item.price || 0),
         category: item.product?.category?.name || item.category || "",
       })),
-      timeline: order.timeline || [],
+      timeline: createOrderTimeline(order),
       carrier: order.trackingCarrier || order.carrier || "",
       trackingNumber: order.trackingNumber || "",
       carrierUrl: order.trackingUrl || order.carrierUrl || "",

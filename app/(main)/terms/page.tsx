@@ -299,7 +299,7 @@ const TermsAndConditionsPage = () => {
 
             <div className="flex flex-wrap gap-3">
               <Link
-                href="/return-policy"
+                href="/info/returns"
                 className="inline-flex items-center justify-center rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold transition hover:border-[var(--storefront-accent)] hover:text-[var(--storefront-accent)] dark:border-white/15"
               >
                 {t("Return Policy")}

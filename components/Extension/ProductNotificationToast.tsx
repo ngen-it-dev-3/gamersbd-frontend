@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { X, Clock, ChevronRight, TrendingUp, Eye, Sparkles } from "lucide-react";
+import { formatTaka } from "@/services/promotionService";
+import CartProductImage from "@/components/Cart/CartProductImage";
 
 export interface Product {
   id: string;
@@ -250,7 +252,7 @@ export function ProductNotificationToast({
   const hasDiscount =
     typeof currentProduct.discount === "number" && currentProduct.discount > 0;
   const discountedPrice = hasDiscount
-    ? (currentProduct.price * (1 - currentProduct.discount! / 100)).toFixed(2)
+    ? currentProduct.price * (1 - currentProduct.discount! / 100)
     : null;
 
   const isLeft = position === "left";
@@ -347,7 +349,7 @@ export function ProductNotificationToast({
         <div
           onMouseEnter={() => setIsHovering(true)}
           onMouseLeave={() => setIsHovering(false)}
-          className={`relative w-[350px] sm:w-[390px] ${isExiting
+          className={`relative w-[320px] max-w-[calc(100vw-2rem)] sm:w-[340px] ${isExiting
               ? isLeft
                 ? "animate-slide-out-left"
                 : "animate-slide-out-right"
@@ -381,16 +383,15 @@ export function ProductNotificationToast({
             </button>
 
             {/* Body */}
-            <div className="p-5 pt-6">
-              <div className="flex gap-4">
+            <div className="p-4 pt-5">
+              <div className="flex gap-3">
                 {/* Thumbnail */}
                 <div className="relative shrink-0">
-                  <div className="w-20 h-20 rounded-xl bg-gradient-to-br from-white/10 to-white/5 p-[1px]">
+                  <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-white/10 to-white/5 p-[1px]">
                     <div className="w-full h-full rounded-xl overflow-hidden bg-gray-900">
-                      <img
+                      <CartProductImage
                         src={currentProduct.image}
                         alt={currentProduct.name}
-                        className="w-full h-full object-cover"
                       />
                     </div>
                   </div>
@@ -423,16 +424,16 @@ export function ProductNotificationToast({
                   <div className="flex items-baseline gap-2">
                     {discountedPrice ? (
                       <>
-                        <span className="text-xl font-black text-white">
-                          ${discountedPrice}
+                        <span className="text-base font-black text-white">
+                          {formatTaka(discountedPrice)}
                         </span>
-                        <span className="text-xs text-gray-500 line-through">
-                          ${currentProduct.price.toFixed(2)}
+                        <span className="text-[10px] text-gray-500 line-through">
+                          {formatTaka(currentProduct.price)}
                         </span>
                       </>
                     ) : (
-                      <span className="text-xl font-black text-white">
-                        ${currentProduct.price.toFixed(2)}
+                      <span className="text-base font-black text-white">
+                        {formatTaka(currentProduct.price)}
                       </span>
                     )}
                   </div>
@@ -449,7 +450,7 @@ export function ProductNotificationToast({
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-3 flex justify-between items-center border-t border-white/5 bg-white/[0.03]">
+            <div className="px-4 py-2.5 flex justify-between items-center border-t border-white/5 bg-white/[0.03]">
               <div className="flex items-center gap-1.5">
                 <Clock size={12} className="text-orange-400" />
                 <span className="text-[10px] text-gray-400 font-mono font-bold tracking-wider">

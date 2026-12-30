@@ -11,9 +11,7 @@ import {
   ShieldCheck,
   Clock,
   CheckCircle2,
-  XCircle,
   Search,
-  RefreshCw,
   X,
   ChevronRight,
   ChevronDown,
@@ -21,7 +19,6 @@ import {
   Package,
   AlertCircle,
   ArrowRight,
-  Banknote,
   User,
   CreditCard,
   MessageSquare,
@@ -492,13 +489,6 @@ export default function AfterSalesRequests() {
                 Review, approve, and track customer after-sales requests end-to-end.
               </p>
             </div>
-            <button
-              onClick={() => void loadRequests()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <RefreshCw className="h-4 w-4" />
-              Refresh
-            </button>
           </header>
 
           {error && (

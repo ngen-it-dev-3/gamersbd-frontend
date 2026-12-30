@@ -80,29 +80,29 @@ export default function PublicContentPage({ slug }: PublicContentPageProps) {
 
   return (
     <>
-      <main className="mx-auto min-h-[60vh] max-w-7xl px-4 py-12 sm:px-6">
-        <Link href="/" className="mb-5 inline-block text-sm text-purple-300 hover:text-purple-200">
+      <main className="mx-auto min-h-[60vh] max-w-7xl bg-white px-4 py-12 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100 sm:px-6">
+        <Link href="/" className="mb-5 inline-block text-sm text-purple-700 hover:text-purple-800 dark:text-purple-300 dark:hover:text-purple-200">
           {t("Home")}
         </Link>
         {loading ? (
-          <p className="text-gray-400">Loading...</p>
+          <p className="text-slate-500 dark:text-gray-400">Loading...</p>
         ) : error ? (
-          <div className="text-center text-white">
+          <div className="text-center text-slate-900 dark:text-white">
             <h1 className="text-3xl font-bold">{error}</h1>
-            <Link href="/" className="mt-5 inline-block text-purple-300 hover:text-purple-200">
+            <Link href="/" className="mt-5 inline-block text-purple-700 hover:text-purple-800 dark:text-purple-300 dark:hover:text-purple-200">
               {t("Return home")}
             </Link>
           </div>
         ) : page ? (
           <>
-            <h1 className="mb-6 text-3xl font-bold text-white">{t(page.title)}</h1>
+            <h1 className="mb-6 text-3xl font-bold text-slate-900 dark:text-white">{t(page.title)}</h1>
             {page.status === "published" && page.content.trim() ? (
               <article
-                className="leading-7 text-gray-300 [&_a]:text-purple-300 [&_a]:underline [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-purple-400 [&_blockquote]:pl-4 [&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:text-xl [&_h3]:font-semibold [&_li]:ml-6 [&_ol]:my-3 [&_ol]:list-decimal [&_p]:mb-4 [&_ul]:my-3 [&_ul]:list-disc"
+                className="leading-7 text-slate-700 dark:text-gray-300 [&_a]:text-purple-700 [&_a]:underline dark:[&_a]:text-purple-300 [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-purple-400 [&_blockquote]:pl-4 [&_h1]:mb-4 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:mt-6 [&_h2]:text-2xl [&_h2]:font-semibold [&_h3]:mb-2 [&_h3]:mt-4 [&_h3]:text-xl [&_h3]:font-semibold [&_li]:ml-6 [&_ol]:my-3 [&_ol]:list-decimal [&_p]:mb-4 [&_ul]:my-3 [&_ul]:list-disc"
                 dangerouslySetInnerHTML={{ __html: page.content }}
               />
             ) : (
-              <p className="text-gray-400">This page has not been published yet.</p>
+              <p className="text-slate-600 dark:text-gray-400">This page has not been published yet.</p>
             )}
           </>
         ) : null}

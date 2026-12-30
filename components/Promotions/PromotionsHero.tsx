@@ -208,7 +208,7 @@ export function PromotionsHero({ dark, theme: T, offers = OFFERS, coupon }: Prom
             </div>
 
             <Link
-              href="/promotions"
+              href="/shop?offers=1"
               className="ml-auto inline-flex h-12 items-center rounded-[14px] px-[22px] text-[15px] font-bold text-[#111111] no-underline shadow-sm transition hover:brightness-110 active:scale-[0.98]"
               style={{ backgroundColor: dark ? "#f5f5f5" : "#ffc93c" }}
             >

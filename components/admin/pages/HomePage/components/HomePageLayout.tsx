@@ -25,7 +25,7 @@ const HomePageLayout: React.FC = () => {
     <div className={`min-h-screen ${theme.bg} transition-colors duration-300`}>
       <div className="flex h-screen overflow-hidden">
         <HomePageSidebar />
-        <main className="flex-1 overflow-y-auto">
+        <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
           <div className="px-6 py-4">
             <HomePageSaveBar />
             <HomePageSections />

@@ -3,10 +3,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShoppingCart, Heart, Eye, Star, Flame, Zap } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { NO_IMAGE_FALLBACK, resolveImageSource } from "../../services/imageFallback";
 import { useCurrency } from "../../app/contact/CurrencyContext";
 import { useUserAuth } from "../../app/contexts/UserAuthContext";
 import { useWishlist } from "../../app/contexts/WishlistContext";
@@ -17,8 +18,8 @@ export interface ProductCardProduct {
   _id: string;
   name: string;
   price: number;
-  discountPrice: number;
-  finalPrice: number;
+  discountPrice?: number;
+  finalPrice?: number;
   description: string;
   shortDescription: string;
   mainImage: string;
@@ -52,7 +53,34 @@ const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
   const { wishlist, addToWishlist, removeFromWishlist, checkInWishlist } =
     useWishlist();
   const [isHovered, setIsHovered] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const isWishlisted = checkInWishlist(product._id);
+  const imageSrc = imageFailed
+    ? NO_IMAGE_FALLBACK
+    : resolveImageSource(product.mainImage || product.images?.[0]);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [product._id, product.mainImage]);
+
+  const parsedPrice =
+    product.price == null ? Number.NaN : Number(product.price);
+  const originalPrice =
+    Number.isFinite(parsedPrice) && parsedPrice >= 0 ? parsedPrice : 0;
+  const parsedDiscount =
+    product.discountPrice == null ? Number.NaN : Number(product.discountPrice);
+  const discountPrice =
+    Number.isFinite(parsedDiscount) &&
+    parsedDiscount > 0 &&
+    parsedDiscount < originalPrice
+      ? parsedDiscount
+      : 0;
+  const parsedFinal =
+    product.finalPrice == null ? Number.NaN : Number(product.finalPrice);
+  const finalPrice =
+    Number.isFinite(parsedFinal) && parsedFinal >= 0
+      ? parsedFinal
+      : discountPrice || originalPrice;
 
   const toggleFavorite = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -138,9 +166,11 @@ const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
             } overflow-hidden bg-[#1a1a1a]`}
         >
           <Image
-            src={product.mainImage || "/placeholder-image.jpg"}
+            src={imageSrc}
             alt={product.name}
             fill
+            unoptimized
+            onError={() => setImageFailed(true)}
             className="object-cover transition-transform duration-700 group-hover:scale-110"
           />
 
@@ -227,15 +257,15 @@ const ProductCard = ({ product, categorySlug, viewMode }: ProductCardProps) => {
           {/* Price */}
           <div className="flex items-baseline gap-2 mb-3">
             <span className="text-xl font-bold text-white">
-              ${product.finalPrice.toFixed(2)}
+              ${finalPrice.toFixed(2)}
             </span>
-            {product.discountPrice ? (
+            {discountPrice > 0 ? (
               <>
-                <span className="current-price">{formatPrice(product.discountPrice)}</span>
-                <span className="original-price">{formatPrice(product.price)}</span>
+                <span className="current-price">{formatPrice(discountPrice)}</span>
+                <span className="original-price">{formatPrice(originalPrice)}</span>
               </>
             ) : (
-              <span className="price">{formatPrice(product.price)}</span>
+              <span className="price">{formatPrice(originalPrice)}</span>
             )}
           </div>
 

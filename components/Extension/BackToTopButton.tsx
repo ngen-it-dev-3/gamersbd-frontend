@@ -36,9 +36,9 @@ export function BackToTopButton() {
         type="button"
         onClick={scrollToTop}
         aria-label="Back to top"
-        className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-orange-600 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-orange-700 active:scale-95 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-[#121318]"
+        className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-orange-600 text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-orange-700 active:scale-95 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-[#121318]"
       >
-        <ArrowUp className="h-5 w-5" />
+        <ArrowUp className="h-4 w-4" />
       </button>
     </div>
   );

@@ -12,13 +12,11 @@ import {
   DocumentPlusIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
-  ArrowPathIcon,
   TagIcon,
   CheckCircleIcon,
   XCircleIcon,
   StarIcon,
   CubeIcon,
-  ArrowUpRightIcon,
   ChevronDownIcon,
 } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
@@ -183,8 +181,8 @@ const AllBrands: React.FC = () => {
       setIsAddModalOpen(false);
       showToast("Brand created successfully", "success");
       await fetchBrands();
-    } catch (err: any) {
-      const message = err?.message || "Failed to create brand";
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to create brand";
       showToast(message, "error");
       throw err;
     }
@@ -597,7 +595,11 @@ const AllBrands: React.FC = () => {
                                   : "bg-slate-100 text-slate-600 ring-slate-500/20 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-500/30 dark:hover:bg-slate-700"
                                 }`}
                             >
-                              <StarIcon className="h-3 w-3" />
+                              {brand.isPopular ? (
+                                <StarSolidIcon className="h-3 w-3 fill-current" />
+                              ) : (
+                                <StarIcon className="h-3 w-3" />
+                              )}
                               {brand.isPopular ? "Popular" : "Not popular"}
                             </button>
                           </div>

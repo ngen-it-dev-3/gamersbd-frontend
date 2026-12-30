@@ -160,13 +160,16 @@ export const OfferFilterBar: React.FC<OfferFilterBarProps> = ({
                 >
                     {offerTypeLabels.map(({ key, label }) => {
                         const active = offerType === key;
+                        const unavailable = key !== "All" && (counts[key] ?? 0) === 0;
                         return (
                             <button
                                 key={key}
                                 type="button"
                                 aria-pressed={active}
+                                disabled={unavailable}
+                                title={unavailable ? "No current offers in this category" : undefined}
                                 onClick={() => onOfferTypeChange(key)}
-                                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-all duration-150 active:scale-95"
+                                className="inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
                                 style={
                                     active
                                         ? {

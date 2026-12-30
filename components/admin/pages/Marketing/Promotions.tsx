@@ -41,6 +41,12 @@ interface ProductDiscountOverride {
   discountValue: number;
 }
 
+interface ProductDiscountOverrideForm {
+  productId: string;
+  discountType: "percentage" | "fixed";
+  discountValue: string;
+}
+
 interface Promotion {
   _id: string;
   title: string;
@@ -88,7 +94,7 @@ interface PromotionForm {
   isFlashDeal: boolean;
   categories: string[];
   products: string[];
-  productDiscounts: ProductDiscountOverride[];
+  productDiscounts: ProductDiscountOverrideForm[];
 }
 
 const emptyForm = (): PromotionForm => ({
@@ -334,7 +340,10 @@ export default function Promotions() {
       products: promotion.products
         .map((product) => (typeof product === "string" ? product : product._id))
         .filter(Boolean),
-      productDiscounts: promotion.productDiscounts || [],
+      productDiscounts: (promotion.productDiscounts || []).map((override) => ({
+        ...override,
+        discountValue: String(override.discountValue),
+      })),
     });
     setSlugWasEdited(true);
     setNotice(null);
@@ -373,6 +382,10 @@ export default function Promotions() {
             ...form,
             slug: slugify(form.slug || form.title),
             discountValue: Number(form.discountValue),
+            productDiscounts: form.productDiscounts.map((override) => ({
+              ...override,
+              discountValue: Number(override.discountValue),
+            })),
             stockLeft: form.stockLeft === "" ? null : Number(form.stockLeft),
             startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : undefined,
             endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
@@ -665,7 +678,7 @@ export default function Promotions() {
                         slug: slugWasEdited ? current.slug : slugify(title),
                       }));
                     }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500"
                     placeholder="Winter Gaming Deals"
                   />
                 </label>
@@ -681,7 +694,7 @@ export default function Promotions() {
                         setSlugWasEdited(true);
                         updateForm("slug", slugify(event.target.value));
                       }}
-                      className="min-w-0 flex-1 bg-transparent px-2 py-2.5 text-sm outline-none"
+                      className="min-w-0 flex-1 bg-transparent px-2 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500"
                       placeholder="winter-gaming-deals"
                     />
                   </div>
@@ -692,7 +705,7 @@ export default function Promotions() {
                     maxLength={220}
                     value={form.summary}
                     onChange={(event) => updateForm("summary", event.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500"
                     placeholder="Limited-time savings on selected gear"
                   />
                 </label>
@@ -703,7 +716,7 @@ export default function Promotions() {
                     maxLength={3000}
                     value={form.description}
                     onChange={(event) => updateForm("description", event.target.value)}
-                    className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500"
                     placeholder="Tell customers what this offer includes."
                   />
                 </label>
@@ -714,7 +727,7 @@ export default function Promotions() {
                   <select
                     value={form.zone}
                     onChange={(event) => updateForm("zone", event.target.value as PromotionForm["zone"])}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   >
                     {["All", "Sports", "Gym", "Kids", "Gaming"].map((zone) => (
                       <option key={zone} value={zone}>{zone}</option>
@@ -726,7 +739,7 @@ export default function Promotions() {
                   <select
                     value={form.offerType}
                     onChange={(event) => updateForm("offerType", event.target.value as PromotionForm["offerType"])}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   >
                     {["Promo", "Coupon", "Buy & get free", "Stock clearance", "Festival", "Flash deal", "Bundle"].map((type) => (
                       <option key={type} value={type}>{type}</option>
@@ -739,7 +752,7 @@ export default function Promotions() {
                     maxLength={40}
                     value={form.bigBadge}
                     onChange={(event) => updateForm("bigBadge", event.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500"
                     placeholder="20%"
                   />
                 </label>
@@ -749,7 +762,7 @@ export default function Promotions() {
                     maxLength={32}
                     value={form.couponCode}
                     onChange={(event) => updateForm("couponCode", event.target.value.toUpperCase())}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500"
                     placeholder="PLAY12"
                   />
                 </label>
@@ -759,7 +772,7 @@ export default function Promotions() {
                     type="datetime-local"
                     value={form.startsAt}
                     onChange={(event) => updateForm("startsAt", event.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                 </label>
                 <label>
@@ -768,7 +781,7 @@ export default function Promotions() {
                     type="datetime-local"
                     value={form.endsAt}
                     onChange={(event) => updateForm("endsAt", event.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                 </label>
                 <label>
@@ -779,7 +792,7 @@ export default function Promotions() {
                     max="100"
                     value={form.stockLeft}
                     onChange={(event) => updateForm("stockLeft", event.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   />
                 </label>
                 <div className="flex flex-wrap items-end gap-4 sm:col-span-2">
@@ -807,7 +820,7 @@ export default function Promotions() {
                     onChange={(event) =>
                       updateForm("discountType", event.target.value as PromotionForm["discountType"])
                     }
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                   >
                     <option value="percentage">Percent off</option>
                     <option value="fixed">৳ amount off</option>
@@ -839,7 +852,7 @@ export default function Promotions() {
                     step="0.01"
                     value={form.discountValue}
                     onChange={(event) => updateForm("discountValue", event.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500"
                   />
                 </label>
                 <div className="sm:col-span-2">
@@ -1034,7 +1047,7 @@ export default function Promotions() {
                                         {
                                           productId,
                                           discountType,
-                                          discountValue: override?.discountValue || Number(form.discountValue) || 1,
+                                          discountValue: override?.discountValue || form.discountValue || "1",
                                         },
                                       ]
                                     : form.productDiscounts.filter(
@@ -1042,7 +1055,7 @@ export default function Promotions() {
                                       ),
                                 );
                               }}
-                              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+                              className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                             >
                               <option value="">Campaign default</option>
                               <option value="percentage">Percentage</option>
@@ -1051,7 +1064,9 @@ export default function Promotions() {
                             {override && (
                               <input
                                 type="number"
+                                required
                                 min="0.01"
+                                step="0.01"
                                 value={override.discountValue}
                                 onChange={(event) =>
                                   updateForm(
@@ -1060,13 +1075,13 @@ export default function Promotions() {
                                       item.productId === productId
                                         ? {
                                             ...item,
-                                            discountValue: Number(event.target.value),
+                                            discountValue: event.target.value,
                                           }
                                         : item,
                                     ),
                                   )
                                 }
-                                className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+                                className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                               />
                             )}
                           </div>

@@ -293,9 +293,6 @@ const TopBar = () => {
               )}
             </div>
 
-            <span aria-hidden="true" className="opacity-40">
-              |
-            </span>
             <PwaManager />
           </div>
 

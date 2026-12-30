@@ -9,7 +9,6 @@ import {
   DocumentPlusIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
-  ArrowPathIcon,
   CheckCircleIcon,
   XCircleIcon,
   SparklesIcon,
@@ -577,7 +576,6 @@ export default function Products() {
                         Price <SortIcon field="price" />
                       </button>
                     </th>
-                    <th className="px-6 py-3.5">Platform</th>
                     <th className="px-6 py-3.5">
                       <button
                         onClick={() => handleSort("stock")}
@@ -603,13 +601,13 @@ export default function Products() {
                         Added <SortIcon field="createdAt" />
                       </button>
                     </th>
-                    <th className="px-6 py-3.5 text-right">Actions</th>
+                    <th className="px-6 py-3.5">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {products.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="px-6 py-16 text-center">
+                      <td colSpan={9} className="px-6 py-16 text-center">
                         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800">
                           <CubeIcon className="h-7 w-7 text-slate-400" />
                         </div>
@@ -644,9 +642,6 @@ export default function Products() {
                         typeof product.brand === "object"
                           ? product.brand?.name || "—"
                           : product.brand || "—";
-                      const visiblePlatforms = product.platform.slice(0, 2);
-                      const extraPlatforms =
-                        product.platform.length - visiblePlatforms.length;
                       const priceDisplay = getProductPriceDisplay(product);
 
                       return (
@@ -723,24 +718,6 @@ export default function Products() {
                           </td>
 
                           <td className="px-6 py-4">
-                            <div className="flex flex-wrap gap-1">
-                              {visiblePlatforms.map((p) => (
-                                <span
-                                  key={p}
-                                  className="inline-flex items-center rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700 ring-1 ring-inset ring-blue-600/20 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-400/30"
-                                >
-                                  {p}
-                                </span>
-                              ))}
-                              {extraPlatforms > 0 && (
-                                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                                  +{extraPlatforms}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          <td className="px-6 py-4">
                             <div className="flex items-center gap-2">
                               <span
                                 className={`h-2 w-2 flex-none rounded-full ${product.stock > 10
@@ -796,7 +773,7 @@ export default function Products() {
                             {formatDate(product.createdAt)}
                           </td>
 
-                          <td className="px-6 py-4 text-right">
+                          <td className="px-6 py-4">
                             <div className="inline-flex items-center gap-1">
                               <button
                                 onClick={() =>

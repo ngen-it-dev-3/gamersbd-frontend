@@ -156,18 +156,11 @@ export const metadata: Metadata = {
   // Icons
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
+      { url: "/favicon.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/gamersbd-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/gamersbd-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/icons/gamersbd-192.png", sizes: "192x192", type: "image/png" }],
-    other: [
-      {
-        rel: "mask-icon",
-        url: "/safari-pinned-tab.svg",
-        color: siteConfig.themeColor,
-      },
-    ],
+    apple: [{ url: "/icons/gamersbd-180.png", sizes: "180x180", type: "image/png" }],
   },
 
   // Manifest for PWA
@@ -211,7 +204,7 @@ export const metadata: Metadata = {
     "apple-mobile-web-app-capable": "yes",
     "apple-mobile-web-app-status-bar-style": "black-translucent",
     "msapplication-TileColor": siteConfig.themeColor || "#191919",
-    "msapplication-TileImage": "/ms-icon-144x144.png",
+    "msapplication-TileImage": "/icons/gamersbd-192.png",
     "msapplication-config": "/browserconfig.xml",
     "og:country-name": siteConfig.address?.country || "Bangladesh",
     "og:region": siteConfig.address?.region || "BD",

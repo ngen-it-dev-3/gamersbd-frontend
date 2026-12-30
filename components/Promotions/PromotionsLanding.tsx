@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "react-hot-toast";
 import GamingCtaBanner from "../HomePage/GamingCtaBanner";
 import {
   getCouponOfTheDay,
@@ -67,22 +68,38 @@ export default function PromotionsLanding({
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
+    const loadingToastId = "promotions-page-loading";
     setLoading(true);
+    toast.loading("Loading live offers…", { id: loadingToastId });
     Promise.all([
       getStorePromotions(controller.signal),
-      getCouponOfTheDay(controller.signal).catch(() => null),
+      getCouponOfTheDay(controller.signal).catch((error: unknown) => {
+        console.error("Could not load coupon of the day:", error);
+        return null;
+      }),
     ])
       .then(([items, coupon]) => {
+        if (!active) return;
         setPromotions(items);
         setCouponOfTheDay(coupon);
         setLoadError(null);
+        toast.dismiss(loadingToastId);
       })
       .catch((error: unknown) => {
-        if (error instanceof Error && error.name === "AbortError") return;
-        setLoadError(error instanceof Error ? error.message : "Could not load offers");
+        if (!active || (error instanceof Error && error.name === "AbortError")) return;
+        const message = error instanceof Error ? error.message : "Could not load offers";
+        setLoadError(message);
+        toast.error(message, { id: loadingToastId });
       })
-      .finally(() => setLoading(false));
-    return () => controller.abort();
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+      toast.dismiss(loadingToastId);
+    };
   }, []);
 
   const offers = useMemo(() => promotions.map(toOffer), [promotions]);
@@ -143,7 +160,8 @@ export default function PromotionsLanding({
     view === "ending-soon" ||
     offerType !== "All" ||
     zone !== "All zones" ||
-    query.trim() !== "";
+    query.trim() !== "" ||
+    sort !== "featured";
 
   const theme: PageTheme = {
     pageBg: dark ? "#0a0a0b" : "#ffffff",

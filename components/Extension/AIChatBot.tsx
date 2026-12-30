@@ -43,6 +43,12 @@ import type {
 } from "@/data/assistantKnowledge";
 import { getAssistantCatalog } from "@/services/assistantCatalog";
 import {
+  formatPromotionDiscount,
+  getCouponOfTheDay,
+  getStorePromotions,
+  type StorePromotion,
+} from "@/services/promotionService";
+import {
   getRecentlyViewedProductIds,
   getTrackingConsent,
   isKidsTrackingContext,
@@ -70,6 +76,15 @@ interface AIChatBotProps {
 }
 
 type AssistantTool = "setup" | "returns" | null;
+
+interface AssistantCouponOffer {
+  code: string;
+  title: string;
+  zone: string;
+  discountLabel: string;
+  href: string;
+  firstOrderOnly: boolean;
+}
 
 interface SpeechResult {
   0?: { transcript?: string };
@@ -101,7 +116,6 @@ interface SpeechRecognitionWindow extends Window {
 
 const MAX_HISTORY_MESSAGES = 100;
 const MISS_LOG_KEY = "gamersbd-assistant-unmatched-v1";
-const PROMO_CODES = ["GAMERSBD20", "DARK20"] as const;
 const FREE_SHIPPING_THRESHOLD_BDT = 10000;
 
 const CHAT_HISTORY_KEY = "gamersbd-assistant-chat-v1";
@@ -624,6 +638,12 @@ export function AIChatBot({
   >([]);
   const [couponMessage, setCouponMessage] = useState("");
   const [isMatchingCoupons, setIsMatchingCoupons] = useState(false);
+  const [couponOffers, setCouponOffers] = useState<AssistantCouponOffer[]>([]);
+  const [couponOffersVisible, setCouponOffersVisible] = useState(false);
+  const [couponOffersLoaded, setCouponOffersLoaded] = useState(false);
+  const [couponOffersLoading, setCouponOffersLoading] = useState(false);
+  const [couponOffersError, setCouponOffersError] = useState("");
+  const [copiedCouponCode, setCopiedCouponCode] = useState("");
   const [recentViewedIds, setRecentViewedIds] = useState<string[]>([]);
   const [trackingConsent, setTrackingConsent] = useState(false);
   const [speechError, setSpeechError] = useState("");
@@ -633,6 +653,7 @@ export function AIChatBot({
   const mountedRef = useRef(true);
   const typingTimerRef = useRef<number | undefined>(undefined);
   const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const couponRequestRef = useRef<Promise<AssistantCouponOffer[]> | null>(null);
 
   const setupProducts = useMemo(() => {
     const maxBudget = setupBudget === "any" ? undefined : Number(setupBudget);
@@ -849,6 +870,13 @@ export function AIChatBot({
       timestamp: new Date().toISOString(),
     };
     const normalizedQuery = query.toLowerCase();
+    if (
+      /\b(coupons?|vouchers?|promo codes?|discount codes?)\b/.test(normalizedQuery) ||
+      /কুপন|ভাউচার/.test(query)
+    ) {
+      setCouponOffersVisible(true);
+      void loadAvailableCoupons().catch(() => undefined);
+    }
     const asksForHuman =
       normalizedQuery.includes("human") ||
       normalizedQuery.includes("person") ||
@@ -1095,6 +1123,92 @@ export function AIChatBot({
     }
   };
 
+  const loadAvailableCoupons = async (): Promise<AssistantCouponOffer[]> => {
+    if (couponOffersLoaded) return couponOffers;
+    if (couponRequestRef.current) return couponRequestRef.current;
+
+    setCouponOffersLoading(true);
+    setCouponOffersError("");
+    const request = (async () => {
+      const promotionsRequest = getStorePromotions();
+      const dailyCoupon = await getCouponOfTheDay().catch((error: unknown) => {
+        console.warn("Could not load coupon of the day in assistant:", error);
+        return null;
+      });
+      const dailyCouponOffer =
+        dailyCoupon?.isActive && dailyCoupon.code.trim()
+          ? {
+              code: dailyCoupon.code.trim(),
+              title: dailyCoupon.title || "Coupon of the day",
+              zone: dailyCoupon.audienceZone || dailyCoupon.zone,
+              discountLabel:
+                dailyCoupon.type === "percentage"
+                  ? `${dailyCoupon.value}% OFF`
+                  : `৳${dailyCoupon.value} OFF`,
+              href: "/shop?offers=1",
+              firstOrderOnly: Boolean(dailyCoupon.firstOrderOnly),
+            } satisfies AssistantCouponOffer
+          : null;
+      if (dailyCouponOffer) setCouponOffers([dailyCouponOffer]);
+
+      const promotions = await promotionsRequest;
+      const offers: AssistantCouponOffer[] = promotions
+        .filter(
+          (promotion): promotion is StorePromotion & { couponCode: string } =>
+            promotion.isActive && Boolean(promotion.couponCode?.trim()),
+        )
+        .map((promotion) => ({
+          code: promotion.couponCode.trim(),
+          title: promotion.title,
+          zone: promotion.zone,
+          discountLabel: formatPromotionDiscount(promotion),
+          href: `/promotions/${encodeURIComponent(promotion.slug)}`,
+          firstOrderOnly: false,
+        }));
+
+      if (dailyCouponOffer) {
+        const matchingPromotion = promotions.find(
+          (promotion) =>
+            promotion.couponCode?.toLowerCase() === dailyCouponOffer.code.toLowerCase(),
+        );
+        const couponOffer: AssistantCouponOffer = {
+          ...dailyCouponOffer,
+          href: matchingPromotion
+            ? `/promotions/${encodeURIComponent(matchingPromotion.slug)}`
+            : dailyCouponOffer.href,
+        };
+        offers.unshift(couponOffer);
+      }
+
+      const uniqueOffers: AssistantCouponOffer[] = [];
+      const seenCodes = new Set<string>();
+      for (const offer of offers) {
+        const normalizedCode = offer.code.toUpperCase();
+        if (seenCodes.has(normalizedCode)) continue;
+        seenCodes.add(normalizedCode);
+        uniqueOffers.push(offer);
+      }
+      setCouponOffers(uniqueOffers);
+      setCouponOffersLoaded(true);
+      return uniqueOffers;
+    })();
+    couponRequestRef.current = request;
+    try {
+      return await request;
+    } catch (error) {
+      console.error("Could not load assistant coupons:", error);
+      const message =
+        language === "bn"
+          ? "কুপন ও ভাউচার এখন লোড করা যায়নি। আবার চেষ্টা করুন।"
+          : "Coupons and vouchers could not be loaded. Please try again.";
+      setCouponOffersError(message);
+      throw error;
+    } finally {
+      couponRequestRef.current = null;
+      setCouponOffersLoading(false);
+    }
+  };
+
   const handleCouponMatch = async () => {
     if (cartItems.length === 0) {
       setCouponMessage(copy.couponNoCart);
@@ -1109,7 +1223,8 @@ export function AIChatBot({
         quantity: item.quantity,
       }));
       const quotes: Array<{ code: string; discount: number; total: number }> = [];
-      for (const code of PROMO_CODES) {
+      const candidates = await loadAvailableCoupons();
+      for (const { code } of candidates) {
         const quote = await validateCoupon(code, orderItems);
         if (quote) {
           quotes.push({
@@ -1131,6 +1246,21 @@ export function AIChatBot({
       );
     } finally {
       setIsMatchingCoupons(false);
+    }
+  };
+
+  const handleCopyCoupon = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCouponCode(code);
+      window.setTimeout(() => setCopiedCouponCode(""), 1800);
+    } catch (error) {
+      console.error("Could not copy coupon code:", error);
+      setCouponOffersError(
+        language === "bn"
+          ? "কুপন কোড কপি করা যায়নি। কোডটি নিজে কপি করুন।"
+          : "Could not copy the code. Please copy it manually.",
+      );
     }
   };
 
@@ -1568,7 +1698,7 @@ export function AIChatBot({
                       <div className="mt-2 flex flex-wrap gap-2">
                         {returnType === "return" && (
                           <Link
-                            href="/return-policy"
+                            href="/info/returns"
                             onClick={() => setIsOpen(false)}
                             className="rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-orange-700"
                           >
@@ -1625,7 +1755,7 @@ export function AIChatBot({
               <div ref={messagesEndRef} />
             </div>
 
-            <div className="max-h-40 space-y-2 overflow-y-auto border-t border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
+            <div className="max-h-56 space-y-2 overflow-y-auto border-t border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
               <div className="flex flex-wrap gap-1.5">
                 <button
                   type="button"
@@ -1644,6 +1774,18 @@ export function AIChatBot({
                 >
                   <Sparkles size={12} aria-hidden="true" />
                   {copy.dailyDealDrop}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const shouldShow = !couponOffersVisible;
+                    setCouponOffersVisible(shouldShow);
+                    if (shouldShow) void loadAvailableCoupons().catch(() => undefined);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-slate-800"
+                >
+                  <Gift size={12} aria-hidden="true" />
+                  {language === "bn" ? "কুপন ও ভাউচার" : "Coupons & vouchers"}
                 </button>
                 <button
                   type="button"
@@ -1759,6 +1901,76 @@ export function AIChatBot({
                 <p role="status" className="text-[10px] text-slate-700 dark:text-slate-200">
                   {couponMessage}
                 </p>
+              )}
+              {couponOffersVisible && (
+                <section
+                  aria-label={language === "bn" ? "সক্রিয় কুপন ও ভাউচার" : "Active coupons and vouchers"}
+                  className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-2 dark:border-emerald-900 dark:bg-emerald-950/40"
+                >
+                  <h3 className="text-[10px] font-bold text-emerald-950 dark:text-emerald-100">
+                    {language === "bn" ? "সক্রিয় কুপন ও ভাউচার" : "Active coupons & vouchers"}
+                  </h3>
+                  {couponOffersLoading && (
+                    <p role="status" className="text-[10px] text-slate-700 dark:text-slate-200">
+                      {copy.loading}
+                    </p>
+                  )}
+                  {couponOffersError && (
+                    <p role="alert" className="text-[10px] text-red-700 dark:text-red-300">
+                      {couponOffersError}
+                    </p>
+                  )}
+                  {!couponOffersLoading && !couponOffersError && couponOffers.length === 0 && (
+                    <p className="text-[10px] text-slate-700 dark:text-slate-200">
+                      {language === "bn" ? "এই মুহূর্তে কোনো সক্রিয় কুপন নেই।" : "There are no active coupons right now."}
+                    </p>
+                  )}
+                  {couponOffers.map((offer) => (
+                    <article
+                      key={offer.code}
+                      className="flex items-center justify-between gap-2 rounded-md border border-emerald-200 bg-white px-2 py-1.5 dark:border-emerald-900 dark:bg-slate-900"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[10px] font-semibold text-slate-900 dark:text-white">
+                          {offer.title} · {offer.discountLabel}
+                        </p>
+                        <p className="text-[9px] text-slate-600 dark:text-slate-300">
+                          {offer.zone}
+                          {offer.firstOrderOnly
+                            ? language === "bn"
+                              ? " · প্রথম অর্ডারের জন্য"
+                              : " · first order only"
+                            : ""}
+                        </p>
+                        <p className="font-mono text-[10px] font-bold tracking-wide text-emerald-800 dark:text-emerald-300">
+                          {offer.code}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyCoupon(offer.code)}
+                          className="rounded border border-emerald-300 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:text-emerald-200 dark:hover:bg-emerald-900"
+                        >
+                          {copiedCouponCode === offer.code
+                            ? language === "bn"
+                              ? "কপি হয়েছে"
+                              : "Copied"
+                            : language === "bn"
+                              ? "কপি"
+                              : "Copy"}
+                        </button>
+                        <Link
+                          href={offer.href}
+                          onClick={() => setIsOpen(false)}
+                          className="text-[9px] font-semibold text-emerald-800 underline dark:text-emerald-300"
+                        >
+                          {language === "bn" ? "দেখুন" : "View"}
+                        </Link>
+                      </div>
+                    </article>
+                  ))}
+                </section>
               )}
               {wishlistDealCount > 0 && (
                 <p className="flex items-center gap-1 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">

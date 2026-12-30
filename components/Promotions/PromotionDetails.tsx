@@ -20,7 +20,7 @@ import {
   type StorePromotion,
 } from "@/services/promotionService";
 import { getZonePalette, type Zone } from "./types";
-import { NO_IMAGE_FALLBACK } from "@/services/imageFallback";
+import CartProductImage from "@/components/Cart/CartProductImage";
 
 export default function PromotionDetails() {
   const params = useParams<{ slug: string }>();
@@ -159,7 +159,12 @@ export default function PromotionDetails() {
         <div className="relative mx-auto flex min-h-[340px] max-w-7xl flex-col justify-between px-4 py-8 sm:min-h-[430px] sm:px-6 sm:py-12 lg:px-8">
           <Link
             href="/promotions"
-            className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-white/90 backdrop-blur-md transition hover:bg-white/20 hover:text-white"
+            className="inline-flex w-fit items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold backdrop-blur-md transition hover:brightness-110"
+            style={{
+              backgroundColor: "rgba(0, 0, 0, 0.62)",
+              borderColor: "rgba(255,255,255,0.2)",
+              color: "#ffffff",
+            }}
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>All promotions</span>
@@ -268,7 +273,6 @@ export default function PromotionDetails() {
         ) : (
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
             {apiProducts.map((product) => {
-              const image = product.mainImage || product.images?.[0];
               const salePrice =
                 product.discountPrice && product.discountPrice < product.price
                   ? product.discountPrice
@@ -283,28 +287,10 @@ export default function PromotionDetails() {
                 >
                   <Link href={`/product/${product._id}`} className="flex flex-1 flex-col">
                     <div className="relative aspect-square overflow-hidden bg-slate-100 dark:bg-slate-800/80">
-                      {image && !failedImages[product._id] ? (
-                        <Image
-                          src={image}
-                          alt={product.name}
-                          fill
-                          unoptimized
-                          sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
-                          onError={() =>
-                            setFailedImages((prev) => ({ ...prev, [product._id]: true }))
-                          }
-                          className="object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <Image
-                          src={NO_IMAGE_FALLBACK}
-                          alt={product.name}
-                          fill
-                          unoptimized
-                          sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
-                          className="object-cover"
-                        />
-                      )}
+                      <CartProductImage
+                        src={product.mainImage || product.images?.[0]}
+                        alt={product.name}
+                      />
 
                       <span
                         className="absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide shadow-sm"

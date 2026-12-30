@@ -17,6 +17,7 @@ import MobileMenu from "./navigation/MobileMenu";
 import { getStorefrontModePalette } from "@/config/storefrontThemes";
 import { usePublicSiteSettings } from "@/app/contexts/usePublicSiteSettings";
 import { useStorefrontTheme } from "./storefrontThemeContext";
+import { prefetchStorePromotions } from "@/services/promotionService";
 
 const FALLBACK_PRODUCT_IMAGE = "/images/fallback/fallback-product.jpeg";
 
@@ -192,6 +193,11 @@ export default function Header() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(prefetchStorePromotions, 350);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -495,13 +501,6 @@ export default function Header() {
                   }`}
                   aria-expanded={activeDropdown === "categories"}
                   aria-current={usesRouteTheme ? "page" : undefined}
-                  style={{
-                    color: headerText,
-                    borderBottom:
-                      usesRouteTheme && !activeDropdown
-                        ? `2px solid ${modePalette.accentText}`
-                        : undefined,
-                  }}
                 >
                   <svg
                     className="h-5 w-5"
@@ -517,13 +516,13 @@ export default function Header() {
                     />
                   </svg>
                   <span className="font-lato font-medium">CATEGORIES</span>
-                  {usesRouteTheme && (
+                  {/* {usesRouteTheme && (
                     <span
                       aria-hidden="true"
                       className="h-1.5 w-1.5 rounded-full"
                       style={{ backgroundColor: modePalette.accentText }}
                     />
-                  )}
+                  )} */}
                   <svg
                     className={`h-4 w-4 transition-transform duration-200 ${
                       activeDropdown === "categories" ? "rotate-180" : ""

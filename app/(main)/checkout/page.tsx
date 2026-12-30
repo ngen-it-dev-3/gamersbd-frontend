@@ -18,6 +18,7 @@ import {
   Phone,
 } from "lucide-react";
 import { useCart } from "../../contexts/CartContext";
+import CartProductImage from "../../../components/Cart/CartProductImage";
 import { useOrder, type CouponQuote } from "../../contexts/OrderContext";
 import { useUserAuth } from "../../contexts/UserAuthContext";
 import { toast } from "react-hot-toast";
@@ -931,11 +932,9 @@ export default function CheckoutPage() {
                     className="bg-gray-50 dark:bg-black/20 rounded-lg p-3"
                   >
                     <div className="flex gap-3">
-                      <img
-                        src={item.image || "/placeholder.png"}
-                        alt={item.name}
-                        className="w-16 h-16 rounded-lg object-cover"
-                      />
+                      <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg">
+                        <CartProductImage src={item.image} alt={item.name} />
+                      </div>
                       <div className="flex-1">
                         <p className="text-gray-900 dark:text-white text-sm font-medium line-clamp-2">
                           {item.name}
