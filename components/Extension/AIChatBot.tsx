@@ -803,6 +803,21 @@ export function AIChatBot({
       );
   }, []);
 
+  const recordChatExchange = (
+    prompt: string,
+    response: string,
+    intent: string,
+    unmatched = false,
+  ) => {
+    void recordTrackingEvent({
+      eventType: "ai_chat",
+      pathname,
+      metadata: { prompt, response, language, intent, unmatched },
+    }).catch((error: unknown) =>
+      console.error("Could not record assistant conversation:", error),
+    );
+  };
+
   const handleSend = (submittedText = input) => {
     const query = submittedText.trim();
     if (!query || isTyping) return;
@@ -815,6 +830,11 @@ export function AIChatBot({
     };
     const normalizedQuery = query.toLowerCase();
     if (isCouponMatchRequest(query)) {
+      const responseText =
+        language === "bn"
+          ? "অবশ্যই—আপনার কার্টের জন্য কোন কুপনটি সবচেয়ে ভালো কাজ করে যাচাই করছি। ফলাফল নিচে দেখুন।"
+          : "Sure—I’ll check which available coupon gives your cart the best valid discount. The result will appear below.";
+      recordChatExchange(query, responseText, "offer");
       setCouponOffersVisible(false);
       setCouponMessage("");
       setMessages((current) => [
@@ -823,10 +843,7 @@ export function AIChatBot({
         {
           id: createMessageId(),
           role: "assistant",
-          content:
-            language === "bn"
-              ? "অবশ্যই—আপনার কার্টের জন্য কোন কুপনটি সবচেয়ে ভালো কাজ করে যাচাই করছি। ফলাফল নিচে দেখুন।"
-              : "Sure—I’ll check which available coupon gives your cart the best valid discount. The result will appear below.",
+          content: responseText,
           timestamp: new Date().toISOString(),
           intent: "offer",
         },
@@ -842,6 +859,11 @@ export function AIChatBot({
       ) ||
       /সেটআপ/u.test(query)
     ) {
+      const responseText =
+        language === "bn"
+          ? "চলুন আপনার জন্য মানানসই সেটআপ খুঁজি। শুরু করতে একটি ক্যাটাগরি বেছে নিন।"
+          : "Let’s find a setup that fits your needs. Choose a category to get started.";
+      recordChatExchange(query, responseText, "setup");
       setActiveTool("setup");
       setSetupStep(1);
       setMessages((current) => [
@@ -850,10 +872,7 @@ export function AIChatBot({
         {
           id: createMessageId(),
           role: "assistant",
-          content:
-            language === "bn"
-              ? "চলুন আপনার জন্য মানানসই সেটআপ খুঁজি। শুরু করতে একটি ক্যাটাগরি বেছে নিন।"
-              : "Let’s find a setup that fits your needs. Choose a category to get started.",
+          content: responseText,
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -867,6 +886,11 @@ export function AIChatBot({
       ) ||
       /রিটার্ন শুরু|রিটার্ন করতে চাই|ওয়ারেন্টি সহায়তা/u.test(query)
     ) {
+      const responseText =
+        language === "bn"
+          ? "অবশ্যই, কীভাবে সাহায্য লাগবে তা বুঝতে কয়েকটি ধাপে এগোই।"
+          : "Of course. I’ll ask a couple of quick questions so I can point you to the right next step.";
+      recordChatExchange(query, responseText, "returns");
       setActiveTool("returns");
       setReturnStep(1);
       setMessages((current) => [
@@ -875,10 +899,7 @@ export function AIChatBot({
         {
           id: createMessageId(),
           role: "assistant",
-          content:
-            language === "bn"
-              ? "অবশ্যই, কীভাবে সাহায্য লাগবে তা বুঝতে কয়েকটি ধাপে এগোই।"
-              : "Of course. I’ll ask a couple of quick questions so I can point you to the right next step.",
+          content: responseText,
           timestamp: new Date().toISOString(),
         },
       ]);
@@ -891,27 +912,24 @@ export function AIChatBot({
       setMessages((current) => [...current, userMessage]);
       setInput("");
       setIsTyping(true);
-      void recordTrackingEvent({
-        eventType: "ai_chat",
-        pathname,
-        metadata: { prompt: query, language, intent: "offer", unmatched: false },
-      });
       void loadAvailableCoupons()
         .then((offers) => {
           if (!mountedRef.current) return;
+          const responseText =
+            offers.length > 0
+              ? language === "bn"
+                ? `${offers.length}টি সক্রিয় কুপন ও ভাউচার পেয়েছি। কোড ও অফার লিংক নিচে দেখুন।`
+                : `I found ${offers.length} active coupons and vouchers. Their codes and offer links are shown below.`
+              : language === "bn"
+                ? "এই মুহূর্তে কোনো সক্রিয় কুপন বা ভাউচার নেই।"
+                : "There are no active coupons or vouchers right now.";
+          recordChatExchange(query, responseText, "offer");
           setMessages((current) => [
             ...current,
             {
               id: createMessageId(),
               role: "assistant",
-              content:
-                offers.length > 0
-                  ? language === "bn"
-                    ? `${offers.length}টি সক্রিয় কুপন ও ভাউচার পেয়েছি। কোড ও অফার লিংক নিচে দেখুন।`
-                    : `I found ${offers.length} active coupons and vouchers. Their codes and offer links are shown below.`
-                  : language === "bn"
-                    ? "এই মুহূর্তে কোনো সক্রিয় কুপন বা ভাউচার নেই।"
-                    : "There are no active coupons or vouchers right now.",
+              content: responseText,
               timestamp: new Date().toISOString(),
               links:
                 offers.length > 0
@@ -930,15 +948,17 @@ export function AIChatBot({
         })
         .catch(() => {
           if (!mountedRef.current) return;
+          const responseText =
+            language === "bn"
+              ? "কুপন ও ভাউচার এখন লোড করা যায়নি। আবার চেষ্টা করুন।"
+              : "Coupons and vouchers could not be loaded. Please try again.";
+          recordChatExchange(query, responseText, "offer");
           setMessages((current) => [
             ...current,
             {
               id: createMessageId(),
               role: "assistant",
-              content:
-                language === "bn"
-                  ? "কুপন ও ভাউচার এখন লোড করা যায়নি। আবার চেষ্টা করুন।"
-                  : "Coupons and vouchers could not be loaded. Please try again.",
+              content: responseText,
               timestamp: new Date().toISOString(),
               intent: "offer",
               unmatched: false,
@@ -957,16 +977,18 @@ export function AIChatBot({
       normalizedQuery.includes("employee") ||
       normalizedQuery.includes("support");
     if (asksForHuman) {
+      const responseText =
+        language === "bn"
+          ? "আপনি কি একজন মানুষের সাথে কথা বলতে চান? হ্যাঁ হলে কন্টাক্ট সাপোর্টে যান।"
+          : "Would you like to talk to a human? If yes, continue to contact support.";
+      recordChatExchange(query, responseText, "support");
       setMessages((current) => [
         ...current,
         userMessage,
         {
           id: createMessageId(),
           role: "assistant",
-          content:
-            language === "bn"
-              ? "আপনি কি একজন মানুষের সাথে কথা বলতে চান? হ্যাঁ হলে কন্টাক্ট সাপোর্টে যান।"
-              : "Would you like to talk to a human? If yes, continue to contact support.",
+          content: responseText,
           links: [
             {
               label: language === "bn" ? "হ্যাঁ" : "Yes",
@@ -1021,16 +1043,12 @@ export function AIChatBot({
       unmatched: reply.unmatched,
       timestamp: new Date().toISOString(),
     };
-    void recordTrackingEvent({
-      eventType: "ai_chat",
-      pathname,
-      metadata: {
-        prompt: query,
-        language,
-        intent: reply.intent,
-        unmatched: Boolean(reply.unmatched),
-      },
-    });
+    recordChatExchange(
+      query,
+      reply.text,
+      reply.intent,
+      Boolean(reply.unmatched),
+    );
 
     if (reply.unmatched) logUnmatchedQuery(query);
     setMessages((current) => [...current, userMessage]);

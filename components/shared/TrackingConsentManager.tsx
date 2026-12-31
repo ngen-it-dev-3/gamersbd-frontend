@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useLanguage } from "@/app/contexts/languageContext";
 import {
   getTrackingConsent,
   getTrackingCategoryContext,
@@ -12,6 +13,7 @@ import {
 
 export default function TrackingConsentManager() {
   const pathname = usePathname();
+  const { language } = useLanguage();
   const [categorySlug, setCategorySlug] = useState<string | undefined>();
   const isKidsStore = isKidsTrackingContext(pathname, categorySlug);
   const [consent, setConsent] = useState<"accepted" | "denied" | "unknown">(
@@ -20,6 +22,14 @@ export default function TrackingConsentManager() {
   const [isOpen, setIsOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const trackingDisclosure =
+    language === "bn"
+      ? "সম্মতি দিলে browsing activity-এর সঙ্গে browser name, IP address, IP থেকে আনুমানিক দেশ, device time zone এবং AI চ্যাটে আপনার প্রশ্ন ও সহকারীর উত্তর সংরক্ষণ করা হবে। সুনির্দিষ্ট GPS location নেওয়া হবে না।"
+      : "If you allow tracking, we store browsing activity, browser name, IP address, approximate country from the IP, device time zone, and your AI chat prompts and assistant replies. We do not collect precise GPS location.";
+  const privacyDetails =
+    language === "bn"
+      ? "আপনার সম্মতিতে browsing activity একটি random browser ID-এর সঙ্গে এবং sign in থাকলে account-এর সঙ্গে যুক্ত হয়। Browser name, IP address, IP থেকে আনুমানিক দেশ, device time zone এবং AI চ্যাটে আপনার প্রশ্ন ও সহকারীর উত্তরও সংরক্ষিত হয়। IP-এর location ভুল বা আনুমানিক হতে পারে; GPS নেওয়া হয় না। সর্বশেষ activity-এর পর সর্বোচ্চ ৯০ দিন data থাকে। যেকোনো সময় tracking বন্ধ করে সংরক্ষিত data মুছে দিতে পারেন।"
+      : "With your permission, browsing activity is linked to a random browser ID and, when signed in, your account. We also store your browser name, IP address, approximate country derived from the IP, device time zone, and your AI chat prompts and assistant replies. IP-based location may be inaccurate; we do not collect GPS. Data expires within 90 days after the latest activity. You can turn tracking off and delete saved data at any time.";
 
   useEffect(() => {
     setConsent(getTrackingConsent());
@@ -74,7 +84,7 @@ export default function TrackingConsentManager() {
         >
           {isKidsStore
             ? "Browsing activity tracking is always disabled in the Kids store."
-            : "Optional browsing activity tracking is off until you choose to allow it."}
+            : `${language === "bn" ? "ঐচ্ছিক tracking বন্ধ আছে। " : "Optional tracking is off. "}${trackingDisclosure}`}
           {!isKidsStore && (
             <div className="mt-3 flex gap-2">
               <button
@@ -117,9 +127,7 @@ export default function TrackingConsentManager() {
             </button>
           </div>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-            Activity is linked to a random browser ID and, when signed in,
-            your account for Customer 360 support. It does not use your IP
-            address. You can turn it off and delete saved activity at any time.
+            {privacyDetails}
           </p>
           {isKidsStore && (
             <p className="mt-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-900 dark:bg-blue-950 dark:text-blue-100">

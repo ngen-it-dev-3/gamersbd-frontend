@@ -5,7 +5,9 @@ import {
   getRecentlyViewedProductIds,
   getTrackingConsent,
   isKidsTrackingContext,
+  recordTrackingEvent,
   saveTrackingConsent,
+  TRACKING_CONSENT_VERSION,
 } from "../services/trackingClient";
 
 const originalWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -21,6 +23,7 @@ function installTrackingBrowser(values: Map<string, string>) {
     configurable: true,
     value: {
       localStorage,
+      sessionStorage: { getItem: () => null },
       crypto: { randomUUID: () => "123e4567-e89b-42d3-a456-426614174000" },
     },
   });
@@ -58,6 +61,13 @@ test("recently viewed stays disabled without consent and in Kids store", () => {
     assert.equal(values.has("recently_viewed_products"), false);
 
     values.set("gamersbd_tracking_consent", "accepted");
+    assert.equal(getTrackingConsent(), "unknown");
+    assert.equal(values.has("recently_viewed_products"), false);
+    values.set(
+      "gamersbd_tracking_consent_version",
+      String(TRACKING_CONSENT_VERSION),
+    );
+    assert.equal(getTrackingConsent(), "accepted");
     addRecentlyViewedProduct("kids-product", "/kids-zone");
     assert.equal(values.has("recently_viewed_products"), false);
 
@@ -74,10 +84,14 @@ test("privacy consent persists only after the API confirms the choice", async ()
   const values = new Map<string, string>();
   installTrackingBrowser(values);
   const requests: string[] = [];
+  const requestBodies: Record<string, unknown>[] = [];
   Object.defineProperty(globalThis, "fetch", {
     configurable: true,
-    value: async (input: RequestInfo | URL) => {
+    value: async (input: RequestInfo | URL, init?: RequestInit) => {
       requests.push(String(input));
+      if (typeof init?.body === "string") {
+        requestBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      }
       return {
         ok: true,
         json: async () => ({ success: true, trackingEnabled: true }),
@@ -93,6 +107,10 @@ test("privacy consent persists only after the API confirms the choice", async ()
     assert.equal(savedConsent, "accepted");
     assert.equal(values.get("gamersbd_tracking_consent"), "accepted");
     assert.equal(
+      values.get("gamersbd_tracking_consent_version"),
+      String(TRACKING_CONSENT_VERSION),
+    );
+    assert.equal(
       requests[0],
       "https://gamersbd-api.onrender.com/api/tracking/consent",
     );
@@ -100,6 +118,47 @@ test("privacy consent persists only after the API confirms the choice", async ()
       values.get("gamersbd_tracking_browser_id"),
       "123e4567-e89b-42d3-a456-426614174000",
     );
+    assert.equal(requestBodies[0].consentVersion, TRACKING_CONSENT_VERSION);
+  } finally {
+    restoreTrackingBrowser();
+  }
+});
+
+test("tracking sends timezone only after current consent and leaves IP to the server", async () => {
+  const values = new Map<string, string>();
+  installTrackingBrowser(values);
+  const requestBodies: Record<string, unknown>[] = [];
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (typeof init?.body === "string") {
+        requestBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      }
+      return {
+        ok: true,
+        json: async () => ({ success: true, trackingEnabled: true }),
+      } as Response;
+    },
+  });
+
+  try {
+    await saveTrackingConsent(true, { pathname: "/gaming" });
+    await recordTrackingEvent({
+      eventType: "ai_chat",
+      pathname: "/gaming",
+      metadata: {
+        prompt: "Show me gaming deals",
+        response: "Here are the current deals.",
+      },
+    });
+
+    assert.equal(typeof requestBodies[1].clientTimeZone, "string");
+    assert.equal("ipAddress" in requestBodies[1], false);
+    assert.equal("browserName" in requestBodies[1], false);
+    assert.deepEqual(requestBodies[1].metadata, {
+      prompt: "Show me gaming deals",
+      response: "Here are the current deals.",
+    });
   } finally {
     restoreTrackingBrowser();
   }

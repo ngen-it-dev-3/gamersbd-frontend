@@ -1,9 +1,12 @@
 import { API_ROOT_URL } from "@/services/apiBase";
 
 const CONSENT_KEY = "gamersbd_tracking_consent";
+const CONSENT_VERSION_KEY = "gamersbd_tracking_consent_version";
 const BROWSER_ID_KEY = "gamersbd_tracking_browser_id";
 const RECENTLY_VIEWED_KEY = "recently_viewed_products";
 const TRACKING_CONTEXT_EVENT = "gamersbd:tracking-context";
+
+export const TRACKING_CONSENT_VERSION = 3;
 
 let activeCategorySlug: string | undefined;
 
@@ -57,7 +60,15 @@ export const trackingContextEventName = TRACKING_CONTEXT_EVENT;
 export function getTrackingConsent(): "accepted" | "denied" | "unknown" {
   if (typeof window === "undefined") return "unknown";
   const value = window.localStorage.getItem(CONSENT_KEY);
-  return value === "accepted" || value === "denied" ? value : "unknown";
+  if (value === "denied") return value;
+  if (
+    value === "accepted" &&
+    window.localStorage.getItem(CONSENT_VERSION_KEY) ===
+      String(TRACKING_CONSENT_VERSION)
+  ) {
+    return value;
+  }
+  return "unknown";
 }
 
 function createBrowserId(): string {
@@ -105,6 +116,7 @@ export async function saveTrackingConsent(
 
   if (!enabled) {
     window.localStorage.setItem(CONSENT_KEY, "denied");
+    window.localStorage.removeItem(CONSENT_VERSION_KEY);
     window.localStorage.removeItem(RECENTLY_VIEWED_KEY);
     const browserId = window.localStorage.getItem(BROWSER_ID_KEY);
     if (!browserId) return "denied";
@@ -126,6 +138,7 @@ export async function saveTrackingConsent(
     body: JSON.stringify({
       browserId,
       consent: true,
+      consentVersion: TRACKING_CONSENT_VERSION,
       pathname: context.pathname,
       categorySlug: context.categorySlug,
     }),
@@ -136,10 +149,15 @@ export async function saveTrackingConsent(
   );
   if (result.trackingEnabled !== true) {
     window.localStorage.setItem(CONSENT_KEY, "denied");
+    window.localStorage.removeItem(CONSENT_VERSION_KEY);
     window.localStorage.removeItem(BROWSER_ID_KEY);
     return "denied";
   }
   window.localStorage.setItem(CONSENT_KEY, "accepted");
+  window.localStorage.setItem(
+    CONSENT_VERSION_KEY,
+    String(TRACKING_CONSENT_VERSION),
+  );
   return "accepted";
 }
 
@@ -201,6 +219,7 @@ export async function recordTrackingEvent({
       productId,
       pathname,
       metadata,
+      clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       userId:
         typeof window === "undefined"
           ? undefined
