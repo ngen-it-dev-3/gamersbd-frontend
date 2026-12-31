@@ -223,11 +223,10 @@ const TopBar = () => {
   return (
     <>
       <div
-        className={`relative z-[70] border-b transition-colors duration-200 ${
-          isHomeRoute
+        className={`relative z-[70] border-b transition-colors duration-200 ${isHomeRoute
             ? "border-gray-200 bg-white text-gray-900 dark:border-white/10 dark:bg-[#1a1a1a] dark:text-[#f3f4f6]"
             : ""
-        }`}
+          }`}
         style={
           isHomeRoute
             ? undefined
@@ -241,6 +240,12 @@ const TopBar = () => {
       >
         <div className="max-w-7xl mx-auto py-1 px-4 flex flex-wrap items-center justify-between font-sans text-[11px] tracking-wide">
           <div className="flex items-center gap-3 sm:gap-4 flex-wrap font-lato">
+            <Link href="/free-games" className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium" >
+              Free Games
+            </Link>
+            <span aria-hidden="true" className="opacity-40">
+              |
+            </span>
             <Link
               href="/track-order"
               className="hover:text-[var(--storefront-accent)] transition-colors uppercase font-medium"
@@ -316,11 +321,10 @@ const TopBar = () => {
                       } as React.ChangeEvent<HTMLSelectElement>)
                     }
                     aria-pressed={currentLang === lang.code}
-                    className={`px-2.5 py-1 transition ${
-                      currentLang === lang.code
+                    className={`px-2.5 py-1 transition ${currentLang === lang.code
                         ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
                         : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
-                    }`}
+                      }`}
                   >
                     {lang.label}
                   </button>

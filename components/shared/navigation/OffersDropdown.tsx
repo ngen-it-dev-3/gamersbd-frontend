@@ -11,6 +11,8 @@ import {
   type StorePromotion,
 } from "@/services/promotionService";
 
+const OFFERS_FALLBACK_IMAGE = "/images/fallback/offers-fallback.jpeg";
+
 interface OffersDropdownProps {
   onMouseEnter: () => void;
   onMouseLeave: () => void;
@@ -161,74 +163,73 @@ export default function OffersDropdown({
               </p>
             )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {promotions.slice(0, 4).map((promotion) => {
-              const productImage = promotion.products.find(
-                (product) => product.mainImage,
-              )?.mainImage;
-              const image = promotion.bannerImage || productImage;
-              const category = promotion.products
-                .map((product) =>
-                  typeof product.category === "object"
-                    ? product.category?.name
-                    : product.category,
-                )
-                .find(Boolean);
+              {promotions.slice(0, 4).map((promotion) => {
+                const productImage = promotion.products.find(
+                  (product) => product.mainImage,
+                )?.mainImage;
+                const primaryImage = promotion.bannerImage || productImage;
+                const hasFailed = Boolean(failedImages[promotion._id]);
+                const imageSrc =
+                  primaryImage && !hasFailed ? primaryImage : OFFERS_FALLBACK_IMAGE;
+                const category = promotion.products
+                  .map((product) =>
+                    typeof product.category === "object"
+                      ? product.category?.name
+                      : product.category,
+                  )
+                  .find(Boolean);
 
-              return (
-                <Link
-                  key={promotion._id}
-                  href={`/promotions/${promotion.slug}`}
-                  onClick={onCloseDropdown}
-                  className="group/campaign overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/80 text-slate-900 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-orange-400/60 hover:bg-white hover:shadow-xl dark:border-white/10 dark:bg-[#202028] dark:text-slate-100 dark:hover:border-orange-400/50 dark:hover:bg-[#272731] dark:hover:shadow-black/40"
-                >
-                  <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-orange-950 via-slate-900 to-slate-950">
-                    {image && !failedImages[promotion._id] ? (
+                return (
+                  <Link
+                    key={promotion._id}
+                    href={`/promotions/${promotion.slug}`}
+                    onClick={onCloseDropdown}
+                    className="group/campaign overflow-hidden rounded-2xl border border-slate-200/90 bg-slate-50/80 text-slate-900 shadow-2xs transition-all duration-300 hover:-translate-y-1 hover:border-orange-400/60 hover:bg-white hover:shadow-xl dark:border-white/10 dark:bg-[#202028] dark:text-slate-100 dark:hover:border-orange-400/50 dark:hover:bg-[#272731] dark:hover:shadow-black/40"
+                  >
+                    <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-orange-950 via-slate-900 to-slate-950">
                       <Image
-                        src={image}
+                        src={imageSrc}
                         alt={`${promotion.title} promotion`}
                         fill
                         unoptimized
                         sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw"
-                        onError={() =>
-                          setFailedImages((previous) => ({
-                            ...previous,
-                            [promotion._id]: true,
-                          }))
-                        }
+                        onError={() => {
+                          if (!hasFailed && primaryImage) {
+                            setFailedImages((previous) => ({
+                              ...previous,
+                              [promotion._id]: true,
+                            }));
+                          }
+                        }}
                         className="object-cover transition-transform duration-500 group-hover/campaign:scale-105"
                       />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <Sparkles className="h-12 w-12 text-orange-400/80" />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-                    <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-lg">
-                      <Sparkles className="h-3 w-3" />
-                      {formatPromotionDiscount(promotion)}
-                    </span>
-                    <span className="absolute bottom-3 right-3 rounded-lg border border-orange-300/50 bg-black/65 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-orange-200 backdrop-blur-sm">
-                      {promotion.products.length} items
-                    </span>
-                  </div>
-                  <div className="px-4 py-3.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <span className="block truncate font-lato text-base font-extrabold text-slate-900 transition-colors group-hover/campaign:text-orange-600 dark:text-white dark:group-hover/campaign:text-orange-400">
-                          {promotion.title}
-                        </span>
-                        {category && (
-                          <span className="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">
-                            {category}
-                          </span>
-                        )}
-                      </div>
-                      <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-orange-600 transition-transform group-hover/campaign:translate-x-1 dark:text-orange-400" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
+                      <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow-lg">
+                        <Sparkles className="h-3 w-3" />
+                        {formatPromotionDiscount(promotion)}
+                      </span>
+                      <span className="absolute bottom-3 right-3 rounded-lg border border-orange-300/50 bg-black/65 px-2 py-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-orange-200 backdrop-blur-sm">
+                        {promotion.products.length} items
+                      </span>
                     </div>
-                  </div>
-                </Link>
-              );
-            })}
+                    <div className="px-4 py-3.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="block truncate font-lato text-base font-extrabold text-slate-900 transition-colors group-hover/campaign:text-orange-600 dark:text-white dark:group-hover/campaign:text-orange-400">
+                            {promotion.title}
+                          </span>
+                          {category && (
+                            <span className="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">
+                              {category}
+                            </span>
+                          )}
+                        </div>
+                        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-orange-600 transition-transform group-hover/campaign:translate-x-1 dark:text-orange-400" />
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         )}
