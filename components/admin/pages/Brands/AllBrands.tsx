@@ -400,26 +400,30 @@ const AllBrands: React.FC = () => {
             <StatCard
               label="Total Brands"
               value={stats.total}
-              accent="bg-orange-500 text-orange-600"
-              icon={<TagIcon className="h-5 w-5 text-orange-600" />}
+              accent="bg-orange-500"
+              iconBackground="bg-orange-50 dark:bg-orange-500/15"
+              icon={<TagIcon className="h-5 w-5 text-orange-700 dark:text-orange-300" />}
             />
             <StatCard
               label="Active Brands"
               value={stats.active}
-              accent="bg-emerald-500 text-emerald-600"
-              icon={<CheckCircleIcon className="h-5 w-5 text-emerald-600" />}
+              accent="bg-emerald-500"
+              iconBackground="bg-emerald-50 dark:bg-emerald-500/15"
+              icon={<CheckCircleIcon className="h-5 w-5 text-emerald-700 dark:text-emerald-300" />}
             />
             <StatCard
               label="Popular Brands"
               value={stats.popular}
-              accent="bg-amber-500 text-amber-600"
-              icon={<StarSolidIcon className="h-5 w-5 text-amber-500" />}
+              accent="bg-amber-500"
+              iconBackground="bg-amber-50 dark:bg-amber-500/15"
+              icon={<StarSolidIcon className="h-5 w-5 text-amber-700 dark:text-amber-300" />}
             />
             <StatCard
               label="Total Products"
               value={stats.products.toLocaleString()}
-              accent="bg-blue-500 text-blue-600"
-              icon={<CubeIcon className="h-5 w-5 text-blue-600" />}
+              accent="bg-blue-500"
+              iconBackground="bg-blue-50 dark:bg-blue-500/15"
+              icon={<CubeIcon className="h-5 w-5 text-blue-700 dark:text-blue-300" />}
             />
           </section>
 
@@ -721,8 +725,9 @@ const StatCard: React.FC<{
   label: string;
   value: React.ReactNode;
   accent: string;
+  iconBackground: string;
   icon: React.ReactNode;
-}> = ({ label, value, accent, icon }) => (
+}> = ({ label, value, accent, iconBackground, icon }) => (
   <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900">
     <div
       className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full opacity-10 blur-2xl transition-opacity duration-300 group-hover:opacity-20 ${accent}`}
@@ -737,7 +742,7 @@ const StatCard: React.FC<{
         </p>
       </div>
       <div
-        className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${accent} bg-opacity-10`}
+        className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl ${iconBackground}`}
       >
         {icon}
       </div>
