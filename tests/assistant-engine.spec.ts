@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   getAssistantAutocomplete,
+  getAssistantPromptSuggestions,
   getAssistantResponse,
+  isCouponMatchRequest,
   isCouponRequest,
   mapAssistantProduct,
 } from "../lib/assistantEngine";
@@ -17,6 +19,27 @@ test("recognizes coupon requests without sending them through catalog fallback",
   assert.equal(isCouponRequest("show me some coupons"), true);
   assert.equal(isCouponRequest("কুপন দেখাও"), true);
   assert.equal(isCouponRequest("find a gaming controller"), false);
+});
+
+test("shows contextual prompt suggestions only while the visitor is typing", () => {
+  assert.deepEqual(getAssistantPromptSuggestions("x", "en"), []);
+  assert.deepEqual(getAssistantPromptSuggestions("coupon", "en"), [
+    "Show active coupons",
+    "Check coupons for my cart",
+  ]);
+  assert.ok(getAssistantPromptSuggestions("অর্ডার", "bn").length > 0);
+  assert.equal(isCouponMatchRequest("check coupons for my cart"), true);
+  assert.equal(isCouponMatchRequest("show active coupons"), false);
+});
+
+test("answers casual conversation and order cancellation with a human tone", () => {
+  assert.match(getAssistantResponse("thanks").text, /welcome/i);
+  assert.match(getAssistantResponse("কী করতে পারেন").text, /পণ্য/);
+
+  const cancellationReply = getAssistantResponse("cancel my order");
+  assert.equal(cancellationReply.intent, "faq");
+  assert.equal(cancellationReply.links?.[0]?.to, "/contact");
+  assert.match(cancellationReply.text, /can't confirm/i);
 });
 
 test("local policy and navigation answers use verified routes and terms", () => {
@@ -57,6 +80,46 @@ test("offer queries and unknown searches do not invent catalog data", () => {
   assert.equal(fallback.intent, "fallback");
   assert.ok(fallback.links?.some((link) => link.to === "/shop"));
   assert.ok(fallback.links?.some((link) => link.to === "/shop?offers=1"));
+});
+
+test("generic availability questions show in-stock items or a friendly store link", () => {
+  const products: AssistantProduct[] = [
+    {
+      id: "in-stock",
+      name: "Available Gaming Mouse",
+      category: "gaming",
+      price: 1200,
+      discountPercent: 0,
+      inStock: true,
+      stockStatus: "In stock",
+      description: "Gaming mouse",
+      keywords: ["mouse", "gaming"],
+      url: "/product/in-stock",
+    },
+    {
+      id: "out-of-stock",
+      name: "Unavailable Gaming Keyboard",
+      category: "gaming",
+      price: 2000,
+      discountPercent: 0,
+      inStock: false,
+      stockStatus: "Out of stock",
+      description: "Gaming keyboard",
+      keywords: ["keyboard", "gaming"],
+      url: "/product/out-of-stock",
+    },
+  ];
+
+  const availableReply = getAssistantResponse("which product available", products);
+  assert.equal(availableReply.intent, "product");
+  assert.match(availableReply.text, /currently marked in stock/i);
+  assert.match(availableReply.text, /Available Gaming Mouse/);
+  assert.doesNotMatch(availableReply.text, /Unavailable Gaming Keyboard/);
+  assert.ok(availableReply.links?.some((link) => link.to === "/shop"));
+
+  const emptyReply = getAssistantResponse("which product available", []);
+  assert.match(emptyReply.text, /latest availability/i);
+  assert.ok(emptyReply.links?.some((link) => link.to === "/shop"));
 });
 
 test("maps a catalog record without changing its product route or inventing prices", () => {
@@ -282,7 +345,7 @@ test("understands noisy Banglish product questions and localizes no-match answer
 
   const missing = getAssistantResponse("watch dogs name ki kono product ace", []);
   assert.equal(missing.intent, "product");
-  assert.match(missing.text, /Current catalog-e “watch dogs”/);
+  assert.match(missing.text, /Sorry, current catalog-e “watch dogs”/);
   assert.equal(missing.links?.[0]?.to, "/gaming/shop");
 
   const banglaMissing = getAssistantResponse("watch dogs নামে কোনো product আছে?", []);

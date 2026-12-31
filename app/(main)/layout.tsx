@@ -66,15 +66,7 @@ export default function MainLayout({
                       <HomeRecommendationToast />
                       <AIChatBot
                         position="bottom-right"
-                        welcomeMessage="Hello! I'm your gaming assistant. Ask me anything about our products, deals, or gaming recommendations!"
-                        suggestions={[
-                          "What are the best gaming mice?",
-                          "Show me mechanical keyboards",
-                          "Any ongoing discounts?",
-                          "Compare gaming monitors",
-                          "What's your return policy?",
-                          "Recommend a budget gaming headset",
-                        ]}
+                        welcomeMessage="Hello! Ask about products, prices, deals, orders, policies, or recommendations."
                       />
                       <GoogleTranslator />
                       <Footer />

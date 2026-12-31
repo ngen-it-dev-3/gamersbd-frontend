@@ -15,7 +15,6 @@ import { useUserAuth } from "@/app/contexts/UserAuthContext";
 import { recordTrackingEvent } from "@/services/trackingClient";
 import {
   Bot,
-  Check,
   Gift,
   Mic,
   Package,
@@ -32,7 +31,9 @@ import { useWishlist } from "@/app/contexts/WishlistContext";
 import { useLanguage } from "@/app/contexts/languageContext";
 import {
   getAssistantAutocomplete,
+  getAssistantPromptSuggestions,
   getAssistantResponse,
+  isCouponMatchRequest,
   isCouponRequest,
   type AssistantPreferredLanguage,
   type AssistantActionLink,
@@ -49,13 +50,6 @@ import {
   getStorePromotions,
   type StorePromotion,
 } from "@/services/promotionService";
-import {
-  getRecentlyViewedProductIds,
-  getTrackingConsent,
-  isKidsTrackingContext,
-} from "@/services/trackingClient";
-
-
 const FALLBACK_IMAGE = "/images/fallback/fallback-product.jpeg";
 
 interface Message {
@@ -73,7 +67,6 @@ interface Message {
 interface AIChatBotProps {
   position?: "bottom-right" | "bottom-left" | "fixed";
   welcomeMessage?: string;
-  suggestions?: string[];
 }
 
 type AssistantTool = "setup" | "returns" | null;
@@ -134,17 +127,10 @@ const assistantCopy: Record<
     placeholder: string;
     voice: string;
     voicePrivacy: string;
-    todayDeals: string;
-    dailyDealDrop: string;
     setup: string;
     returnHelper: string;
-    shortcuts: string;
-    filters: string;
-    category: string;
-    allCategories: string;
-    budget: string;
+    promptSuggestions: string;
     anyBudget: string;
-    showResults: string;
     view: string;
     addToCart: string;
     adding: string;
@@ -158,11 +144,11 @@ const assistantCopy: Record<
     cartUpsells: string;
     cartProgress: string;
     freeShipping: string;
-    couponMatcher: string;
-    findCoupons: string;
     couponNoCart: string;
     couponNoMatch: string;
     couponBest: string;
+    hideSuggestions: string;
+    matchingCoupons: string;
     returnStepOne: string;
     returnStepTwo: string;
     returnStepThree: string;
@@ -193,17 +179,10 @@ const assistantCopy: Record<
     placeholder: "Ask me anything...",
     voice: "Start voice input",
     voicePrivacy: "Voice is handled by your browser's speech recognition; review its privacy settings.",
-    todayDeals: "Today's Best Deals",
-    dailyDealDrop: "Daily Deal Drop",
     setup: "Setup Builder",
     returnHelper: "Return & Warranty Helper",
-    shortcuts: "Quick links",
-    filters: "Filter products",
-    category: "Category",
-    allCategories: "All categories",
-    budget: "Budget",
+    promptSuggestions: "Suggested questions",
     anyBudget: "Any budget",
-    showResults: "Show matches",
     view: "View",
     addToCart: "Add to cart",
     adding: "Adding…",
@@ -217,11 +196,11 @@ const assistantCopy: Record<
     cartUpsells: "You may also like",
     cartProgress: "Cart progress",
     freeShipping: "Checkout currently shows free shipping above BDT 10,000.",
-    couponMatcher: "Coupon matcher",
-    findCoupons: "Check available store codes",
     couponNoCart: "Add a product to your cart to check coupon eligibility.",
-    couponNoMatch: "Neither displayed promo code is valid for this cart right now.",
+    couponNoMatch: "I couldn't find an available coupon for the items in your cart right now.",
     couponBest: "Best server-validated code",
+    hideSuggestions: "Hide suggestions",
+    matchingCoupons: "Checking eligible coupons for your cart…",
     returnStepOne: "Step 1 of 3 · Choose the request",
     returnStepTwo: "Step 2 of 3 · Choose what happened",
     returnStepThree: "Step 3 of 3 · Next steps",
@@ -251,17 +230,10 @@ const assistantCopy: Record<
     placeholder: "আপনার প্রশ্ন লিখুন...",
     voice: "কণ্ঠে প্রশ্ন বলুন",
     voicePrivacy: "কণ্ঠ শনাক্তকরণ আপনার ব্রাউজার পরিচালনা করে; এর গোপনীয়তা সেটিংস দেখুন।",
-    todayDeals: "আজকের সেরা অফার",
-    dailyDealDrop: "আজকের ডিল ড্রপ",
     setup: "সেটআপ বিল্ডার",
     returnHelper: "রিটার্ন ও ওয়ারেন্টি সহায়তা",
-    shortcuts: "দ্রুত লিংক",
-    filters: "পণ্য ফিল্টার",
-    category: "ক্যাটাগরি",
-    allCategories: "সব ক্যাটাগরি",
-    budget: "বাজেট",
+    promptSuggestions: "প্রাসঙ্গিক সাজেশন",
     anyBudget: "যেকোনো বাজেট",
-    showResults: "মিল দেখুন",
     view: "দেখুন",
     addToCart: "কার্টে যোগ করুন",
     adding: "যোগ হচ্ছে…",
@@ -275,11 +247,11 @@ const assistantCopy: Record<
     cartUpsells: "আপনার পছন্দ হতে পারে",
     cartProgress: "কার্টের অগ্রগতি",
     freeShipping: "চেকআউটে বর্তমানে ৳১০,০০০-এর বেশি অর্ডারে ফ্রি শিপিং দেখায়।",
-    couponMatcher: "কুপন মিলিয়ে দেখুন",
-    findCoupons: "স্টোরের কোড যাচাই",
     couponNoCart: "কুপন যোগ্যতা দেখতে কার্টে পণ্য যোগ করুন।",
-    couponNoMatch: "এখন এই কার্টে প্রদর্শিত কোনো প্রোমো কোড বৈধ নয়।",
+    couponNoMatch: "এই মুহূর্তে আপনার কার্টের পণ্যের জন্য প্রযোজ্য কোনো কুপন খুঁজে পাইনি।",
     couponBest: "সার্ভারে যাচাইকৃত সেরা কোড",
+    hideSuggestions: "সাজেশন বন্ধ করুন",
+    matchingCoupons: "আপনার কার্টের জন্য প্রযোজ্য কুপন যাচাই করা হচ্ছে…",
     returnStepOne: "ধাপ ১ / ৩ · অনুরোধ বেছে নিন",
     returnStepTwo: "ধাপ ২ / ৩ · কী হয়েছে বেছে নিন",
     returnStepThree: "ধাপ ৩ / ৩ · পরবর্তী পদক্ষেপ",
@@ -584,14 +556,6 @@ function AssistantComparisonTable({
 export function AIChatBot({
   position = "bottom-right",
   welcomeMessage = "Hello! I'm your AI assistant. How can I help you today?",
-  suggestions = [
-    "What are the best gaming mice?",
-    "Show me mechanical keyboards",
-    "Any ongoing discounts?",
-    "Compare gaming monitors",
-    "What's your return policy?",
-    "Recommend a budget gaming headset",
-  ],
 }: AIChatBotProps) {
   const { user } = useUserAuth();
   const { addToCart, items: cartItems, subtotal } = useCart();
@@ -632,8 +596,6 @@ export function AIChatBot({
   const [setupStep, setSetupStep] = useState(1);
   const [setupCategory, setSetupCategory] = useState<AssistantCategory>("gaming");
   const [setupBudget, setSetupBudget] = useState("any");
-  const [filterCategory, setFilterCategory] = useState<AssistantCategory | "">("");
-  const [filterBudget, setFilterBudget] = useState("any");
   const [couponMatches, setCouponMatches] = useState<
     Array<{ code: string; discount: number; total: number }>
   >([]);
@@ -645,8 +607,6 @@ export function AIChatBot({
   const [couponOffersLoading, setCouponOffersLoading] = useState(false);
   const [couponOffersError, setCouponOffersError] = useState("");
   const [copiedCouponCode, setCopiedCouponCode] = useState("");
-  const [recentViewedIds, setRecentViewedIds] = useState<string[]>([]);
-  const [trackingConsent, setTrackingConsent] = useState(false);
   const [speechError, setSpeechError] = useState("");
   const [isListening, setIsListening] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -725,13 +685,13 @@ export function AIChatBot({
   const autocompleteProducts = useMemo(
     () =>
       input.trim().length >= 2
-        ? getAssistantAutocomplete(
-          input,
-          catalog,
-          filterCategory || undefined,
-        )
+        ? getAssistantAutocomplete(input, catalog)
         : [],
-    [catalog, filterCategory, input],
+    [catalog, input],
+  );
+  const promptSuggestions = useMemo(
+    () => getAssistantPromptSuggestions(input, language),
+    [input, language],
   );
 
   const setupBundleLink: AssistantActionLink | undefined =
@@ -834,23 +794,6 @@ export function AIChatBot({
   }, [historyReady, language, messages, personalizedWelcome]);
 
   useEffect(() => {
-    if (!isOpen || isKidsTrackingContext(pathname)) {
-      setRecentViewedIds([]);
-      setTrackingConsent(false);
-      return;
-    }
-    try {
-      const consent = getTrackingConsent() === "accepted";
-      setTrackingConsent(consent);
-      setRecentViewedIds(consent ? getRecentlyViewedProductIds().slice(0, 4) : []);
-    } catch (error) {
-      console.warn("Could not read recently viewed products:", error);
-      setRecentViewedIds([]);
-      setTrackingConsent(false);
-    }
-  }, [catalogStatus, isOpen, pathname]);
-
-  useEffect(() => {
     const closeAfterNavigation = () => setIsOpen(false);
     window.addEventListener("gamersbd:assistant-navigate", closeAfterNavigation);
     return () =>
@@ -871,6 +814,78 @@ export function AIChatBot({
       timestamp: new Date().toISOString(),
     };
     const normalizedQuery = query.toLowerCase();
+    if (isCouponMatchRequest(query)) {
+      setCouponOffersVisible(false);
+      setCouponMessage("");
+      setMessages((current) => [
+        ...current,
+        userMessage,
+        {
+          id: createMessageId(),
+          role: "assistant",
+          content:
+            language === "bn"
+              ? "অবশ্যই—আপনার কার্টের জন্য কোন কুপনটি সবচেয়ে ভালো কাজ করে যাচাই করছি। ফলাফল নিচে দেখুন।"
+              : "Sure—I’ll check which available coupon gives your cart the best valid discount. The result will appear below.",
+          timestamp: new Date().toISOString(),
+          intent: "offer",
+        },
+      ]);
+      setInput("");
+      void handleCouponMatch();
+      return;
+    }
+
+    if (
+      /\b(?:setup|build (?:a )?(?:gaming )?setup|gaming setup|pc build)\b/u.test(
+        normalizedQuery,
+      ) ||
+      /সেটআপ/u.test(query)
+    ) {
+      setActiveTool("setup");
+      setSetupStep(1);
+      setMessages((current) => [
+        ...current,
+        userMessage,
+        {
+          id: createMessageId(),
+          role: "assistant",
+          content:
+            language === "bn"
+              ? "চলুন আপনার জন্য মানানসই সেটআপ খুঁজি। শুরু করতে একটি ক্যাটাগরি বেছে নিন।"
+              : "Let’s find a setup that fits your needs. Choose a category to get started.",
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      setInput("");
+      return;
+    }
+
+    if (
+      /\b(?:start (?:a )?return|return helper|help me return|create (?:a )?return request|warranty help|check my warranty)\b/u.test(
+        normalizedQuery,
+      ) ||
+      /রিটার্ন শুরু|রিটার্ন করতে চাই|ওয়ারেন্টি সহায়তা/u.test(query)
+    ) {
+      setActiveTool("returns");
+      setReturnStep(1);
+      setMessages((current) => [
+        ...current,
+        userMessage,
+        {
+          id: createMessageId(),
+          role: "assistant",
+          content:
+            language === "bn"
+              ? "অবশ্যই, কীভাবে সাহায্য লাগবে তা বুঝতে কয়েকটি ধাপে এগোই।"
+              : "Of course. I’ll ask a couple of quick questions so I can point you to the right next step.",
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      setInput("");
+      return;
+    }
+
     if (isCouponRequest(query)) {
       setCouponOffersVisible(true);
       setMessages((current) => [...current, userMessage]);
@@ -983,7 +998,9 @@ export function AIChatBot({
       (message) => message.role === "assistant" && message.unmatched,
     ).length;
     const links =
-      reply.unmatched && missesBefore >= 1
+      reply.unmatched &&
+      missesBefore >= 1 &&
+      !reply.links?.some((link) => link.to === "/contact")
         ? [
           ...(reply.links || []),
           {
@@ -1269,6 +1286,7 @@ export function AIChatBot({
 
   const handleCouponMatch = async () => {
     if (cartItems.length === 0) {
+      setCouponMatches([]);
       setCouponMessage(copy.couponNoCart);
       return;
     }
@@ -1322,30 +1340,6 @@ export function AIChatBot({
     }
   };
 
-  const showFilterResults = () => {
-    const query = filterBudget === "any"
-      ? filterCategory
-        ? `${filterCategory} products`
-        : "browse products"
-      : `${filterCategory ? `${filterCategory} ` : ""}products under BDT ${filterBudget}`;
-    handleSend(query);
-  };
-
-  const openSetupWizard = () => {
-    setActiveTool("setup");
-    setSetupStep(1);
-  };
-
-  const openReturnHelper = () => {
-    setActiveTool("returns");
-    setReturnStep(1);
-  };
-
-  const currentCategory = pathname.match(/^\/(gaming|sports|fitness|kids-zone)(?:\/|$)/)?.[1];
-  const recentProducts = recentViewedIds
-    .map((id) => catalog.find((product) => product.id === id))
-    .filter((product): product is AssistantProduct => Boolean(product));
-
   const getPositionClasses = () => {
     switch (position) {
       case "bottom-left":
@@ -1356,19 +1350,6 @@ export function AIChatBot({
         return "bottom-4 right-4";
     }
   };
-
-  const routeShortcuts = [
-    { label: language === "bn" ? "অফার" : "Offers", href: "/shop?offers=1" },
-    { label: language === "bn" ? "কার্ট" : "Cart", href: "/cart" },
-    { label: language === "bn" ? "অর্ডার ট্র্যাক" : "Track order", href: "/track-order" },
-    { label: language === "bn" ? "আমার অর্ডার" : "My orders", href: "/dashboard/orders" },
-    ...(currentCategory
-      ? [{
-        label: language === "bn" ? "বর্তমান স্টোর" : "Current store",
-        href: `/${currentCategory}/shop`,
-      }]
-      : []),
-  ];
 
   const cartProgress = Math.min(
     100,
@@ -1813,132 +1794,17 @@ export function AIChatBot({
               <div ref={messagesEndRef} />
             </div>
 
-            <div className="max-h-56 space-y-2 overflow-y-auto border-t border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => handleSend(language === "bn" ? "আজকের সেরা অফার" : "Today's Best Deals")}
-                  disabled={isTyping}
-                  className="inline-flex items-center gap-1 rounded-full bg-orange-600 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
-                >
-                  <Gift size={12} aria-hidden="true" />
-                  {copy.todayDeals}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSend("Daily Deal Drop")}
-                  disabled={isTyping}
-                  className="inline-flex items-center gap-1 rounded-full border border-orange-500 px-2.5 py-1 text-[10px] font-semibold text-orange-800 hover:bg-orange-50 dark:text-orange-300 dark:hover:bg-slate-800 disabled:opacity-50"
-                >
-                  <Sparkles size={12} aria-hidden="true" />
-                  {copy.dailyDealDrop}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const shouldShow = !couponOffersVisible;
-                    setCouponOffersVisible(shouldShow);
-                    if (shouldShow) void loadAvailableCoupons().catch(() => undefined);
-                  }}
-                  className="inline-flex items-center gap-1 rounded-full border border-emerald-500 px-2.5 py-1 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-slate-800"
-                >
-                  <Gift size={12} aria-hidden="true" />
-                  {language === "bn" ? "কুপন ও ভাউচার" : "Coupons & vouchers"}
-                </button>
-                <button
-                  type="button"
-                  onClick={openSetupWizard}
-                  className="rounded-full border border-slate-300 px-2.5 py-1 text-[10px] font-semibold hover:border-orange-500 dark:border-slate-600"
-                >
-                  {copy.setup}
-                </button>
-                <button
-                  type="button"
-                  onClick={openReturnHelper}
-                  className="rounded-full border border-slate-300 px-2.5 py-1 text-[10px] font-semibold hover:border-orange-500 dark:border-slate-600"
-                >
-                  {copy.returnHelper}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleCouponMatch()}
-                  disabled={isMatchingCoupons}
-                  title={cartItems.length === 0 ? copy.couponNoCart : undefined}
-                  className="rounded-full border border-slate-300 px-2.5 py-1 text-[10px] font-semibold hover:border-orange-500 disabled:opacity-50 dark:border-slate-600"
-                >
-                  {isMatchingCoupons ? copy.loading : copy.couponMatcher}
-                </button>
-              </div>
-
-              {messages.length === 1 && (language === "bn"
-                ? ["গেমিং under BDT 5000", "আজকের সেরা অফার", "রিটার্ন নীতি"]
-                : suggestions.slice(0, 3)
-              ).map((suggestion) => (
-                <button
-                  type="button"
-                  key={suggestion}
-                  onClick={() => handleSend(suggestion)}
-                  disabled={isTyping}
-                  className="mr-1 rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[10px] text-slate-700 hover:border-orange-500 hover:text-orange-700 disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  {suggestion}
-                </button>
-              ))}
-
-              <nav aria-label={copy.shortcuts} className="flex flex-wrap gap-1.5">
-                {routeShortcuts.map((shortcut) => (
-                  <Link
-                    key={`${shortcut.href}-${shortcut.label}`}
-                    href={shortcut.href}
-                    onClick={() => setIsOpen(false)}
-                    className="rounded-full border border-slate-300 px-2 py-1 text-[9px] font-medium text-slate-700 hover:border-orange-500 hover:text-orange-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:border-slate-600 dark:text-slate-200 dark:hover:text-orange-300"
-                  >
-                    {shortcut.label}
-                  </Link>
-                ))}
-              </nav>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <label className="text-[9px] font-semibold" htmlFor="assistant-category-filter">
-                  {copy.category}
-                </label>
-                <select
-                  id="assistant-category-filter"
-                  value={filterCategory}
-                  onChange={(event) => setFilterCategory(event.target.value as AssistantCategory | "")}
-                  className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-[10px] text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-                >
-                  <option value="">{copy.allCategories}</option>
-                  <option value="gaming">Gaming</option>
-                  <option value="sports">Sports</option>
-                  <option value="fitness">Fitness</option>
-                  <option value="kids-zone">Kids-Zone</option>
-                </select>
-                <label className="text-[9px] font-semibold" htmlFor="assistant-budget-filter">
-                  {copy.budget}
-                </label>
-                <select
-                  id="assistant-budget-filter"
-                  value={filterBudget}
-                  onChange={(event) => setFilterBudget(event.target.value)}
-                  className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-[10px] text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-                >
-                  <option value="any">{copy.anyBudget}</option>
-                  <option value="5000">BDT 5,000</option>
-                  <option value="10000">BDT 10,000</option>
-                  <option value="20000">BDT 20,000</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={showFilterResults}
-                  disabled={isTyping || catalogStatus === "loading"}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2 py-1 text-[9px] font-semibold text-white hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-700 dark:hover:bg-slate-600"
-                >
-                  <Check size={11} aria-hidden="true" />
-                  {copy.showResults}
-                </button>
-              </div>
-
+            {(isMatchingCoupons ||
+              couponMatches.length > 0 ||
+              couponMessage ||
+              couponOffersVisible ||
+              wishlistDealCount > 0) && (
+              <div className="space-y-2 border-t border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900">
+              {isMatchingCoupons && (
+                <p role="status" className="text-[10px] text-slate-700 dark:text-slate-200">
+                  {copy.matchingCoupons}
+                </p>
+              )}
               {couponMatches.length > 0 && (
                 <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-2 text-[10px] text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
                   <p className="font-bold">{copy.couponBest}</p>
@@ -1965,9 +1831,20 @@ export function AIChatBot({
                   aria-label={language === "bn" ? "সক্রিয় কুপন ও ভাউচার" : "Active coupons and vouchers"}
                   className="space-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/70 p-2 dark:border-emerald-900 dark:bg-emerald-950/40"
                 >
-                  <h3 className="text-[10px] font-bold text-emerald-950 dark:text-emerald-100">
-                    {language === "bn" ? "সক্রিয় কুপন ও ভাউচার" : "Active coupons & vouchers"}
-                  </h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-[10px] font-bold text-emerald-950 dark:text-emerald-100">
+                      {language === "bn" ? "সক্রিয় কুপন ও ভাউচার" : "Active coupons & vouchers"}
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setCouponOffersVisible(false)}
+                      aria-label={copy.hideSuggestions}
+                      title={copy.hideSuggestions}
+                      className="rounded p-1 text-emerald-800 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:text-emerald-200 dark:hover:bg-emerald-900"
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                   {couponOffersLoading && (
                     <p role="status" className="text-[10px] text-slate-700 dark:text-slate-200">
                       {copy.loading}
@@ -2036,25 +1913,51 @@ export function AIChatBot({
                   {copy.wishlistDeal}: {wishlistDealCount}
                 </p>
               )}
-            </div>
+              </div>
+            )}
 
             <form
               onSubmit={handleSubmit}
               className="relative border-t border-slate-200 p-2.5 dark:border-slate-700"
             >
-              {autocompleteProducts.length > 0 && (
-                <div className="absolute bottom-full left-2 right-2 z-10 mb-1 max-h-32 overflow-y-auto rounded-xl border border-slate-300 bg-white p-1 shadow-xl dark:border-slate-600 dark:bg-slate-800">
-                  {autocompleteProducts.map((product) => (
-                    <button
-                      key={product.id}
-                      type="button"
-                      onClick={() => handleSend(product.name)}
-                      disabled={isTyping}
-                      className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:hover:bg-slate-700"
-                    >
-                      {product.name} · {formatBdt(product.discountedPrice ?? product.price)}
-                    </button>
-                  ))}
+              {(autocompleteProducts.length > 0 || promptSuggestions.length > 0) && (
+                <div className="absolute bottom-full left-2 right-2 z-10 mb-1 max-h-48 overflow-y-auto rounded-xl border border-slate-300 bg-white p-1 shadow-xl dark:border-slate-600 dark:bg-slate-800">
+                  {promptSuggestions.length > 0 && (
+                    <section aria-label={copy.promptSuggestions} className="p-1">
+                      <p className="px-2 pb-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        {copy.promptSuggestions}
+                      </p>
+                      {promptSuggestions.map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => handleSend(suggestion)}
+                          disabled={isTyping}
+                          className="block w-full rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:hover:bg-slate-700"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </section>
+                  )}
+                  {autocompleteProducts.length > 0 && (
+                    <section aria-label={language === "bn" ? "মিল থাকা পণ্য" : "Matching products"} className="border-t border-slate-200 p-1 dark:border-slate-700">
+                      <p className="px-2 pb-1 text-[9px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        {language === "bn" ? "মিল থাকা পণ্য" : "Matching products"}
+                      </p>
+                      {autocompleteProducts.map((product) => (
+                        <button
+                          key={product.id}
+                          type="button"
+                          onClick={() => handleSend(product.name)}
+                          disabled={isTyping}
+                          className="block w-full truncate rounded-lg px-2 py-1.5 text-left text-[11px] hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 dark:hover:bg-slate-700"
+                        >
+                          {product.name} · {formatBdt(product.discountedPrice ?? product.price)}
+                        </button>
+                      ))}
+                    </section>
+                  )}
                 </div>
               )}
               <div className="flex gap-2">

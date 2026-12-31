@@ -264,4 +264,20 @@ export const assistantFaqs: AssistantFaq[] = [
     keywords: ["support", "contact", "help", "customer service"],
     actionLink: { label: "Contact support", to: "/contact", variant: "primary" },
   },
+  {
+    id: "cancellation",
+    title: "Cancel an order",
+    answer:
+      "I can't confirm whether an order can still be cancelled because eligibility depends on its status. Contact support as soon as possible with your order number; they can check the latest options.",
+    keywords: ["cancel", "cancellation", "cancel order", "stop order", "বাতিল", "অর্ডার বন্ধ"],
+    actionLink: { label: "Contact support", to: "/contact", variant: "primary" },
+  },
+  {
+    id: "digital-content",
+    title: "Digital products and activation",
+    answer:
+      "Delivery and activation steps depend on the specific digital product. Check its product page and order details for instructions. If a code or download is missing or not working, contact support with your order number.",
+    keywords: ["digital", "download", "activation", "activate", "redeem", "code", "key", "license", "ডিজিটাল", "কোড", "অ্যাক্টিভেশন"],
+    actionLink: { label: "Contact support", to: "/contact", variant: "secondary" },
+  },
 ];

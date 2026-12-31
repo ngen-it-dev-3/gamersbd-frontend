@@ -224,6 +224,21 @@ export function isCouponRequest(input: string): boolean {
   );
 }
 
+export function isCouponMatchRequest(input: string): boolean {
+  const normalized = normalize(input);
+  return (
+    /\b(?:match(?:er)?|check|apply|best|valid|eligible|use).{0,35}\b(?:coupons?|vouchers?|promo codes?)\b/u.test(
+      normalized,
+    ) ||
+    /\b(?:coupons?|vouchers?|promo codes?).{0,35}\b(?:match(?:er)?|check|apply|best|valid|eligible|cart)\b/u.test(
+      normalized,
+    ) ||
+    /কুপন.{0,30}(?:মিল|যাচাই|প্রয়োগ|কার্টে)|(?:মিল|যাচাই|প্রয়োগ).{0,30}কুপন/u.test(
+      input,
+    )
+  );
+}
+
 function tokenize(input: string): string[] {
   return normalize(input)
     .split(" ")
@@ -407,10 +422,10 @@ function formatProductLine(
 function localizeProductNotFound(input: string, searchTerms: string): string {
   const language = detectReplyLanguage(input);
   if (language === "bn") {
-    return `বর্তমান ক্যাটালগে “${searchTerms}” নামে কোনো পণ্য খুঁজে পাইনি। অন্য নাম লিখে দেখুন বা গেমিং স্টোর দেখুন।`;
+    return `দুঃখিত, বর্তমান ক্যাটালগে “${searchTerms}” খুঁজে পেলাম না। চাইলে স্টোরে সব পণ্য দেখতে পারেন, অথবা অন্য নাম/ক্যাটাগরি বলুন—আমি আবার খুঁজে দেখব।`;
   }
   if (language === "bn-latn") {
-    return `Current catalog-e “${searchTerms}” name-er kono product paini. Onno name diye try korun, ba Gaming store browse korun.`;
+    return `Sorry, current catalog-e “${searchTerms}” khuje paini. Store-e shob product dekhte paren, ba onno name/category bolun—ami abar khuje dekhbo.`;
   }
   if (language === "hi") {
     return `मौजूदा कैटलॉग में “${searchTerms}” नाम का उत्पाद नहीं मिला। कोई दूसरा नाम आज़माएँ या गेमिंग स्टोर देखें।`;
@@ -433,7 +448,7 @@ function localizeProductNotFound(input: string, searchTerms: string): string {
   if (language === "ru") {
     return `В текущем каталоге не найден товар «${searchTerms}». Попробуйте другое название или откройте магазин игр.`;
   }
-  return `I couldn't find “${searchTerms}” in the current catalog. Try another name or browse the shop.`;
+  return `Sorry, I couldn't find “${searchTerms}” in our current catalog. You can browse the store for all available products, or tell me another name or category and I'll look again.`;
 }
 
 function localizedMessage(
@@ -445,7 +460,11 @@ function localizedMessage(
     en: {
       empty: "What are you looking for? Ask about products, offers, orders, or store policies.",
       greeting: "Hi! I can help you find products, offers, order pages, or store policies.",
-      fallback: "I couldn't match that to verified catalog data. Try a product name or browse the shop and current offers.",
+      thanks: "You're welcome! Is there anything else I can help you find?",
+      goodbye: "Thanks for stopping by. If you need anything later, just ask.",
+      howAreYou: "I'm doing well, thanks for asking! What can I help you with?",
+      capabilities: "I can help with products, prices, deals, comparisons, setup ideas, orders, delivery, returns, warranties, and payments. What would you like to do?",
+      fallback: "I may have misunderstood. Tell me a little more and I’ll do my best. I can help with products, offers, comparisons, setup ideas, orders, delivery, returns, warranties, or payments. For anything account-specific, contact support and include your order number.",
       price: "Tell me the product name and I can check its price. Current prices are shown in the shop.",
       track: "Track an order from the order-tracking page. You can also review your order history.",
       cart: "Your cart is here.",
@@ -457,11 +476,17 @@ function localizedMessage(
       all: "Browse all products in the shop.",
       home: "Go to the home page.",
       catalogUnavailable: "Product lookup is unavailable right now. Please try again shortly.",
+      availableProducts: "Sure! Here are a few products currently marked in stock:",
+      noAvailableProducts: "I couldn't find any in-stock products to show right now. Browse the store for the latest availability, or tell me a category or product name and I'll check.",
     },
     bn: {
       empty: "আপনি কী খুঁজছেন? পণ্য, অফার, অর্ডার বা নীতিমালা সম্পর্কে জিজ্ঞাসা করুন।",
       greeting: "হ্যালো! পণ্য, অফার, অর্ডার বা নীতিমালা খুঁজে দিতে পারি।",
-      fallback: "ক্যাটালগে আপনার প্রশ্নের নির্ভরযোগ্য মিল পাইনি। পণ্যের নাম লিখুন অথবা শপ ও অফার দেখুন।",
+      thanks: "স্বাগতম! আর কোনো কিছু খুঁজে দিতে পারি?",
+      goodbye: "কথা বলে ভালো লাগল। পরে কিছু লাগলে আবার জিজ্ঞাসা করবেন।",
+      howAreYou: "ভালো আছি, জিজ্ঞাসা করার জন্য ধন্যবাদ! কীভাবে সাহায্য করতে পারি?",
+      capabilities: "পণ্য, দাম, অফার, তুলনা, সেটআপ, অর্ডার, ডেলিভারি, রিটার্ন, ওয়ারেন্টি ও পেমেন্ট নিয়ে সাহায্য করতে পারি। কী জানতে চান?",
+      fallback: "হয়তো আপনার কথাটা ঠিক বুঝতে পারিনি। আরেকটু বিস্তারিত বললে সাহায্য করার চেষ্টা করব। পণ্য, অফার, তুলনা, সেটআপ, অর্ডার, ডেলিভারি, রিটার্ন, ওয়ারেন্টি বা পেমেন্ট নিয়ে জিজ্ঞাসা করতে পারেন। অর্ডার-নির্দিষ্ট সহায়তার জন্য অর্ডার নম্বরসহ সাপোর্টে যোগাযোগ করুন।",
       price: "পণ্যের নাম বলুন, আমি দাম যাচাই করব। বর্তমান দাম শপে দেখুন।",
       track: "অর্ডার ট্র্যাকিং পেজে অর্ডারের অবস্থা দেখুন। অর্ডার হিস্ট্রিও দেখতে পারেন।",
       cart: "আপনার কার্ট এখানে।",
@@ -473,11 +498,17 @@ function localizedMessage(
       all: "সব পণ্য দেখতে শপে যান।",
       home: "হোম পেজে যান।",
       catalogUnavailable: "এই মুহূর্তে পণ্য খোঁজা যাচ্ছে না। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+      availableProducts: "অবশ্যই! বর্তমানে স্টকে থাকা কয়েকটি পণ্য দেখুন:",
+      noAvailableProducts: "এই মুহূর্তে স্টকে থাকা পণ্য দেখাতে পারছি না। সর্বশেষ পণ্য ও স্টকের তথ্য স্টোরে দেখুন, অথবা কোনো ক্যাটাগরি বা পণ্যের নাম বলুন—আমি খুঁজে দেখব।",
     },
     "bn-latn": {
       empty: "Ki khujchen? Product, offer, order ba policy niye jiggesh korun.",
       greeting: "Hello! Product, offer, order ba policy khujte help korte pari.",
-      fallback: "Catalog-e apnar proshner verified match paini. Product-er naam din, ba shop ebong offers browse korun.",
+      thanks: "Welcome! Ar kichu khujte help korte pari?",
+      goodbye: "Kotha bole bhalo laglo. Pore kichu lagle abar jiggesh korben.",
+      howAreYou: "Bhalo achi, jiggesh korar jonno dhonnobad! Ki niye help korte pari?",
+      capabilities: "Product, price, offer, comparison, setup, order, delivery, return, warranty ba payment niye help korte pari. Ki jante chan?",
+      fallback: "Hoyto apnar kothata thik bujhte parini. Arektu details bolle help korar chesta korbo. Product, offer, comparison, setup, order, delivery, return, warranty ba payment niye jiggesh korte paren.",
       price: "Product-er naam bolun, ami price check korbo. Current price shop-e dekhun.",
       track: "Order tracking page-e order-er status dekhun. Order history-o dekhte paren.",
       cart: "Apnar cart ekhane.",
@@ -488,6 +519,8 @@ function localizedMessage(
       all: "Shob product dekhte shop-e jan.",
       home: "Home page-e jan.",
       catalogUnavailable: "Ekhon product lookup kora jacche na. Kichukhon por abar try korun.",
+      availableProducts: "Obosshoi! Ekhon stock-e ache emon kichu product dekhun:",
+      noAvailableProducts: "Ekhon stock-e ache emon product dekhate parchi na. Latest product o stock-er jonno store dekhun, ba kono category/product-er naam bolun—ami khuje dekhbo.",
     },
     hi: {
       empty: "आप क्या ढूँढ रहे हैं? उत्पाद, ऑफ़र, ऑर्डर या नीतियों के बारे में पूछें।",
@@ -913,7 +946,7 @@ function findRoute(id: string): AssistantRoute | undefined {
 function localizedFaqAnswer(faq: AssistantFaq, language: ReplyLanguage): string {
   const answers: Record<string, Partial<Record<ReplyLanguage, string>>> = {
     returns: {
-      bn: "ডেলিভারির ৭ ক্যালেন্ডার দিনের মধ্যে যোগ্য ভৌত পণ্য ফেরত দেওয়া যায়। ক্ষতিগ্রস্ত, ত্রুটিপূর্ণ বা ভুল পণ্য ৪৮ ঘণ্টার মধ্যে জানান। খোলা/রিডিম করা ডিজিটাল কোড, সিল ভাঙা সফটওয়্যার, খোলা হাইজিন সিল এবং চূড়ান্ত বিক্রির চিহ্নিত পণ্য ফেরতযোগ্য নয়। অনুমোদনের পর রিফান্ডে ৩–৭ কর্মদিবস লাগে; প্রযোজ্য শিপিং চার্জ কাটা হতে পারে।",
+      bn: "ডেলিভারির ৭ ক্যালেন্ডার দিনের মধ্যে যোগ্য ভৌত পণ্য ফেরত দেওয়া যায়। ক্ষতিগ্রস্ত, ত্রুটিপূর্ণ বা ভুল পণ্য ২৪ ঘণ্টার মধ্যে জানান। খোলা/রিডিম করা ডিজিটাল কোড, সিল ভাঙা সফটওয়্যার, খোলা হাইজিন সিল এবং চূড়ান্ত বিক্রির চিহ্নিত পণ্য ফেরতযোগ্য নয়। অনুমোদনের পর রিফান্ডে ৩–৭ কর্মদিবস লাগে; প্রযোজ্য শিপিং চার্জ কাটা হতে পারে।",
       "bn-latn": "Delivery-r 7 calendar diner moddhe eligible physical product return kora jay. Damaged, defective ba wrong product 24 ghontar moddhe janan. Redeem kora digital code, seal khola software/hygiene item ebong final-sale item return kora jay na. Approval-er por refund-e 3–7 business day lage; projojjo shipping charge kata hote pare.",
       hi: "डिलीवरी के 7 कैलेंडर दिनों के भीतर पात्र भौतिक उत्पाद लौटाए जा सकते हैं। क्षतिग्रस्त, दोषपूर्ण या गलत उत्पाद की सूचना 24 घंटे में दें। खोले/रिडीम किए गए डिजिटल कोड, टूटी सील वाला सॉफ़्टवेयर, खोली गई हाइजीन सील और अंतिम बिक्री वाले उत्पाद वापस नहीं किए जा सकते। स्वीकृति के बाद रिफंड में 3–7 कार्यदिवस लगते हैं; लागू शिपिंग शुल्क कट सकता है।",
       ar: "يمكن إرجاع المنتجات المادية المؤهلة خلال 7 أيام تقويمية من التسليم. أبلغ عن المنتج التالف أو المعيب أو الخاطئ خلال 24 ساعة. لا تُقبل الرموز الرقمية المستخدمة أو المنتجات ذات الأختام المفتوحة أو منتجات البيع النهائي. يستغرق رد المبلغ 3–7 أيام عمل بعد الموافقة، وقد تُخصم رسوم الشحن المطبقة.",
@@ -957,7 +990,7 @@ function localizedFaqAnswer(faq: AssistantFaq, language: ReplyLanguage): string 
       ru: "Перед оформлением заказа проверьте доступные способы оплаты на странице оформления.",
     },
     support: {
-      bn: "যোগাযোগ পেজে সাপোর্ট টিমকে লিখুন। অর্ডার নম্বর ও পণ্যের তথ্য দিন; ক্ষতি বা ভুল পণ্য হলে ৪৮ ঘণ্টার মধ্যে ছবি/আনবক্সিং ভিডিওসহ জানান।",
+      bn: "যোগাযোগ পেজে সাপোর্ট টিমকে লিখুন। অর্ডার নম্বর ও পণ্যের তথ্য দিন; ক্ষতি বা ভুল পণ্য হলে ২৪ ঘণ্টার মধ্যে ছবি/আনবক্সিং ভিডিওসহ জানান।",
       "bn-latn": "Contact page diye support team-ke janan. Order number ebong product details din; damage/wrong item hole 24 ghontar moddhe photo/video pathan.",
       hi: "संपर्क पेज से सहायता टीम को लिखें और ऑर्डर नंबर व उत्पाद विवरण दें। नुकसान या गलत उत्पाद की सूचना 24 घंटे में फोटो/अनबॉक्सिंग वीडियो सहित दें।",
       ar: "تواصل مع الدعم عبر صفحة الاتصال وأرسل رقم الطلب وتفاصيل المنتج. أبلغ عن التلف أو الخطأ خلال 24 ساعة مع الصور أو فيديو فتح الطرد.",
@@ -966,6 +999,14 @@ function localizedFaqAnswer(faq: AssistantFaq, language: ReplyLanguage): string 
       pt: "Fale com o suporte pela página de contato e informe o número do pedido e os detalhes. Avise sobre danos ou erros em até 24 horas com fotos ou vídeo.",
       zh: "请通过联系页面联系支持团队，并提供订单号和商品信息。商品损坏或发错请在 24 小时内提供照片或开箱视频。",
       ru: "Свяжитесь с поддержкой через страницу контактов, указав номер заказа и товар. Сообщите о повреждении или ошибке в течение 24 часов и приложите фото или видео распаковки.",
+    },
+    cancellation: {
+      bn: "অর্ডারের বর্তমান অবস্থা না জেনে এটি বাতিল করা যাবে কি না নিশ্চিত করতে পারি না। যত দ্রুত সম্ভব অর্ডার নম্বরসহ সাপোর্টে যোগাযোগ করুন; তারা সর্বশেষ অবস্থা দেখে জানাবে।",
+      "bn-latn": "Order-er current status na jene cancel kora jabe kina confirm korte parchi na. Joto taratari sombhob order number diye support-e jogajog korun.",
+    },
+    "digital-content": {
+      bn: "ডিজিটাল পণ্যের ডেলিভারি ও অ্যাক্টিভেশনের ধাপ পণ্যভেদে আলাদা। পণ্যের পেজ ও অর্ডারের বিবরণ দেখুন। কোড বা ডাউনলোড না পেলে/কাজ না করলে অর্ডার নম্বরসহ সাপোর্টে যোগাযোগ করুন।",
+      "bn-latn": "Digital product-er delivery ebong activation step product-onujayi alada. Product page ebong order details dekhun. Code/download na pele ba kaj na korle order number diye support-e jogajog korun.",
     },
   };
   return answers[faq.id]?.[language] || faq.answer;
@@ -979,6 +1020,10 @@ function getNavigationReply(
 ): AssistantReply | undefined {
   const category = getCategory(input);
   const asksOffers = hasSynonymGroup(tokens, 1);
+  const asksCancellation =
+    hasAny(tokens, ["cancel", "cancellation", "cancel order", "stop order"]) ||
+    /বাতিল|অর্ডার বন্ধ/u.test(input);
+  if (asksCancellation) return undefined;
   const asksStore = hasAny(tokens, ["store", "shop", "দোকান", "tienda", "boutique", "loja", "متجر", "商店", "दुकान"]);
   if (category && asksOffers) return getOfferReply(catalog, category, false, language);
 
@@ -1073,6 +1118,7 @@ function getFallback(
       ...candidateRoutes,
       { label: "Browse all products", to: "/shop", variant: "secondary" },
       { label: "Browse offers", to: "/shop?offers=1", variant: "primary" },
+      { label: "Contact support", to: "/contact", variant: "secondary" },
     ]),
     intent: "fallback",
     unmatched: true,
@@ -1100,6 +1146,19 @@ function getAssistantResponseInternal(
       text: localizedMessage(language, "greeting"),
       intent: "greeting",
     };
+  }
+
+  if (/^(?:thanks|thank you|thank you so much|ধন্যবাদ|অনেক ধন্যবাদ|thanks a lot)$/u.test(normalized)) {
+    return { text: localizedMessage(language, "thanks"), intent: "greeting" };
+  }
+  if (/^(?:bye|goodbye|see you|see you later|বিদায়|আবার দেখা হবে|আল্লাহ হাফেজ)$/u.test(normalized)) {
+    return { text: localizedMessage(language, "goodbye"), intent: "greeting" };
+  }
+  if (/^(?:how are you|how are you doing|কেমন আছেন|কেমন আছো)$/u.test(normalized)) {
+    return { text: localizedMessage(language, "howAreYou"), intent: "greeting" };
+  }
+  if (/^(?:what can you do|how can you help|কি করতে পারেন|কীভাবে সাহায্য করতে পারেন)$/u.test(normalized)) {
+    return { text: localizedMessage(language, "capabilities"), intent: "greeting" };
   }
 
   const ordinalTokens = normalize(input).split(" ");
@@ -1284,6 +1343,68 @@ function getAssistantResponseInternal(
     }
   }
 
+  const normalizedInput = normalize(input);
+  const isProductInquiry = productInquiryMarkers.some((marker) =>
+    normalizedInput.includes(normalize(marker)),
+  );
+  const categoryTokens = new Set(
+    category ? categoryAliases[category].flatMap((alias) => tokenize(alias)) : [],
+  );
+  const searchTerms = tokenize(input)
+    .filter(
+      (token) =>
+        !productInquiryMarkers.includes(token) &&
+        !categoryTokens.has(token) &&
+        ![
+          "currently",
+          "today",
+          "tell",
+          "list",
+          "stock",
+          "in",
+          "right",
+          "now",
+          "purchase",
+          "sell",
+          "selling",
+        ].includes(token) &&
+        !["first", "one", "second", "two", "third", "three"].includes(token),
+    )
+    .join(" ");
+  if (isProductInquiry && !searchTerms) {
+    const availableProducts = catalog
+      .filter(
+        (product) => product.inStock && (!category || product.category === category),
+      )
+      .sort(
+        (first, second) =>
+          (first.discountedPrice ?? first.price) -
+            (second.discountedPrice ?? second.price) ||
+          compareNames(first.name, second.name),
+      )
+      .slice(0, 3);
+    const shopLink: AssistantActionLink = {
+      label: language === "bn" ? "সব পণ্য দেখুন" : "Browse all products",
+      to: category ? `/${category}/shop` : "/shop",
+      variant: "primary",
+    };
+    if (availableProducts.length === 0) {
+      return {
+        text: localizedMessage(language, "noAvailableProducts"),
+        links: [shopLink],
+        intent: "product",
+        unmatched: true,
+      };
+    }
+
+    const reply = getProductReply(availableProducts, catalog, language);
+    return {
+      ...reply,
+      text: `${localizedMessage(language, "availableProducts")}\n${reply.text}`,
+      links: uniqueLinks([...(reply.links || []), shopLink]),
+    };
+  }
+
   const productCandidates = productMatches(input, tokens, catalog);
   if (productCandidates.length > 0) {
     return getProductReply(
@@ -1301,17 +1422,6 @@ function getAssistantResponseInternal(
     };
   }
 
-  const normalizedInput = normalize(input);
-  const isProductInquiry = productInquiryMarkers.some((marker) =>
-    normalizedInput.includes(normalize(marker)),
-  );
-  const searchTerms = tokenize(input)
-    .filter(
-      (token) =>
-        !productInquiryMarkers.includes(token) &&
-        !["first", "one", "second", "two", "third", "three"].includes(token),
-    )
-    .join(" ");
   if (isProductInquiry && searchTerms) {
     const gamingQuery =
       getCategory(input) === "gaming" ||
@@ -1441,4 +1551,79 @@ export function getAssistantAutocomplete(
       );
     })
     .slice(0, 5);
+}
+
+export function getAssistantPromptSuggestions(
+  input: string,
+  language: AssistantPreferredLanguage,
+): string[] {
+  const query = normalize(input);
+  if (query.length < 2) return [];
+
+  const topics: Array<{ keywords: string[]; en: string[]; bn: string[] }> = [
+    {
+      keywords: ["deal", "offer", "discount", "অফার", "ছাড়"],
+      en: ["Show current offers", "Find discounted gaming products"],
+      bn: ["বর্তমান অফার দেখান", "ছাড়ে গেমিং পণ্য খুঁজুন"],
+    },
+    {
+      keywords: ["coupon", "voucher", "কুপন", "ভাউচার"],
+      en: ["Show active coupons", "Check coupons for my cart"],
+      bn: ["চলতি কুপন দেখান", "আমার কার্টে কুপন মিলিয়ে দেখুন"],
+    },
+    {
+      keywords: ["setup", "build", "সেটআপ", "পিসি বিল্ড"],
+      en: ["Help me build a setup", "Suggest a gaming setup under BDT 10,000"],
+      bn: ["আমার জন্য একটি সেটআপ সাজান", "১০,০০০ টাকার মধ্যে গেমিং সেটআপ সাজান"],
+    },
+    {
+      keywords: ["return", "refund", "রিটার্ন", "ফেরত", "রিফান্ড"],
+      en: ["Explain the return and refund policy", "Help me start a return"],
+      bn: ["রিটার্ন ও রিফান্ড নীতি বুঝিয়ে বলুন", "রিটার্ন শুরু করতে সাহায্য করুন"],
+    },
+    {
+      keywords: ["warranty", "ওয়ারেন্টি"],
+      en: ["How does warranty coverage work?", "Help me check a product warranty"],
+      bn: ["ওয়ারেন্টি কীভাবে কাজ করে?", "পণ্যের ওয়ারেন্টি জানতে সাহায্য করুন"],
+    },
+    {
+      keywords: ["order", "track", "অর্ডার", "ট্র্যাক"],
+      en: ["Track my order", "Show my order history"],
+      bn: ["আমার অর্ডার ট্র্যাক করুন", "আমার অর্ডার হিস্ট্রি দেখান"],
+    },
+    {
+      keywords: ["delivery", "shipping", "ডেলিভারি"],
+      en: ["How much is delivery?", "When will my order arrive?"],
+      bn: ["ডেলিভারি চার্জ কত?", "আমার অর্ডার কখন আসবে?"],
+    },
+    {
+      keywords: ["payment", "পেমেন্ট"],
+      en: ["Which payment methods are available?", "Take me to checkout"],
+      bn: ["কোন পেমেন্ট পদ্ধতি আছে?", "চেকআউটে নিয়ে যান"],
+    },
+    {
+      keywords: ["compare", "comparison", "তুলনা"],
+      en: ["Compare two products for me", "What should I compare before buying?"],
+      bn: ["দুটি পণ্যের তুলনা করুন", "কেনার আগে কোন বিষয়গুলো তুলনা করব?"],
+    },
+    {
+      keywords: ["game", "gaming", "গেম", "গেমিং"],
+      en: ["Recommend a gaming product for my budget", "Show gaming deals"],
+      bn: ["আমার বাজেটে গেমিং পণ্য সাজেস্ট করুন", "গেমিং অফার দেখান"],
+    },
+  ];
+
+  return topics
+    .filter(({ keywords }) =>
+      keywords.some((keyword) => {
+        const normalizedKeyword = normalize(keyword);
+        return (
+          normalizedKeyword.startsWith(query) ||
+          query.includes(normalizedKeyword) ||
+          normalizedKeyword.includes(query)
+        );
+      }),
+    )
+    .flatMap((topic) => (language === "bn" ? topic.bn : topic.en))
+    .slice(0, 3);
 }

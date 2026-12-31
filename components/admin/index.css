@@ -805,3 +805,10 @@ span.flatpickr-weekday,
 .simplebar-scrollbar.simplebar-visible:before {
   @apply opacity-100;
 }
+
+:root[data-theme="dark"] #admin-root
+  :is(input:not([type="checkbox"]):not([type="radio"]), textarea, select):focus {
+  background-color: var(--color-admin-gray-800);
+  color: var(--color-admin-gray-100);
+  caret-color: var(--color-admin-gray-100);
+}
