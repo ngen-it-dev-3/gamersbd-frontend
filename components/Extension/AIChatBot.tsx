@@ -1493,6 +1493,24 @@ export function AIChatBot({
                 </section>
               )}
 
+              {cartItems.length > 0 && upsellProducts.length > 0 && (
+                <section className="space-y-2">
+                  <h4 className="text-[11px] font-bold">{copy.cartUpsells}</h4>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {upsellProducts.map((product) => (
+                      <AssistantProductCard
+                        key={`upsell-${product.id}`}
+                        product={product}
+                        language={language}
+                        adding={addingActionKey === product.id}
+                        onAdd={handleAction}
+                        onNavigate={() => setIsOpen(false)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {messages.map((message) => {
                 const products = (message.productIds || [])
                   .map((id) => catalog.find((product) => product.id === id))
@@ -1788,24 +1806,6 @@ export function AIChatBot({
                   >
                     {language === "bn" ? "বন্ধ করুন" : "Close helper"}
                   </button>
-                </section>
-              )}
-
-              {cartItems.length > 0 && upsellProducts.length > 0 && (
-                <section className="space-y-2">
-                  <h4 className="text-[11px] font-bold">{copy.cartUpsells}</h4>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {upsellProducts.map((product) => (
-                      <AssistantProductCard
-                        key={`upsell-${product.id}`}
-                        product={product}
-                        language={language}
-                        adding={addingActionKey === product.id}
-                        onAdd={handleAction}
-                        onNavigate={() => setIsOpen(false)}
-                      />
-                    ))}
-                  </div>
                 </section>
               )}
 
